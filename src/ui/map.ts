@@ -2,7 +2,7 @@
 import { BIOMES } from '../data/biomes';
 import { pieceIndex } from '../core/build';
 import type { Run } from '../core/types';
-import { C, O, W, blightEdge, fixedPois, genAt, key, mapAt } from '../core/world';
+import { C, CH, O, W, blightEdge, chunkAt, fixedPois, mapAt } from '../core/world';
 import { makeCanvas } from '../render/pixel';
 
 const N = 256;
@@ -117,65 +117,81 @@ export function markAt(cv: HTMLCanvasElement, e: MouseEvent, run: Run, me: strin
   return best;
 }
 
-// ---- the corner map: real tiles near you, 2 tiles to a pixel, repainted when you move far
+// ---- the corner map: real tiles near you, 2 tiles to a pixel. Each 32-tile chunk is painted once into a 16 px
+// tile and kept; new chunks are painted a few at a time so walking into new land never stalls a frame.
 
-const MINI = 112;
-let miniCv: HTMLCanvasElement | null = null;
-let miniAt = '';
-let miniX = 0;
-let miniY = 0;
+const MINI_CH = 16;
+const miniTiles = new Map<string, HTMLCanvasElement>();
+let miniSeed = -1;
+let miniPal: { g: number[]; w: number[]; t: number[]; r: number[]; d: number[] }[] = [];
 
-function miniBase(run: Run, cx: number, cy: number): HTMLCanvasElement {
-  const sx = Math.round(cx / 32) * 32;
-  const sy = Math.round(cy / 32) * 32;
-  const k = `${run.world.seed}:${sx}:${sy}:${run.world.rev}`;
-  if (miniCv && miniAt === k) return miniCv;
-  miniCv ??= makeCanvas(MINI, MINI);
-  miniAt = k;
-  miniX = sx - MINI;
-  miniY = sy - MINI;
-  const c = miniCv.getContext('2d')!;
-  const img = c.createImageData(MINI, MINI);
-  const hex = (s: string): number[] => [parseInt(s.slice(1, 3), 16), parseInt(s.slice(3, 5), 16), parseInt(s.slice(5, 7), 16)];
-  const pals = BIOMES.map((b) => ({ g: hex(b.pal.g1), w: hex(b.pal.w1), t: hex(b.pal.leafD), r: hex(b.pal.rockD), d: hex(b.pal.dirt) }));
-  const wood = hex('#b07a45');
-  for (let py = 0; py < MINI; py++)
-    for (let px = 0; px < MINI; px++) {
-      const x = miniX + px * 2;
-      const y = miniY + py * 2;
-      const t = genAt(run.world.seed, x, y);
-      const pal = pals[Math.min(5, t.b)];
-      let col: number[];
-      if (t.b >= 6 || !pal) col = [11, 7, 18];
-      else if (run.world.pieces[key(x, y)] || run.world.floors[key(x, y)]) col = wood;
-      else if (t.g === 1) col = pal.w;
-      else if (t.o === O.tree) col = pal.t;
-      else if (t.o === O.rock || t.o === O.ore || t.o === O.ruin) col = pal.r;
-      else if (t.g === 2) col = pal.d;
-      else col = pal.g;
-      const i = (py * MINI + px) * 4;
+function paintChunk(seed: number, cx: number, cy: number): HTMLCanvasElement {
+  const cv = makeCanvas(MINI_CH, MINI_CH);
+  const c = cv.getContext('2d')!;
+  const img = c.createImageData(MINI_CH, MINI_CH);
+  const ch = chunkAt(seed, cx, cy);
+  for (let py = 0; py < MINI_CH; py++)
+    for (let px = 0; px < MINI_CH; px++) {
+      const k = py * 2 * CH + px * 2;
+      const b = ch.biome[k]!;
+      const pal = miniPal[Math.min(5, b)];
+      const o = ch.obj[k]!;
+      const g = ch.ground[k]!;
+      const col = b >= 6 || !pal ? [11, 7, 18] : g === 1 ? pal.w : o === O.tree ? pal.t : o === O.rock || o === O.ore || o === O.ruin ? pal.r : g === 2 ? pal.d : pal.g;
+      const i = (py * MINI_CH + px) * 4;
       img.data[i] = col[0]!;
       img.data[i + 1] = col[1]!;
       img.data[i + 2] = col[2]!;
       img.data[i + 3] = 255;
     }
   c.putImageData(img, 0, 0);
-  return miniCv;
+  return cv;
 }
 
 /** the corner map: 120 tiles around you */
 export function drawMini(cv: HTMLCanvasElement, run: Run, me: string, time: number, cx: number, cy: number): void {
+  const seed = run.world.seed;
+  if (seed !== miniSeed) {
+    miniSeed = seed;
+    miniTiles.clear();
+    const hex = (s: string): number[] => [parseInt(s.slice(1, 3), 16), parseInt(s.slice(3, 5), 16), parseInt(s.slice(5, 7), 16)];
+    miniPal = BIOMES.map((b) => ({ g: hex(b.pal.g1), w: hex(b.pal.w1), t: hex(b.pal.leafD), r: hex(b.pal.rockD), d: hex(b.pal.dirt) }));
+  }
   const c = cv.getContext('2d')!;
   const size = cv.width;
   const span = 120;
-  const base = miniBase(run, cx, cy);
-  c.imageSmoothingEnabled = false;
-  c.fillStyle = '#0b0712';
-  c.fillRect(0, 0, size, size);
-  c.drawImage(base, (cx - span / 2 - miniX) / 2, (cy - span / 2 - miniY) / 2, span / 2, span / 2, 0, 0, size, size);
   const k = size / span;
   const x0 = cx - span / 2;
   const y0 = cy - span / 2;
+  c.imageSmoothingEnabled = false;
+  c.fillStyle = '#0b0712';
+  c.fillRect(0, 0, size, size);
+  const start = performance.now();
+  for (let ty = Math.floor(y0 / CH); ty <= Math.floor((y0 + span) / CH); ty++)
+    for (let tx = Math.floor(x0 / CH); tx <= Math.floor((x0 + span) / CH); tx++) {
+      if (tx < 0 || ty < 0 || tx * CH >= W || ty * CH >= W) continue;
+      const key2 = tx + ':' + ty;
+      let tile = miniTiles.get(key2);
+      if (!tile) {
+        if (performance.now() - start > 3) continue; // the rest next time
+        if (miniTiles.size > 600) miniTiles.clear();
+        tile = paintChunk(seed, tx, ty);
+        miniTiles.set(key2, tile);
+      }
+      c.drawImage(tile, (tx * CH - x0) * k, (ty * CH - y0) * k, CH * k + 0.5, CH * k + 0.5);
+    }
+  // what people built
+  c.fillStyle = '#c08a50';
+  const pk = Math.max(1, Math.round(k));
+  const mark = (kk: string): void => {
+    const n = Number(kk);
+    const x = n % W;
+    const y = (n - x) / W;
+    if (x < x0 || y < y0 || x > x0 + span || y > y0 + span) return;
+    c.fillRect(Math.floor((x - x0) * k), Math.floor((y - y0) * k), pk, pk);
+  };
+  for (const kk in run.world.floors) mark(kk);
+  for (const kk in run.world.pieces) mark(kk);
   const edge = blightEdge(run.hunt);
   if (Math.hypot(cx - C, cy - C) + span > edge) {
     c.strokeStyle = 'rgba(160,40,220,0.85)';
