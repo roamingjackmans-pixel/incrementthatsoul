@@ -1,7 +1,7 @@
 // The map: one pixel for every 8×8 tiles, painted once per world, with markers drawn over it.
 import { BIOMES } from '../data/biomes';
 import { pieceIndex } from '../core/build';
-import { mayUse, onMap } from '../core/camp';
+import { lairKnown, mayUse, onMap } from '../core/camp';
 import { stones } from '../core/economy';
 import type { Run } from '../core/types';
 import { C, CH, O, W, blightEdge, chunkAt, fixedPois, key, mapAt } from '../core/world';
@@ -57,7 +57,8 @@ export function mapMarks(run: Run, me: string): MapMark[] {
     out.push({ x: so.x, y: so.y, kind: 'stone', label: `${who} ${so.clean ? 'Clean Stone' : 'Soulstone'}` });
   }
   for (const p of fixedPois(run.world.seed)) {
-    if (!run.flags['s_' + p.key]) continue;
+    // a lair shows once you have found it, or an Omen Stone showed it to you (or your guild)
+    if (!run.flags['s_' + p.key] && !(p.t === 'lair' && lairKnown(run, me, Math.min(5, p.b)))) continue;
     const b = BIOMES[Math.min(5, p.b)]!;
     if (p.t === 'lair') out.push({ x: p.x, y: p.y, kind: 'lair', label: `Lair of the ${b.name} boss`, done: !!run.bosses[b.boss] });
     else if (p.t === 'shrine') out.push({ x: p.x, y: p.y, kind: 'shrine', label: `Shrine of ${b.name}`, done: !!run.shrines[b.id] });

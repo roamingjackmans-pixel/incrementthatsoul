@@ -399,6 +399,14 @@ export function weaponSprite(kind: string, tier: number): Sprite {
         for (let i = 0; i <= 10; i++) p.px(6 + Math.round(Math.sin((i / 10) * Math.PI) * 4), i, i % 5 === 0 ? l : c);
         p.line(6, 0, 6, 10, '#e6dcc0');
         break;
+      // a pickaxe (a tool held in hand)
+      case 'pick':
+        p.rect(0, 5, 14, 1, wood);
+        p.line(11, 0, 17, 5, c);
+        p.line(11, 10, 17, 5, c);
+        p.line(12, 0, 17, 4, l);
+        p.px(16, 5, d);
+        break;
       case 'staff':
         p.rect(0, 5, 15, 1, wood);
         p.ell(17, 5.5, 3, 3, d);

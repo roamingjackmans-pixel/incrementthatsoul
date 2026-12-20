@@ -59,3 +59,15 @@ Each one is what was chosen and why. Newest at the bottom.
 **D28. Travelling by Waystone shows only where you can go.** Using a Waystone opens "Travel by Waystone": the other Waystones you may use and a dot for where you are, nothing else; M still opens the full map. Owner: "when using a waystone only show the other places you can travel. not all the markers".
 
 **D29. Each station shows only what it makes.** The craft window opens for the station you are at (the one you pressed E on, else the nearest you may use within 5 tiles): the Workbench crafts, the Forge smelts, the Alchemy Pot brews, the Soul Anvil makes relics; away from stations only a few hand-made things show. Owner: "if i was at the alchemy pot, i would only see the potions, not any smelting or crafting."
+
+**D30. Eight hand slots; only what is in your hand counts.** Weapons, the axe and the pickaxe sit on a hand bar of eight slots (keys 1–8, the mouse wheel, or the d-pad left and right). Trees want the axe in hand and ore wants the pickaxe; a weapon's stats and skill count only while you hold it. Feats moved off the d-pad to the pause menu, and d-pad down now opens Gear. Owner: "without switching to them, you do not get their buffs".
+
+**D31. A backpack, and chests to keep the rest.** Everything you pick up goes in a 24-slot backpack (gear one slot each, materials one slot per stack). When it is full you can't gather. Storage chests (an Oak Chest of 40 slots up to a Hollow Chest of 250) hold the rest, and crafting or building within 6 tiles can use what is in them. The first treasure chest of each land always adds 4 backpack slots. Older saves' materials were moved into a chest by the stone, so nothing was lost. Owner: "Carry and store", "Both kinds", "Can't gather".
+
+**D32. Omen Stones show each land's boss.** Two in every land; touching one marks that land's boss lair on your map (and your guild's). Owner: "a couple places on each map that adds the zone boss to your M button map".
+
+**D33. Closed rooms stay clear.** Nothing grows or spawns inside a fully walled room, and enemies are pushed out of one. Owner: "trees, rocks and enemies should all not spawn or be able to get inside a fully enclosed room".
+
+**D34. Prices are something you work for.** Materials cost three times what they did. Gear, tools and buildings cost the larger of twice their old price and minutes of your recent income: 4 minutes for your current land, 20 for the next, 60 for two ahead, three times more for each land after that. Soulstone upgrades, breakers and Pacts are left alone. Owner: "it should be like minutes of time at least when i am not even in that zone yet".
+
+**D35. One price ladder for all Paths.** Every Path rank costs the next step of one shared ladder (each 10 times the last), so a fourth rank anywhere costs the same whichever Path it is in. Owner: "path of the might would cost tier 4 level cost for just the first rank".

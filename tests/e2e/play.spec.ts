@@ -3,7 +3,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
 type Its = {
-  run: { souls: number; earned: number; gens: Record<string, number>; world: { pieces: Record<string, { id: string }> }; players: Record<string, { x: number; y: number; bag: unknown[]; eq: { weapon: unknown } }> } | null;
+  run: { souls: number; earned: number; gens: Record<string, number>; world: { pieces: Record<string, { id: string }> }; players: Record<string, { x: number; y: number; bag: unknown[]; eq: { weapon: unknown }; bar: ({ k: string } | null)[] }> } | null;
   app: { renderer: { toPage(x: number, y: number): [number, number] }; ui: { panel: string } };
   debug(k: string, n?: number): void;
   intent(it: unknown): void;
@@ -61,19 +61,27 @@ test('a first session: strike, buy, craft, build, save', async ({ page }) => {
     w.debug('mats', 50);
     w.debug('souls', 1000);
     const p = w.run!.players.me!;
+    // the debug materials overfill the backpack: give it room for what we craft
+    (p as unknown as { packUp: number }).packUp = 400;
     w.intent({ t: 'build', id: 'bench', x: Math.floor(p.x) + 2, y: Math.floor(p.y) + 2 });
   });
   await expect.poll(async () => Object.values((await its(page))!.world.pieces).some((p) => p.id === 'bench')).toBe(true);
   await page.keyboard.press('KeyC');
-  await expect(page.getByRole('dialog', { name: 'Crafting' })).toBeVisible();
+  await expect(page.getByRole('dialog', { name: 'Workbench' })).toBeVisible();
   await page.locator('[data-k="craft-sword0"]').click();
-  await expect.poll(async () => (await its(page))!.players.me!.bag.length).toBe(1);
+  // a new weapon goes onto a free slot of the hand bar
+  await expect.poll(async () => (await its(page))!.players.me!.bar.some((h) => h?.k === 'item')).toBe(true);
+  await page.keyboard.press('Escape');
   await page.keyboard.press('KeyI');
   await expect(page.getByRole('dialog', { name: 'Gear' })).toBeVisible();
-  await page.locator('.bag button').first().click();
-  await page.locator('[data-k="a-on"]').click();
-  await expect.poll(async () => !!(await its(page))!.players.me!.eq.weapon).toBe(true);
+  await expect(page.locator('[data-k="bar-1"]')).not.toHaveAttribute('aria-label', /Empty/);
   await page.keyboard.press('Escape');
+  // keys 1-8 switch what is in your hand
+  await page.keyboard.press('Digit2');
+  await expect.poll(async () => ((await its(page))!.players.me! as unknown as { hand: number }).hand).toBe(1);
+  await expect(page.locator('[data-k="hand-2"]')).toHaveClass(/on/);
+  await page.keyboard.press('Digit1');
+  await expect.poll(async () => ((await its(page))!.players.me! as unknown as { hand: number }).hand).toBe(0);
 
   // build mode and the map open and close
   await page.keyboard.press('KeyB');
@@ -92,7 +100,7 @@ test('a first session: strike, buy, craft, build, save', async ({ page }) => {
   await page.getByRole('button', { name: 'Continue' }).click();
   const r2 = await its(page);
   expect(r2!.earned).toBeGreaterThanOrEqual(souls);
-  expect(r2!.players.me!.eq.weapon).toBeTruthy();
+  expect(r2!.players.me!.bar.some((h) => h?.k === 'item')).toBe(true);
   expect(errors).toEqual([]);
   await page.screenshot({ path: `test-results/play-${test.info().project.name}.png` });
 });
@@ -250,4 +258,37 @@ test('each station shows only what it makes', async ({ page }, info) => {
   expect(bench.groups).not.toContain('Potions');
   const hand = await visit(1120);
   expect(hand.title).toBe('Crafting by hand');
+});
+
+test('a storage chest holds what you carry', async ({ page }, info) => {
+  test.skip(info.project.name !== 'desktop', 'one size is enough');
+  await page.goto('./?debug');
+  await page.evaluate(() => localStorage.clear());
+  await page.reload();
+  await page.getByRole('button', { name: 'New game' }).click();
+  await page.getByRole('button', { name: 'Begin' }).click();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#h-souls')).toBeVisible();
+  await page.evaluate(async () => {
+    const w = (window as any).__its;
+    const path = '/games/incrementthatsoul/src/core/world.ts';
+    const world = await import(/* @vite-ignore */ path);
+    const me = w.run.players.me;
+    me.mats = { wood0: 30, stone: 12 };
+    w.run.world.pieces[world.key(1030, 1030)] = { id: 'chest', o: 'me' };
+    w.run.world.rev++;
+    me.x = 1030.5;
+    me.y = 1031.6;
+  });
+  await expect(page.locator('#h-prompt')).toContainText('Open chest', { timeout: 5000 });
+  await page.keyboard.press('KeyE');
+  await expect(page.getByRole('heading', { name: 'Oak Chest' })).toBeVisible();
+  await page.locator('[data-k="put-all"]').click();
+  await expect.poll(() => page.evaluate(() => Object.keys((window as any).__its.run.players.me.mats).length)).toBe(0);
+  await expect(page.locator('[data-k="take-wood0"]')).toBeVisible();
+  await page.locator('[data-k="take-stone"]').click();
+  await expect.poll(() => page.evaluate(() => (window as any).__its.run.players.me.mats.stone ?? 0)).toBe(12);
+  // walking away closes it
+  await page.evaluate(() => { (window as any).__its.run.players.me.x += 12; });
+  await expect(page.getByRole('heading', { name: 'Oak Chest' })).toHaveCount(0);
 });

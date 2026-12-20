@@ -7,6 +7,8 @@ import { ENEMY, ELITE } from '../data/enemies';
 import { BASE } from '../data/items';
 import { PIECE } from '../data/pieces';
 import { pieceIndex, rooms } from '../core/build';
+import { econOf, lairKnown } from '../core/camp';
+import { held } from '../core/pack';
 import { stones } from '../core/economy';
 import type { Fx, Run, Settings } from '../core/types';
 import { C, CH, NODE, O, W, biomeAt, blightEdge, chunkAt, clock, darkness, poisNear, ringDist, unkey, vnoise } from '../core/world';
@@ -16,6 +18,7 @@ import { makeCanvas } from './pixel';
 import {
   altarSprite, bonesSprite, bushSprite, chestSprite, crateSprite, flameSprite, floorSprite, graveSprite, hutSprite, noteSprite, pieceSprite, rockSprite, roofSprite, ruinSprite, shrineSprite,
   stoneSprite, swingSprite, treeSprite, wellSprite,
+  omenSprite,
 } from './sprites';
 import { fmt, text, textC, textW } from './text';
 
@@ -505,6 +508,8 @@ export class Renderer {
           case O.swing: s = swingSprite(); break;
           case O.shrine: s = shrineSprite(b, !!run.shrines[BIOMES[b]!.id]); break;
           case O.altar: s = altarSprite(b); break;
+          // dull once its land's lair is known to you
+          case O.omen: s = omenSprite(b, lairKnown(run, v.me, b)); break;
           case O.hut: s = hutSprite(vr); break;
           case O.well: s = wellSprite(); break;
           case O.bones: s = bonesSprite(vr); break;
@@ -634,7 +639,10 @@ export class Renderer {
       const fr = p.roll > 0 ? 3 : p.mv ? 1 + (Math.floor(time * (p.mv === 2 ? 11 : 8)) & 1) : 0;
       const tier = (slot: 'chest' | 'helm' | 'legs'): number => (p.eq[slot] ? (BASE[p.eq[slot]!.b]?.tier ?? 0) : -1);
       const hs = heroSprite(p.look, dir, fr, tier('chest'), tier('helm'), tier('legs'));
-      const wb = p.eq.weapon ? BASE[p.eq.weapon.b] : null;
+      // what is in their hand: a weapon, or a tool (drawn in their camp's tool tier)
+      const hd = held(p);
+      const tl = hd?.k === 'tool' ? hd.tool : null;
+      const wb = hd?.k === 'item' ? BASE[hd.it.b] ?? null : tl ? { kind: tl === 'axe' ? 'axe' : 'pick', tier: Math.max(0, econOf(run, id)[tl] - 1) } : null;
       const ws = wb ? weaponSprite(wb.kind, wb.tier) : null;
       const blink = p.inv > 0 && p.roll <= 0 && Math.floor(time * 14) % 2 === 0;
       const mine = id === v.me;

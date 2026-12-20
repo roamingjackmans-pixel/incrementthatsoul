@@ -10,16 +10,18 @@ import { MAT } from '../data/biomes';
 import { UNIVERSE_NAMES } from '../data/story';
 import { econOf, heldOf, kingMortal, mayUse, stoneOf } from '../core/camp';
 import { pactReady, sps, stonePct, strikePower, upCost, upgradeUnlocked } from '../core/economy';
-import { playerStats } from '../core/mods';
+import { itemName, playerStats } from '../core/mods';
+import { heldWeapon, packCap, packUsed } from '../core/pack';
+import { QUALITY } from '../data/items';
 import { interactTarget, type Target } from '../core/sim';
 import type { Run } from '../core/types';
-import { C, biomeAt, clock } from '../core/world';
+import { C, biomeAt, clock, key } from '../core/world';
 import type { Press } from '../game/input';
 import { iconUrl } from '../render/actors';
 import { fmt } from '../render/text';
 import { bar, clear, focusFirst, h, hideTip, img, navigate, pressFocused, resetLive, runLive, setLive } from './dom';
 import { drawMini } from './map';
-import { PANELS, buildBar, stationAt } from './panels';
+import { PANELS, buildBar, chestInReach, stationAt } from './panels';
 import { MENUS } from './menus';
 
 export type PanelName = keyof typeof PANELS | keyof typeof MENUS;
@@ -148,7 +150,7 @@ export class UI {
         const ec = econOf(run, p.id);
         return `${ec.ups.length}|${ec.pacts.length}|${pactReady(run, p.id)}|${UPGRADES.reduce((a, u) => a + (upgradeUnlocked(run, u, p.id) ? 1 : 0), 0)}|${Object.keys(ec.gens).length}`;
       }
-      case 'gear': return `${p.bag.length}|${p.bag.map((i) => i.uid + (i.k ?? 0) + i.l * 7 + i.q).join()}|${Object.values(p.eq).map((i) => (i ? i.uid + i.l : 0)).join()}|${p.food.length}`;
+      case 'gear': return `${p.bag.length}|${p.bag.map((i) => i.uid + (i.k ?? 0) + i.l * 7 + i.q).join()}|${Object.values(p.eq).map((i) => (i ? i.uid + i.l : 0)).join()}|${p.food.length}|${p.hand}|${(p.bar ?? []).map((x) => (!x ? 0 : x.k === 'tool' ? x.tool : x.it.uid + x.it.l)).join()}|${Object.keys(p.mats ?? {}).length}|${p.packUp ?? 0}`;
       case 'craft': {
         const ec = econOf(run, p.id);
         // a new material held can make a new recipe show
@@ -156,6 +158,11 @@ export class UI {
         return `${this.app.lastItem?.uid}|${ec.axe}|${ec.pick}|${Object.keys(run.bosses).length}|${run.world.rev}|${Object.keys(heldOf(ec)).length}|${stationAt(run, p, (this.arg as { at?: [number, number] } | null)?.at)}`;
       }
       case 'feats': return String(Object.keys(this.app.profile.ach).length);
+      case 'chest': {
+        const at = (this.arg as { at?: [number, number] } | null)?.at;
+        const st = at ? run.world.store?.[key(at[0], at[1])] : undefined;
+        return `${JSON.stringify(st ?? null)}|${JSON.stringify(p.mats ?? {})}|${p.bag.map((i) => i.uid).join()}`;
+      }
       default: return '';
     }
   }
@@ -367,6 +374,9 @@ export class UI {
       }
       shopB.classList.toggle('ping', can);
       gearB.classList.toggle('ping', app.newItems > 0);
+      const full = Array.isArray(me.bar) && packUsed(r, me) >= packCap(r, me);
+      gearB.classList.toggle('full', full);
+      gearB.title = full ? 'Your backpack is full' : '';
     });
     // bottom: skill, potion, roll
     const [cdS, setCdS] = bar('cd');
@@ -375,7 +385,35 @@ export class UI {
     const skName = h('div');
     const potN = h('div');
     const potIcon = img(iconUrl('potion0'), 32);
-    this.hud.appendChild(h('div', { id: 'h-bottom' },
+    // the hand bar: 8 slots on keys 1-8; only what is in your hand counts
+    const handBox = h('div', { id: 'h-hand' });
+    const handBtns = Array.from({ length: 8 }, (_, i) => {
+      const im = h('img', { width: 32, height: 32, alt: '', style: 'image-rendering:pixelated' });
+      const b = h('button', { class: 'hs empty', 'data-k': `hand-${i + 1}`, 'aria-label': `Hand slot ${i + 1}`, click: () => app.intent({ t: 'hand', i }) }, im, h('span', { class: 'n', text: String(i + 1) }));
+      handBox.appendChild(b);
+      return [b, im] as const;
+    });
+    let handSig = '';
+    L(() => {
+      const r = run();
+      const p = app.me;
+      if (!r || !p || !Array.isArray(p.bar)) return;
+      const ec = econOf(r, p.id);
+      const sig = `${p.hand}|${p.bar.map((x) => (!x ? '' : x.k === 'tool' ? x.tool + ec[x.tool] : `${x.it.b}:${x.it.uid}:${x.it.l}`)).join(',')}`;
+      if (sig === handSig) return;
+      handSig = sig;
+      handBtns.forEach(([b, im], i) => {
+        const x = p.bar[i] ?? null;
+        b.classList.toggle('on', i === p.hand);
+        b.classList.toggle('empty', !x);
+        const name = !x ? 'empty (bare hands)' : x.k === 'tool' ? (x.tool === 'axe' ? `Axe, tier ${ec.axe}` : `Pickaxe, tier ${ec.pick}`) : itemName(x.it);
+        b.title = `${i + 1}: ${name}`;
+        b.setAttribute('aria-label', `Hand slot ${i + 1}: ${name}`);
+        b.style.borderColor = x?.k === 'item' && i !== p.hand ? QUALITY[x.it.q]!.c : '';
+        if (x) im.src = x.k === 'tool' ? iconUrl(`${x.tool}_${Math.max(1, ec[x.tool])}`) : iconUrl(x.it.b);
+      });
+    });
+    this.hud.appendChild(h('div', { id: 'h-bottom' }, handBox,
       h('div', { class: 'slot box' }, skIcon, skName, cdS, T(h('div', { class: 'dim' }), () => app.controls.label('skill') || 'F')),
       h('div', { class: 'slot box' }, potIcon, potN, cdP, T(h('div', { class: 'dim' }), () => app.controls.label('potion'))),
       h('div', { class: 'slot box' }, h('div', { style: 'font-size:1.4rem;line-height:32px', text: '↯' }), h('div', { text: 'Roll' }), h('div', { style: 'height:5px' }), T(h('div', { class: 'dim' }), () => app.controls.label('dodge')))));
@@ -387,17 +425,20 @@ export class UI {
       const s = playerStats(r, p);
       setCdS(1 - p.scd / Math.max(0.1, s.weapon.skill.cd));
       setCdP(1 - p.pcd / B.player.potionCd);
-      const wid = p.eq.weapon?.b ?? 'fist';
+      const wpn = heldWeapon(p);
+      const wid = wpn?.b ?? 'fist';
+      // potions come out of your backpack
+      const bag = p.mats ?? {};
       let pt = -1;
       let pn = 0;
-      for (let t = 5; t >= 0; t--) if ((r.mats[`potion${t}`] ?? 0) > 0) {
+      for (let t = 5; t >= 0; t--) if ((bag[`potion${t}`] ?? 0) > 0) {
         if (pt < 0) pt = t;
-        pn += r.mats[`potion${t}`]!;
+        pn += bag[`potion${t}`]!;
       }
       const sig = `${wid}|${pt}|${pn}`;
       if (sig === skSig) return;
       skSig = sig;
-      skIcon.src = p.eq.weapon ? iconUrl(wid) : iconUrl('souls');
+      skIcon.src = wpn ? iconUrl(wid) : iconUrl('souls');
       skName.textContent = WEAPONS[s.weapon.kind].skill.name;
       potIcon.src = iconUrl(`potion${Math.max(0, pt)}`);
       potIcon.style.opacity = pn ? '1' : '0.35';
@@ -486,10 +527,12 @@ export class UI {
     const ec = econOf(run, p.id);
     if (ec.earned < 15) return pad ? 'Walk up to the Cursed Soulstone with the left stick and press RT to strike it. Every strike frees souls.' : 'Walk up to the Cursed Soulstone (W A S D) and click it. Every strike frees souls.';
     if (!(ec.gens.sprite ?? 0) && ec.earned < 400) return `Open the Soulstone shop (${c.label('shop')}) and buy a Chisel Sprite: it keeps breaking the stone for you.`;
-    if ((ec.mats.wood0 ?? 0) + (ec.mats.stone ?? 0) < 4 && !has('bench')) return 'Punch trees and rocks to gather wood and stone. Bushes give berries.';
+    if (((p.mats ?? {}).wood0 ?? 0) + ((p.mats ?? {}).stone ?? 0) < 4 && !has('bench')) return 'Punch trees and rocks to gather wood and stone. Bushes give berries.';
     if (!has('bench')) return `Press ${c.label('build')} to build. Put a Workbench near the Soulstone.`;
-    if (!p.eq.weapon && !p.bag.length) return `Stand by the Workbench and press ${c.label('craft')} to craft your first weapon. Every piece rolls its own stats.`;
-    if (!p.eq.weapon) return `Press ${c.label('gear')} and put on what you made.`;
+    const onBar = (p.bar ?? []).some((x) => x?.k === 'item');
+    if (!onBar && !p.bag.length) return `Stand by the Workbench and press ${c.label('craft')} to craft your first weapon. Every piece rolls its own stats.`;
+    if (!onBar) return `Press ${c.label('gear')} and put what you made in your hand.`;
+    if (!heldWeapon(p) && run.t < 1800) return pad ? 'Press D-pad ← or → to take a weapon or tool in hand. Only what you hold counts.' : 'Press 1 to 8 to take a weapon or tool in hand. Only what you hold counts.';
     if (!ec.axe) return 'Craft an axe and a pickaxe at the Workbench: better tools open up better trees and ore.';
     if (!has('bed') && run.t < 1500) return 'Build a Bed so you wake up at home, and a Campfire to heal and keep the dark back.';
     if (run.hunt < 0.03 && run.t > 240 && run.t < 420) return 'The bar at the top is the Hollow King hunting you. When he arrives, you cannot hurt him. Not yet.';
@@ -536,6 +579,8 @@ export class UI {
         this.barLives = [];
       }
     }
+    // walking away from a chest closes it
+    if (this.panel === 'chest' && !chestInReach(app)) this.close();
     this.mapAcc += dt;
     if (playing && this.mapAcc > 0.25 && app.run && app.me) {
       this.mapAcc = 0;

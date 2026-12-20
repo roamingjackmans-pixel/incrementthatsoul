@@ -189,7 +189,7 @@ const settings: PanelFn = (ui, app) => {
       toggle('Night lighting', 'light', 'Darkness at night with glowing lights. Turn off on a slow computer.'),
       toggle('Aim help on a controller', 'assist', 'Attacks turn toward the nearest enemy when the right stick is at rest.'),
       toggle('Hints', 'hints', 'Short tips for your first hours.'),
-      h('div', { class: 'card dim', style: 'font-size:.82rem' }, 'Keys: W A S D move · mouse aims, click attacks · Space rolls · Shift sprints · F or right-click uses your weapon’s skill · Q drinks a potion · E uses things · U shop · C craft · B build · I gear · M map · J achievements. Controller: left stick moves, right stick aims, RT attacks, A rolls, B skill, X uses, Y potion, LB build, RB craft, the D-pad opens menus.'),
+      h('div', { class: 'card dim', style: 'font-size:.82rem' }, 'Keys: W A S D move · mouse aims, click attacks · Space rolls · Shift sprints · F or right-click uses your weapon’s skill · Q drinks a potion · E uses things · 1–8 or the wheel switch what is in your hand · U shop · C craft · B build · I gear · M map · J achievements. Controller: left stick moves, right stick aims, RT attacks, A rolls, B skill, X uses, Y potion, LB build, RB craft, D-pad left and right switch hands, D-pad up the shop, D-pad down your gear, Back the map.'),
       wipe,
       h('button', { 'data-first': '1', text: 'Done', click: () => (app.session ? ui.close() : ui.open('title')) })),
   ], { noClose: !app.session });

@@ -497,6 +497,19 @@ export class App {
     this.renderer.draw({ run: r, me: '', time: this.time, dt, settings: this.profile.settings, ghost: null, target: null, paused: true });
   }
 
+  /** the next (or previous) filled hand slot; an empty bar does nothing */
+  private cycleHand(dir: 1 | -1): void {
+    const p = this.me;
+    if (!p?.bar) return;
+    for (let k = 1; k <= p.bar.length; k++) {
+      const i = (((p.hand + dir * k) % p.bar.length) + p.bar.length) % p.bar.length;
+      if (p.bar[i]) {
+        this.intent({ t: 'hand', i });
+        return;
+      }
+    }
+  }
+
   private setInput(): void {
     const s = this.session!;
     const p = s.player;
@@ -637,6 +650,14 @@ export class App {
         case 'next':
         case 'prev':
           if (this.build) this.cyclePiece(p === 'next' ? 1 : -1);
+          else this.cycleHand(p === 'next' ? -1 : 1);
+          break;
+        case 'handNext':
+        case 'handPrev':
+          this.cycleHand(p === 'handNext' ? 1 : -1);
+          break;
+        case 'h1': case 'h2': case 'h3': case 'h4': case 'h5': case 'h6': case 'h7': case 'h8':
+          this.intent({ t: 'hand', i: Number(p.slice(1)) - 1 });
           break;
         case 'zoomIn':
         case 'zoomOut': {
@@ -691,6 +712,7 @@ export class App {
       const lines = VILLAGER_LINES[b] ?? VILLAGER_LINES[0]!;
       this.ui.toast(`“${lines[Math.floor(Math.random() * lines.length)]}”`);
     } else if (t.key === 'station') this.ui.open('craft', { at: [t.x, t.y] });
+    else if (t.key === 'store') this.ui.open('chest', { at: [t.x, t.y] });
     else if (t.key === 'rift') {
       if (this.session?.mode === 'guest') this.ui.toast('Only the host can open the Rift Gate.');
       else this.ui.open('rift', { how: 'rift' });

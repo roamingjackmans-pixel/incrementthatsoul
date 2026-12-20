@@ -754,6 +754,27 @@ const PIECE_DRAW: Record<string, { w: number; h: number; ax: number; ay: number;
   } },
 };
 
+// storage chests of each land: bigger, in that land's wood, banded with its metal
+for (let t = 1; t < 6; t++) {
+  const pal = BIOMES[t]!.pal;
+  const band = TIER_COL[t]!;
+  const w = 14 + t;
+  const hh = 13 + Math.ceil(t / 2);
+  PIECE_DRAW[`chest${t}`] = { w: w + 2, h: hh + 2, ax: (w + 2) >> 1, ay: hh + 1, o: '#2a1a10', d: (p) => {
+    p.rect(1, 2, w, hh - 1, pal.trunk);
+    p.rect(1, 2, w, 4, tint(pal.trunk, 0.18));
+    p.rect(1, 2, w, 1, tint(pal.trunk, 0.4));
+    p.rect(1, hh - 1, w, 1, pal.trunkD);
+    // metal bands and corners
+    p.rect(1, 7, w, 1, band);
+    p.rect(3, 2, 1, hh - 1, band);
+    p.rect(w - 2, 2, 1, hh - 1, band);
+    p.rect((w >> 1), 6, 3, 4, band);
+    p.px((w >> 1) + 1, 8, '#1a1010');
+    if (t >= 3) p.rect(1, hh - 3, w, 1, band);
+  } };
+}
+
 export function pieceSprite(id: string): Sprite {
   return cached(`piece:${id}`, () => {
     const d = PIECE_DRAW[id];

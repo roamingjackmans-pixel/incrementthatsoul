@@ -2,10 +2,14 @@
 // list of things pressed since last frame. Menus get the same presses as 'ui:*' so a controller can drive them.
 export type Press =
   | 'dodge' | 'skill' | 'potion' | 'interact' | 'shop' | 'craft' | 'build' | 'gear' | 'map' | 'feats' | 'menu' | 'back'
-  | 'remove' | 'next' | 'prev' | 'place' | 'ui:up' | 'ui:down' | 'ui:left' | 'ui:right' | 'ui:ok' | 'ui:tabL' | 'ui:tabR' | 'zoomIn' | 'zoomOut';
+  | 'remove' | 'next' | 'prev' | 'place' | 'ui:up' | 'ui:down' | 'ui:left' | 'ui:right' | 'ui:ok' | 'ui:tabL' | 'ui:tabR' | 'zoomIn' | 'zoomOut'
+  | 'h1' | 'h2' | 'h3' | 'h4' | 'h5' | 'h6' | 'h7' | 'h8' | 'handNext' | 'handPrev';
 
 const KEYS: Record<string, Press> = {
   Space: 'dodge', KeyF: 'skill', KeyQ: 'potion', KeyE: 'interact', KeyU: 'shop', Tab: 'shop', KeyC: 'craft', KeyB: 'build', KeyI: 'gear', KeyM: 'map', KeyJ: 'feats', Escape: 'menu',
+  // the hand bar
+  Digit1: 'h1', Digit2: 'h2', Digit3: 'h3', Digit4: 'h4', Digit5: 'h5', Digit6: 'h6', Digit7: 'h7', Digit8: 'h8',
+  Numpad1: 'h1', Numpad2: 'h2', Numpad3: 'h3', Numpad4: 'h4', Numpad5: 'h5', Numpad6: 'h6', Numpad7: 'h7', Numpad8: 'h8',
   KeyR: 'remove', Equal: 'zoomIn', Minus: 'zoomOut', NumpadAdd: 'zoomIn', NumpadSubtract: 'zoomOut',
 };
 
@@ -131,11 +135,12 @@ export class Controls {
       if (hit(5)) this.presses.push('craft');
       if (hit(7)) this.presses.push('place');
       if (hit(8)) this.presses.push('map');
+      // d-pad: up the shop, down your gear, left and right the hand bar
       if (hit(9)) this.presses.push('menu');
       if (hit(12)) this.presses.push('shop');
-      if (hit(13)) this.presses.push('map');
-      if (hit(14)) this.presses.push('gear');
-      if (hit(15)) this.presses.push('feats');
+      if (hit(13)) this.presses.push('gear');
+      if (hit(14)) this.presses.push('handPrev');
+      if (hit(15)) this.presses.push('handNext');
       if (hit(11)) this.presses.push('remove');
     }
     this.padPrev = b;
@@ -173,7 +178,7 @@ export class Controls {
   }
   /** the word for a button, for on-screen hints */
   label(p: Press): string {
-    const pad: Partial<Record<Press, string>> = { dodge: 'A', skill: 'B', interact: 'X', potion: 'Y', build: 'LB', craft: 'RB', shop: 'D-pad ↑', gear: 'D-pad ←', feats: 'D-pad →', map: 'D-pad ↓', menu: 'Start', place: 'RT', remove: 'R3', back: 'B' };
+    const pad: Partial<Record<Press, string>> = { dodge: 'A', skill: 'B', interact: 'X', potion: 'Y', build: 'LB', craft: 'RB', shop: 'D-pad ↑', gear: 'D-pad ↓', map: 'Back', menu: 'Start', handNext: 'D-pad →', handPrev: 'D-pad ←', place: 'RT', remove: 'R3', back: 'B' };
     const kb: Partial<Record<Press, string>> = { dodge: 'Space', skill: 'F', interact: 'E', potion: 'Q', build: 'B', craft: 'C', shop: 'U', gear: 'I', feats: 'J', map: 'M', menu: 'Esc', place: 'Click', remove: 'R', back: 'Esc' };
     return (this.device === 'pad' ? pad[p] : kb[p]) ?? '';
   }

@@ -8,13 +8,14 @@ import { AFFIX, BASE, PCT, QUALITY, STAT_NAME, WEAPONS, type Stat } from '../dat
 import { PIECE, PIECES, type PieceDef } from '../data/pieces';
 import { RECIPES, type Recipe, type Station } from '../data/recipes';
 import { progress } from '../core/achievements';
-import { buildBlock, pieceIndex } from '../core/build';
-import { bagCap, craftBlock, qualityCap, recipeSouls, rerollCost, stationsNear, temperCost } from '../core/craft';
+import { buildBlock, pieceCost, pieceIndex } from '../core/build';
+import { craftBlock, qualityCap, recipeCost, recipeSouls, rerollCost, stationsNear, temperCost } from '../core/craft';
 import { genCost, genMax, pactReady, pathCost, sps, strikePower, upCost, upgradeUnlocked } from '../core/economy';
 import { comfort, itemName, itemPower, itemStats, modsOf, pathRank, playerStats } from '../core/mods';
 import { econOf, knowsPiece, knowsRecipe, mayUse } from '../core/camp';
 import { key, unkey } from '../core/world';
-import { SLOTS, type Econ, type Item, type Run, type Slot } from '../core/types';
+import { SLOTS, type Item, type PlayerState, type Run, type Slot, type Store } from '../core/types';
+import { haveMat, heldWeapon, packCap, packUsed, stackOf, storeCap, storeUsed } from '../core/pack';
 import { iconUrl, spriteUrl } from '../render/actors';
 import { floorSprite, pieceSprite } from '../render/sprites';
 import { fmt } from '../render/text';
@@ -24,21 +25,25 @@ import { win, type PanelFn, type UI } from './ui';
 
 const matName = (id: string): string => MAT[id]?.name ?? id;
 
-/** "12 Oak Log" chips for a cost; red when you are short */
-function costChips(ec: Econ, cost: Record<string, number>, souls: number, n = 1): HTMLElement {
+/** "12 Oak Log" chips for a cost; red when you are short. Souls are asked live (prices follow your income); what you
+ *  have counts your backpack and the chests you may use nearby. */
+function costChips(run: Run, p: PlayerState, cost: Record<string, number>, souls: () => number, n = 1): HTMLElement {
+  const ec = econOf(run, p.id);
   const box = h('span');
   const chips: [HTMLElement, () => boolean][] = [];
-  if (souls > 0) {
-    const el = h('span', { class: 'cost' }, img(iconUrl('souls'), 16), fmt(souls * n));
-    chips.push([el, () => ec.souls >= souls * n]);
+  if (souls() > 0) {
+    const t = h('span');
+    const el = h('span', { class: 'cost' }, img(iconUrl('souls'), 16), t);
+    liveText(t, () => fmt(souls() * n));
+    chips.push([el, () => ec.souls >= souls() * n]);
     box.appendChild(el);
   }
   for (const m in cost) {
     const need = cost[m]! * n;
     const el = h('span', { class: 'cost', tip: matName(m) }, img(iconUrl(m), 16));
     const t = el.appendChild(h('span'));
-    chips.push([el, () => (ec.mats[m] ?? 0) >= need]);
-    liveText(t, () => `${fmt(ec.mats[m] ?? 0)}/${fmt(need)}`);
+    chips.push([el, () => haveMat(run, p, m) >= need]);
+    liveText(t, () => `${fmt(haveMat(run, p, m))}/${fmt(need)}`);
     box.appendChild(el);
   }
   live(() => {
@@ -217,24 +222,57 @@ export function itemCard(it: Item, vs?: Item | null): HTMLElement {
 
 const SLOT_NAME: Record<Slot, string> = { weapon: 'Weapon', offhand: 'Off hand', helm: 'Helm', chest: 'Chest', legs: 'Legs', trinket: 'Ring', charm: 'Charm' };
 
+const ARMOUR: Slot[] = SLOTS.filter((x) => x !== 'weapon');
+
 const gear: PanelFn = (ui, app) => {
   const run = app.run!;
   const p = app.me!;
   // in an own-camps world this is your camp; otherwise the whole world's purse
   const ec = econOf(run, p.id);
   app.newItems = 0;
+  const bar = p.bar ?? [];
+  const onBar = (uid: number | undefined): Item | null => {
+    const x = bar.find((b) => b?.k === 'item' && b.it.uid === uid);
+    return x?.k === 'item' ? x.it : null;
+  };
   const selUid = ui.state.gearSel as number | undefined;
-  const sel = p.bag.find((i) => i.uid === selUid) ?? Object.values(p.eq).find((i) => i?.uid === selUid) ?? null;
+  const sel = p.bag.find((i) => i.uid === selUid) ?? Object.values(p.eq).find((i) => i?.uid === selUid) ?? onBar(selUid) ?? null;
   const worn = sel ? Object.values(p.eq).includes(sel) : false;
+  const inBar = sel ? onBar(sel.uid) === sel : false;
+  const isWeapon = (it: Item): boolean => BASE[it.b]?.slot === 'weapon';
+  // what a weapon is compared against: the one in your hand
+  const versus = (it: Item): Item | null => (isWeapon(it) ? heldWeapon(p) : p.eq[BASE[it.b]!.slot]);
   const pick = (it: Item | null): void => {
     ui.state.gearSel = it?.uid;
     ui.refresh();
   };
-  const itemBtn = (it: Item, k: string): HTMLElement => h('button', { class: 'it', style: `border-color:${QUALITY[it.q]!.c}`, 'data-k': k, 'aria-label': itemName(it), tip: () => itemCard(it, worn ? null : p.eq[BASE[it.b]!.slot]),
+  const itemBtn = (it: Item, k: string): HTMLElement => h('button', { class: 'it', style: `border-color:${QUALITY[it.q]!.c}`, 'data-k': k, 'aria-label': itemName(it), tip: () => itemCard(it, worn || onBar(it.uid) === it ? null : versus(it)),
     click: () => pick(it), ondblclick: () => app.intent({ t: 'equip', uid: it.uid }) }, img(iconUrl(it.b), 32), it.l ? h('small', { text: `+${it.l}` }) : null, it.k ? h('span', { class: 'lk', text: '🔒' }) : null, sel === it ? h('small', { style: 'left:3px;right:auto;color:#ffd84a', text: '●' }) : null);
-  const slots = h('div', { class: 'slots' }, SLOTS.map((s) => {
-    const it = p.eq[s];
-    return h('div', { class: 'col center', style: 'gap:2px' }, it ? itemBtn(it, `eq-${s}`) : h('button', { class: 'it empty', disabled: true, text: '—' }), h('span', { class: 'dim', style: 'font-size:.7rem', text: SLOT_NAME[s] }));
+  // the hand bar: pick a weapon below, then a slot to put it there; or take a slot in hand
+  const tools = (['axe', 'pick'] as const).filter((t) => ec[t] > 0 && !bar.some((b) => b?.k === 'tool' && b.tool === t));
+  const handRow = h('div', { class: 'hands' }, bar.map((x, i) => {
+    const label = !x ? 'Empty' : x.k === 'tool' ? (x.tool === 'axe' ? `Axe ${ec.axe}` : `Pickaxe ${ec.pick}`) : itemName(x.it);
+    const icon = !x ? null : x.k === 'tool' ? img(iconUrl(`${x.tool}_${Math.max(1, ec[x.tool])}`), 32) : img(iconUrl(x.it.b), 32);
+    return h('div', { class: 'col center', style: 'gap:2px' },
+      h('button', { class: `it ${i === p.hand ? 'sel' : ''} ${x ? '' : 'empty'}`, style: x?.k === 'item' ? `border-color:${QUALITY[x.it.q]!.c}` : '', 'data-k': `bar-${i + 1}`, 'aria-label': `Hand slot ${i + 1}: ${label}`,
+        tip: x?.k === 'item' ? () => itemCard(x.it) : label,
+        click: () => {
+          // a weapon picked from the backpack goes into this slot; otherwise this slot is taken in hand (or picked to look at)
+          if (sel && isWeapon(sel) && !inBar && !worn) {
+            app.intent({ t: 'bar', i, uid: sel.uid });
+            pick(null);
+          } else if (x?.k === 'item' && sel !== x.it) pick(x.it);
+          else app.intent({ t: 'hand', i });
+        } }, icon ?? '', h('small', { style: 'left:3px;right:auto;top:1px;bottom:auto', text: String(i + 1) })),
+      i === p.hand ? h('span', { class: 'good', style: 'font-size:.68rem', text: 'in hand' }) : h('span', { class: 'dim', style: 'font-size:.68rem', text: x ? '' : 'empty' }));
+  }));
+  const toolBtns = tools.length ? h('div', { class: 'row wrap' }, tools.map((t) => h('button', { class: 'small', 'data-k': `bar-${t}`, text: `Put the ${t === 'axe' ? 'axe' : 'pickaxe'} on your hand bar`, click: () => {
+    const free = bar.findIndex((b) => !b);
+    app.intent({ t: 'bar', i: free >= 0 ? free : p.hand, tool: t });
+  } }))) : null;
+  const slots = h('div', { class: 'slots' }, ARMOUR.map((sl) => {
+    const it = p.eq[sl];
+    return h('div', { class: 'col center', style: 'gap:2px' }, it ? itemBtn(it, `eq-${sl}`) : h('button', { class: 'it empty', disabled: true, text: '—' }), h('span', { class: 'dim', style: 'font-size:.7rem', text: SLOT_NAME[sl] }));
   }));
   const st = playerStats(run, p);
   const stats = h('div', { class: 'stats card' },
@@ -248,35 +286,95 @@ const gear: PanelFn = (ui, app) => {
   if (sel) {
     const tc = temperCost(run, sel, p.id);
     const rc = rerollCost(run, sel, p.id);
-    actions.append(itemCard(sel, worn ? null : p.eq[BASE[sel.b]!.slot]),
+    const shards = haveMat(run, p, 'shard');
+    actions.append(itemCard(sel, worn || inBar ? null : versus(sel)),
       h('div', { class: 'row wrap' },
-        worn ? h('button', { text: 'Take off', 'data-k': 'a-off', click: () => app.intent({ t: 'unequip', slot: BASE[sel.b]!.slot }) }) : h('button', { class: 'go', text: 'Put on', 'data-k': 'a-on', click: () => app.intent({ t: 'equip', uid: sel.uid }) }),
-        !worn ? h('button', { text: sel.k ? 'Unlock' : 'Lock', 'data-k': 'a-lock', click: () => app.intent({ t: 'lock', uid: sel.uid }) }) : null,
-        !worn ? h('button', { class: 'warn', text: 'Salvage', 'data-k': 'a-salv', disabled: !!sel.k, tip: 'Break it down for Soul Shards.', click: () => {
+        worn ? h('button', { text: 'Take off', 'data-k': 'a-off', click: () => app.intent({ t: 'unequip', slot: BASE[sel.b]!.slot }) })
+          : inBar ? h('button', { text: 'Back to the backpack', 'data-k': 'a-unbar', click: () => {
+            app.intent({ t: 'bar', i: bar.findIndex((b) => b?.k === 'item' && b.it.uid === sel.uid) });
+            pick(null);
+          } })
+            : h('button', { class: 'go', text: isWeapon(sel) ? 'Take in hand' : 'Put on', 'data-k': 'a-on', click: () => app.intent({ t: 'equip', uid: sel.uid }) }),
+        isWeapon(sel) && !inBar && !worn ? h('span', { class: 'dim', style: 'font-size:.8rem', text: 'or pick a hand slot above to keep it there' }) : null,
+        !worn && !inBar ? h('button', { text: sel.k ? 'Unlock' : 'Lock', 'data-k': 'a-lock', click: () => app.intent({ t: 'lock', uid: sel.uid }) }) : null,
+        !worn && !inBar ? h('button', { class: 'warn', text: 'Salvage', 'data-k': 'a-salv', disabled: !!sel.k, tip: 'Break it down for Soul Shards.', click: () => {
           app.intent({ t: 'salvage', uid: sel.uid });
           pick(null);
         } }) : null),
       h('div', { class: 'row wrap' },
-        h('button', { 'data-k': 'a-temper', disabled: !anvil || sel.l >= 10 || ec.souls < tc.souls || (ec.mats.shard ?? 0) < tc.shards, tip: anvil ? 'Make every stat on it 6% stronger. Up to +10.' : 'Stand by a Soul Anvil.', click: () => app.intent({ t: 'temper', uid: sel.uid }) }, `Temper · ${fmt(tc.souls)} souls, ${tc.shards} shards`),
-        h('button', { 'data-k': 'a-reroll', disabled: !anvil || ec.souls < rc.souls || (ec.mats.shard ?? 0) < rc.shards, tip: anvil ? 'Roll every stat again. The quality stays.' : 'Stand by a Soul Anvil.', click: () => app.intent({ t: 'reroll', uid: sel.uid }) }, `Re-roll · ${fmt(rc.souls)} souls, ${rc.shards} shards`)));
-  } else actions.appendChild(h('p', { class: 'dim', text: 'Pick a piece to see what it rolled. Double-click to put it on.' }));
-  const eats = MATS.filter((m) => (m.kind === 'food' || m.kind === 'elixir') && (ec.mats[m.id] ?? 0) > 0);
-  const food = eats.length ? h('div', { class: 'row wrap' }, h('span', { class: 'dim', text: 'Eat or drink:' }), eats.map((m) => h('button', { class: 'small', 'data-k': `eat-${m.id}`, tip: m.desc ?? m.name, click: () => app.intent({ t: 'eat', id: m.id }) }, img(iconUrl(m.id), 16), ` ${m.name} ×${ec.mats[m.id]}`))) : null;
-  const mats = h('div', { class: 'mats' }, MATS.filter((m) => (ec.mats[m.id] ?? 0) > 0).map((m) => {
+        h('button', { 'data-k': 'a-temper', disabled: !anvil || sel.l >= 10 || ec.souls < tc.souls || shards < tc.shards, tip: anvil ? 'Make every stat on it 6% stronger. Up to +10.' : 'Stand by a Soul Anvil.', click: () => app.intent({ t: 'temper', uid: sel.uid }) }, `Temper · ${fmt(tc.souls)} souls, ${tc.shards} shards`),
+        h('button', { 'data-k': 'a-reroll', disabled: !anvil || ec.souls < rc.souls || shards < rc.shards, tip: anvil ? 'Roll every stat again. The quality stays.' : 'Stand by a Soul Anvil.', click: () => app.intent({ t: 'reroll', uid: sel.uid }) }, `Re-roll · ${fmt(rc.souls)} souls, ${rc.shards} shards`)));
+  } else actions.appendChild(h('p', { class: 'dim', text: 'Pick a piece to see what it rolled. Double-click a weapon to take it in hand, or armour to put it on.' }));
+  // what you carry
+  const pm = p.mats ?? {};
+  const eats = MATS.filter((m) => (m.kind === 'food' || m.kind === 'elixir') && (pm[m.id] ?? 0) > 0);
+  const food = eats.length ? h('div', { class: 'row wrap' }, h('span', { class: 'dim', text: 'Eat or drink:' }), eats.map((m) => h('button', { class: 'small', 'data-k': `eat-${m.id}`, tip: m.desc ?? m.name, click: () => app.intent({ t: 'eat', id: m.id }) }, img(iconUrl(m.id), 16), ` ${m.name} ×${pm[m.id]}`))) : null;
+  const mats = h('div', { class: 'mats' }, MATS.filter((m) => (pm[m.id] ?? 0) > 0).map((m) => {
     const n = h('b');
-    liveText(n, () => fmt(ec.mats[m.id] ?? 0));
-    return h('div', { tip: m.desc ?? m.name }, img(iconUrl(m.id), 16), h('span', { class: 'grow', text: m.name }), n);
+    liveText(n, () => fmt((p.mats ?? {})[m.id] ?? 0));
+    return h('div', { tip: `${m.desc ?? m.name} (stacks of ${stackOf(m.id)})` }, img(iconUrl(m.id), 16), h('span', { class: 'grow', text: m.name }), n);
   }));
+  const used = packUsed(run, p);
+  const cap = packCap(run, p);
   return win(ui, 'Gear', 'wide', [
     h('div', { class: 'two' },
-      h('div', { class: 'col' }, slots, stats, food, h('h3', { text: 'Materials' }), mats),
       h('div', { class: 'col' },
-        h('div', { class: 'row' }, h('h3', { class: 'grow', text: `Bag ${p.bag.length}/${bagCap(run, p.id)}` }),
-          h('button', { class: 'small warn', 'data-k': 'salv-all', tip: 'Salvages every unlocked Crude and Common piece in your bag.', click: () => app.intent({ t: 'salvageAll', q: 1 }) }, 'Salvage Crude + Common'),
+        h('h3', { style: 'margin:0', text: 'Hand bar' }),
+        h('div', { class: 'dim', style: 'font-size:.8rem', text: `Keys 1–8 (or the wheel) switch what is in your hand. Only the weapon or tool in your hand counts: an axe for trees, a pickaxe for ore.` }),
+        handRow, toolBtns,
+        h('h3', { style: 'margin:6px 0 0', text: 'Worn' }), slots, stats, food),
+      h('div', { class: 'col' },
+        h('div', { class: 'row' }, h('h3', { class: `grow ${used >= cap ? 'bad' : ''}`, text: `Backpack ${used}/${cap}` }),
+          h('button', { class: 'small warn', 'data-k': 'salv-all', tip: 'Salvages every unlocked Crude and Common piece in your backpack.', click: () => app.intent({ t: 'salvageAll', q: 1 }) }, 'Salvage Crude + Common'),
           h('button', { class: 'small warn', 'data-k': 'salv-fine', tip: 'Salvages every unlocked piece up to Fine.', click: () => app.intent({ t: 'salvageAll', q: 2 }) }, '…and Fine')),
-        bag, actions)),
+        h('div', { class: 'dim', style: 'font-size:.8rem', text: used >= cap ? 'Full: nothing more can be picked up. Put things in a storage chest at home.' : 'Each piece of gear takes a slot; materials take a slot per stack.' }),
+        bag, mats, actions)),
   ]);
 };
+
+// ------------------------------------------------------------------ storage chests
+
+/** the chest window: what is in it and what you carry, side by side */
+const chest: PanelFn = (ui, app) => {
+  const run = app.run!;
+  const p = app.me!;
+  const [x, y] = ((ui.arg as { at?: [number, number] } | null)?.at ?? [0, 0]) as [number, number];
+  const k = key(x, y);
+  const pc = run.world.pieces[k];
+  const def = pc ? PIECE[pc.id] : undefined;
+  if (!pc || def?.store === undefined) return win(ui, 'Storage chest', 'narrow', [h('p', { class: 'dim', text: 'The chest is gone.' })]);
+  const st: Store = run.world.store?.[k] ?? { mats: {}, items: [] };
+  const cap = storeCap(run, k);
+  const used = storeUsed(run, k);
+  const pm = p.mats ?? {};
+  const matRow = (id: string, n: number, act: HTMLElement): HTMLElement => h('div', { class: 'row', style: 'gap:6px' }, img(iconUrl(id), 16), h('span', { class: 'grow', text: matName(id) }), h('b', { text: fmt(n) }), act);
+  const itemRow = (it: Item, act: HTMLElement): HTMLElement => h('div', { class: 'row', style: 'gap:6px', tip: () => itemCard(it) }, img(iconUrl(it.b), 16), h('span', { class: 'grow', style: `color:${QUALITY[it.q]!.c}`, text: itemName(it) }), act);
+  const inside = h('div', { class: 'col', style: 'gap:3px' },
+    ...Object.keys(st.mats).filter((m) => st.mats[m]! > 0).map((m) => matRow(m, st.mats[m]!, h('button', { class: 'small', 'data-k': `take-${m}`, text: 'Take', click: () => app.intent({ t: 'take', x, y, m }) }))),
+    ...st.items.map((it) => itemRow(it, h('button', { class: 'small', 'data-k': `take-i${it.uid}`, text: 'Take', click: () => app.intent({ t: 'take', x, y, uid: it.uid }) }))));
+  const carried = h('div', { class: 'col', style: 'gap:3px' },
+    ...Object.keys(pm).filter((m) => pm[m]! > 0).map((m) => matRow(m, pm[m]!, h('button', { class: 'small', 'data-k': `put-${m}`, text: 'Put in', click: () => app.intent({ t: 'store', x, y, m }) }))),
+    ...p.bag.map((it) => itemRow(it, h('button', { class: 'small', 'data-k': `put-i${it.uid}`, text: 'Put in', disabled: !!it.k, tip: it.k ? 'Locked pieces stay with you.' : '', click: () => app.intent({ t: 'store', x, y, uid: it.uid }) }))));
+  return win(ui, def.name, 'wide', [
+    h('div', { class: 'two' },
+      h('div', { class: 'col' },
+        h('div', { class: 'row' }, h('h3', { class: 'grow', style: 'margin:0', text: `In the chest ${cap === Infinity ? '' : `${used}/${cap}`}` }),
+          h('button', { class: 'small', 'data-k': 'take-all', text: 'Take all that fits', disabled: !used, click: () => app.intent({ t: 'take', x, y }) })),
+        used ? inside : h('p', { class: 'dim', text: 'Empty.' })),
+      h('div', { class: 'col' },
+        h('div', { class: 'row' }, h('h3', { class: `grow ${packUsed(run, p) >= packCap(run, p) ? 'bad' : ''}`, style: 'margin:0', text: `Backpack ${packUsed(run, p)}/${packCap(run, p)}` }),
+          h('button', { class: 'small go', 'data-k': 'put-all', 'data-first': '1', text: 'Put everything in', click: () => app.intent({ t: 'store', x, y, all: 1 }) })),
+        h('div', { class: 'dim', style: 'font-size:.8rem', text: 'Your hand bar and what you wear stay with you. Crafting and building near here can use what is in this chest.' }),
+        carried)),
+  ]);
+};
+
+/** is the chest a window was opened for still in reach? (walk away and it closes) */
+export function chestInReach(app: App): boolean {
+  const at = (app.ui.arg as { at?: [number, number] } | null)?.at;
+  const p = app.me;
+  return !!at && !!p && !!app.run?.world.pieces[key(at[0], at[1])] && Math.hypot(at[0] + 0.5 - p.x, at[1] + 0.5 - p.y) <= B.pack.reach + 0.5;
+}
 
 // ------------------------------------------------------------------ crafting
 
@@ -352,14 +450,14 @@ const craft: PanelFn = (ui, app) => {
     const base = r.out.gear ? BASE[r.out.gear] : null;
     list.appendChild(h('div', { class: 'card col', style: 'gap:4px' },
       h('div', { class: 'row' }, img(iconUrl(recipeIcon(r)), 32), h('div', { class: 'grow' }, h('b', { text: r.name }), h('div', { class: 'dim', style: 'font-size:.78rem', text: `${STATION_NAME[r.station]}${base ? ` · ${base.stats.map((s) => STAT_NAME[s[0]]).join(', ')}` : r.out.mat ? ` · ${MAT[r.out.mat]?.desc ?? ''}` : ''}` })), b5, b),
-      costChips(ec, r.cost, recipeSouls(run, r, p.id)), why));
+      costChips(run, p, recipeCost(run, r, p.id), () => recipeSouls(run, r, p.id)), why));
   }
   const odds = h('div', { class: 'dim', style: 'font-size:.82rem;margin-top:6px', text: `Every piece of gear rolls its quality and each of its stats. Your crafting luck is ${Math.round(st.luck)}; the finest you can make in this universe is ${QUALITY[qualityCap(run, p.id)]!.name}.` });
   return win(ui, at === 'hand' ? 'Crafting by hand' : STATION_NAME[at], '', [
     h('p', { class: 'dim', style: 'margin:0 0 6px;font-size:.85rem', text: STATION_NOTE[at] }),
     groups.length > 1 ? tabEl : null, known.length ? list : h('p', { class: 'dim', text: 'Nothing here yet.' }),
     hidden ? h('p', { class: 'dim', style: 'font-size:.82rem', text: `${hidden} more ${hidden === 1 ? 'recipe' : 'recipes'} here will show once you have held every material ${hidden === 1 ? 'it needs' : 'they need'}.` }) : null, tab === 'Weapons' || tab === 'Armour' || tab === 'Trinkets' ? odds : null,
-    app.lastItem ? h('div', { class: 'card', style: 'margin-top:8px' }, h('div', { class: 'dim', text: 'You just made:' }), itemCard(app.lastItem, p.eq[BASE[app.lastItem.b]!.slot] === app.lastItem ? null : p.eq[BASE[app.lastItem.b]!.slot])) : null,
+    app.lastItem ? h('div', { class: 'card', style: 'margin-top:8px' }, h('div', { class: 'dim', text: 'You just made:' }), itemCard(app.lastItem, BASE[app.lastItem.b]!.slot === 'weapon' ? (heldWeapon(p) === app.lastItem ? null : heldWeapon(p)) : p.eq[BASE[app.lastItem.b]!.slot] === app.lastItem ? null : p.eq[BASE[app.lastItem.b]!.slot])) : null,
   ]);
 };
 
@@ -380,11 +478,11 @@ export function buildBar(ui: UI, app: App): HTMLElement {
   const pieces = h('div', { class: 'pieces' }, shown.map((d) => {
     const locked = !!d.boss && !run.bosses[d.boss];
     const url = d.layer === 'floor' ? floorSprite(d.id, 0).toDataURL() : spriteUrl('piece:' + d.id, pieceSprite(d.id));
-    return h('button', { class: `${app.build?.id === d.id ? 'on' : ''} ${locked ? 'lock' : ''}`, 'aria-label': d.name, tip: () => h('div', null, h('b', { text: d.name }), h('div', { text: locked ? 'A boss still guards this secret.' : d.desc }), costChips(ec, d.cost, d.souls ?? 0)),
+    return h('button', { class: `${app.build?.id === d.id ? 'on' : ''} ${locked ? 'lock' : ''}`, 'aria-label': d.name, tip: () => h('div', null, h('b', { text: d.name }), h('div', { text: locked ? 'A boss still guards this secret.' : d.desc }), costChips(run, p, pieceCost(run, d.id, p.id).mats, () => pieceCost(run, d.id, p.id).souls)),
       click: () => app.startBuild(d.id) }, h('img', { src: url, style: 'max-width:40px;max-height:40px;image-rendering:pixelated', alt: '' }), h('span', { text: d.name }));
   }));
   if (app.build?.remove) info.textContent = 'Removing: click a piece to take it down and get its materials back.';
-  else if (cur) info.append(h('b', { text: cur.name + ' ' }), costChips(ec, cur.cost, cur.souls ?? 0), h('span', { class: 'dim', text: ` ${cur.desc}` }));
+  else if (cur) info.append(h('b', { text: cur.name + ' ' }), costChips(run, p, pieceCost(run, cur.id, p.id).mats, () => pieceCost(run, cur.id, p.id).souls), h('span', { class: 'dim', text: ` ${cur.desc}` }));
   else info.textContent = shown.length ? `Pick something to build.${hidden ? ` ${hidden} more will show once you have held what they need.` : ''}` : 'Nothing here yet: pieces show once you have held every material they need.';
   void buildBlock;
   void pieceIndex;
@@ -486,4 +584,4 @@ const feats: PanelFn = (ui, app) => {
   ]);
 };
 
-export const PANELS = { shop, gear, craft, map, feats };
+export const PANELS = { shop, gear, craft, map, feats, chest };
