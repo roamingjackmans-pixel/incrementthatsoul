@@ -8,9 +8,12 @@
 // inside two minutes without being two-shot. Materials for crafting are assumed gathered (souls are still paid).
 import { checkAchievements } from '../../src/core/achievements';
 import { buyEcho, echoCost, echoGain, echoOpen, flee, newProfile, recordWin, startUniverse, type FleeHow } from '../../src/core/ascend';
-import { craft, qualityCap, reroll, rerollCost, temper, temperCost } from '../../src/core/craft';
+import { pieceCost } from '../../src/core/build';
+import { landsOpen } from '../../src/core/price';
+import { craft, qualityCap, recipeCost, recipeSouls, reroll, rerollCost, temper, temperCost } from '../../src/core/craft';
 import { buyGen, buyPath, buyUpgrade, choosePact, genCost, pactReady, pathCost, sps, strikePower, upCost, upgradeUnlocked, addSouls } from '../../src/core/economy';
 import { itemPower, modsOf, pathRank, playerStats, teamGear } from '../../src/core/mods';
+import { heldWeapon } from '../../src/core/pack';
 import { cannonNeed, enemyDmg, enemyHp, enemySouls } from '../../src/core/sim';
 import type { Enemy, Item, PlayerState, Profile, Run, Slot } from '../../src/core/types';
 import { C, key } from '../../src/core/world';
@@ -84,6 +87,8 @@ export interface UniverseLog {
   diag: string;
   /** hour of this universe when the stone had taken 10^x damage, x in quarter steps */
   cross: Record<string, number>;
+  /** by land, when it first opened: a sword of that land, the next and two ahead, in minutes of income then */
+  price: (number[] | null)[];
 }
 
 export interface CampaignResult {
@@ -288,8 +293,36 @@ function gearTierCap(run: Run): number {
   return Math.min(7, n + 1);
 }
 
+/** what the bot wears in a slot (its weapon is the one in hand on the hand bar) */
+const worn = (p: PlayerState, slot: Slot): Item | null => (slot === 'weapon' ? heldWeapon(p) : p.eq[slot]);
+function wear(p: PlayerState, slot: Slot, it: Item): void {
+  if (slot === 'weapon') {
+    p.bar[0] = { k: 'item', it };
+    p.hand = 0;
+  } else p.eq[slot] = it;
+}
+/** the newest piece of gear (made after `uid0`), taken out of the backpack or off the hand bar */
+function takeNew(p: PlayerState, uid0: number): Item | null {
+  const b = p.bag.findIndex((it) => it.uid >= uid0);
+  if (b >= 0) return p.bag.splice(b, 1)[0]!;
+  const h = p.bar.findIndex((x) => x?.k === 'item' && x.it.uid >= uid0);
+  if (h < 0) return null;
+  const it = (p.bar[h] as { k: 'item'; it: Item }).it;
+  p.bar[h] = null;
+  return it;
+}
+
+/** a sword of the newest open land, the next and two ahead: their price in minutes of the income right now */
+function priceNow(run: Run): number[] {
+  const L = landsOpen(run) - 1;
+  const inc = Math.max(1e-9, sps(run)) * 60;
+  return [0, 1, 2].map((d) => recipeSouls(run, RECIPE[`sword${Math.min(7, L + d)}`]!) / inc);
+}
+
+/** materials for crafting are assumed gathered: they are put straight into the backpack */
 function stock(run: Run, cost: Record<string, number>, n = 1): void {
-  for (const m in cost) run.mats[m] = Math.max(run.mats[m] ?? 0, cost[m]! * n);
+  const p = run.players.me!;
+  for (const m in cost) p.mats[m] = Math.max(p.mats[m] ?? 0, cost[m]! * n);
 }
 
 function placeHome(run: Run): void {
@@ -325,26 +358,27 @@ function tendGear(c: Ctx, inc: Income): void {
   const cap = gearTierCap(run);
   const budget = (share: number): number => run.souls * share;
   for (const [slot, kind] of GEAR_ORDER) {
-    const cur = p.eq[slot];
+    const cur = worn(p, slot);
     if (slotTier(cur) >= cap) continue;
     const r = RECIPE[`${kind}${cap}`]!;
-    if (r.souls * modsOf(run).craftCost > budget(0.25)) continue;
-    stock(run, r.cost);
+    if (recipeSouls(run, r) > budget(0.25)) continue;
+    stock(run, recipeCost(run, r));
+    const uid0 = run.nextId;
     if (!craft(run, p, r.id, 1, fx as never)) continue;
-    const it = p.bag.pop()!;
-    if (!cur || itemPower(it) >= itemPower(cur)) p.eq[slot] = it;
+    const it = takeNew(p, uid0);
+    if (it && (!cur || itemPower(it) >= itemPower(cur))) wear(p, slot, it);
     c.profile.life.crafts = (c.profile.life.crafts ?? 0) + 1;
   }
   // re-roll weapon and charm toward the finest quality (the craft lean leans on this)
   const rerollShare = s.lean === 'craft' ? 0.15 : 0.03;
   const qmax = qualityCap(run);
   for (const slot of ['weapon', 'charm', 'chest'] as Slot[]) {
-    const it = p.eq[slot];
+    const it = worn(p, slot);
     if (!it || it.q >= qmax) continue;
     for (let i = 0; i < 6; i++) {
       const cost = rerollCost(run, it);
       if (cost.souls > budget(rerollShare)) break;
-      run.mats.shard = Math.max(run.mats.shard ?? 0, cost.shards);
+      p.mats.shard = Math.max(p.mats.shard ?? 0, cost.shards);
       const before = { q: it.q, r: [...it.r], a: it.a.map((a) => [...a] as [string, number]) };
       const pw = itemPower(it);
       if (!reroll(run, p, it.uid, fx as never)) break;
@@ -359,12 +393,12 @@ function tendGear(c: Ctx, inc: Income): void {
   }
   const temperShare = s.lean === 'craft' ? 0.12 : 0.04;
   for (const slot of ['weapon', 'charm', 'chest', 'helm', 'legs'] as Slot[]) {
-    const it = p.eq[slot];
+    const it = worn(p, slot);
     if (!it) continue;
     for (let i = 0; i < 3 && it.l < B.gear.temperMax; i++) {
       const cost = temperCost(run, it);
       if (cost.souls > budget(temperShare)) break;
-      run.mats.shard = Math.max(run.mats.shard ?? 0, cost.shards);
+      p.mats.shard = Math.max(p.mats.shard ?? 0, cost.shards);
       if (!temper(run, p, it.uid, fx as never)) break;
     }
   }
@@ -463,6 +497,7 @@ function universe(c: Ctx, caps: { maxH: number }, res: CampaignResult, startH: n
   let echoesAtFlee = 0;
   const fx: never[] = [];
   const cross: Record<string, number> = {};
+  const price: (number[] | null)[] = [null, null, null, null, null, null];
   let nextX = 10;
   while (true) {
     run.t += DT;
@@ -497,14 +532,16 @@ function universe(c: Ctx, caps: { maxH: number }, res: CampaignResult, startH: n
         addSouls(run, f.souls * m.killSouls * m.soulAll, false);
         profile.life.bossKills = (profile.life.bossKills ?? 0) + 1;
         if (id === 'weaver') rift = true;
+        if (b < 5) price[b + 1] = priceNow(run);
       }
       break;
     }
+    if (!price[0] && run.t >= 120 && sps(run) > 0) price[0] = priceNow(run);
     for (let b = 0; b < 6; b++) {
       const bio = BIOMES[b]!;
       if (run.shrines[bio.id] || !run.bosses[bio.boss]) continue;
       const r = RECIPE[`relic${b}`]!;
-      const cost = r.souls * m.craftCost;
+      const cost = recipeSouls(run, r);
       if (run.souls > cost * 3) {
         run.souls -= cost;
         run.shrines[bio.id] = 1;
@@ -533,7 +570,8 @@ function universe(c: Ctx, caps: { maxH: number }, res: CampaignResult, startH: n
       const k = kingFight(run, p);
       const routes: [string, number][] = [];
       if (k.hit <= 0.4) routes.push(['slay', k.ttk * 2]);
-      if (run.bosses.cradle) routes.push(['unmake', (3 * cannonNeed(run)) / Math.max(1, inc.total) + 60]);
+      // the Soul Cannon has to be built first, then fed three shots
+      if (run.bosses.cradle) routes.push(['unmake', (3 * cannonNeed(run) + Math.max(0, pieceCost(run, 'cannon').souls - run.souls)) / Math.max(1, inc.total) + 60]);
       if (Object.keys(run.shrines).length >= 6 && k.hit <= 0.6) routes.push(['banish', B.king.ritual * 1.5]);
       if (routes.length) {
         routes.sort((a, b) => a[1] - b[1]);
@@ -573,7 +611,7 @@ function universe(c: Ctx, caps: { maxH: number }, res: CampaignResult, startH: n
     if (totalH > caps.maxH) break;
   }
   const st = playerStats(run, p);
-  const worn = Object.values(p.eq).filter((x): x is Item => !!x);
+  const worn = [...Object.values(p.eq), heldWeapon(p)].filter((x): x is Item => !!x);
   const log: UniverseLog = {
     u: run.universe,
     hours: run.t / 3600,
@@ -585,7 +623,7 @@ function universe(c: Ctx, caps: { maxH: number }, res: CampaignResult, startH: n
     bosses: Object.keys(run.bosses).length,
     ranks: { might: pathRank(run, 'might'), legion: pathRank(run, 'legion'), craft: pathRank(run, 'craft') },
     pacts: [...run.pacts],
-    gearTier: p.eq.weapon ? BASE[p.eq.weapon.b]!.tier : -1,
+    gearTier: heldWeapon(p) ? BASE[heldWeapon(p)!.b]!.tier : -1,
     gearQ: worn.length ? worn.reduce((a, b) => a + b.q, 0) / worn.length : 0,
     dps: dpsOf(run, p),
     maxHp: st.maxHp,
@@ -593,6 +631,7 @@ function universe(c: Ctx, caps: { maxH: number }, res: CampaignResult, startH: n
     achN: run.achN,
     diag: diag(c),
     cross,
+    price,
   };
   return log;
 }

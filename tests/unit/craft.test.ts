@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { newRun } from '../../src/core/ascend';
-import { craft, qualityCap, reroll, rerollCost, rollItem, rollQuality, salvage, salvageAll, temper, temperCost } from '../../src/core/craft';
-import { buyPath } from '../../src/core/economy';
+import { craft, qualityCap, recipeCost, recipeSouls, reroll, rerollCost, rollItem, rollQuality, salvage, salvageAll, temper, temperCost } from '../../src/core/craft';
+import { pieceCost } from '../../src/core/build';
+import { buyPath, sps } from '../../src/core/economy';
+import { landsOpen } from '../../src/core/price';
+import { step } from '../../src/core/sim';
+import { BIOMES } from '../../src/data/biomes';
 import { itemStats } from '../../src/core/mods';
 import type { Fx, Run } from '../../src/core/types';
 import { C, key } from '../../src/core/world';
@@ -17,8 +21,10 @@ const station = (run: Run, id: string, dx = 2): void => {
   run.world.pieces[key(Math.floor(p.x) + dx, Math.floor(p.y))] = { id, hp: 100 };
   run.world.rev++;
 };
+/** put materials in the player's backpack */
 const stock = (run: Run, mats: Record<string, number>): void => {
-  for (const m in mats) run.mats[m] = (run.mats[m] ?? 0) + mats[m]!;
+  const p = run.players.me!;
+  for (const m in mats) p.mats[m] = (p.mats[m] ?? 0) + mats[m]!;
 };
 
 describe('rolls', () => {
@@ -86,16 +92,20 @@ describe('crafting', () => {
     const p = run.players.me!;
     const fx: Fx[] = [];
     const r = RECIPE.sword0!;
-    stock(run, r.cost);
+    stock(run, recipeCost(run, r));
     run.souls = 1000;
     expect(craft(run, p, 'sword0', 1, fx)).toBe(false);
     expect(fx.some((f) => f.t === 'toast')).toBe(true);
     station(run, 'bench');
     expect(craft(run, p, 'sword0', 1, fx)).toBe(true);
-    expect(run.souls).toBe(1000 - r.souls);
-    for (const m in r.cost) expect(run.mats[m]).toBe(0);
-    expect(p.bag).toHaveLength(1);
-    expect(p.bag[0]!.b).toBe('sword0');
+    expect(run.souls).toBe(1000 - recipeSouls(run, r));
+    // everything outside the Soulstone shop and the Echo tree costs B.cost times what the recipe lists
+    expect(recipeSouls(run, r)).toBe(Math.round(r.souls * B.cost.souls));
+    for (const m in r.cost) expect(recipeCost(run, r)[m]).toBe(Math.ceil(r.cost[m]! * B.cost.mats));
+    for (const m in r.cost) expect(p.mats[m] ?? 0).toBe(0);
+    // a new weapon goes onto a free hand-bar slot
+    expect(p.bag).toHaveLength(0);
+    expect(p.bar.some((h) => h?.k === 'item' && h.it.b === 'sword0')).toBe(true);
   });
 
   it('refuses without the materials or souls', () => {
@@ -105,9 +115,12 @@ describe('crafting', () => {
     run.souls = 1000;
     expect(craft(run, p, 'sword0', 1, [])).toBe(false);
     stock(run, RECIPE.sword0!.cost);
+    expect(craft(run, p, 'sword0', 1, [])).toBe(false);
+    stock(run, recipeCost(run, RECIPE.sword0!));
     run.souls = 1;
     expect(craft(run, p, 'sword0', 1, [])).toBe(false);
     expect(p.bag).toHaveLength(0);
+    expect(p.bar.every((h) => h === null)).toBe(true);
   });
 
   it('salvage gives Soul Shards and some souls, and leaves locked pieces alone', () => {
@@ -117,7 +130,7 @@ describe('crafting', () => {
     it.l = 2;
     p.bag.push(it);
     expect(salvage(run, p, it.uid)).toBe(true);
-    expect(run.mats.shard).toBe(1 + Math.floor(4 / 2) + it.q + 2);
+    expect(p.mats.shard).toBe(1 + Math.floor(4 / 2) + it.q + 2);
     expect(run.souls).toBe(Math.round(tierSouls(4) * 0.2 * (1 + it.q * 0.25)));
     const kept = rollItem(run, 'ring1', 0);
     kept.k = 1;
@@ -134,16 +147,16 @@ describe('crafting', () => {
     const it = rollItem(run, 'sword2', 0);
     p.bag.push(it);
     const c0 = temperCost(run, it);
-    expect(c0).toEqual({ souls: Math.round(tierSouls(2) * B.gear.temperCost), shards: 2 + 2 });
+    expect(c0).toEqual({ souls: Math.round(tierSouls(2) * B.gear.temperCost * B.cost.souls), shards: Math.ceil((2 + 2) * B.cost.mats) });
     run.souls = 1e15;
-    run.mats.shard = 1e6;
+    p.mats.shard = 1e6;
     expect(temper(run, p, it.uid, [])).toBe(false);
     station(run, 'anvil');
     expect(temper(run, p, it.uid, [])).toBe(true);
     expect(it.l).toBe(1);
     const c1 = temperCost(run, it);
-    expect(c1.souls).toBe(Math.round(tierSouls(2) * B.gear.temperCost * 1.7));
-    expect(c1.shards).toBe(2 + 2 + 2);
+    expect(c1.souls).toBe(Math.round(tierSouls(2) * B.gear.temperCost * B.cost.souls * 1.7));
+    expect(c1.shards).toBe(Math.ceil((2 + 2 + 2) * B.cost.mats));
     while (temper(run, p, it.uid, []));
     expect(it.l).toBe(B.gear.temperMax);
   });
@@ -156,12 +169,12 @@ describe('crafting', () => {
     it.l = 3;
     p.bag.push(it);
     const cost = rerollCost(run, it);
-    expect(cost).toEqual({ souls: Math.round(tierSouls(3) * B.gear.rerollCost), shards: 3 + 6 });
+    expect(cost).toEqual({ souls: Math.round(tierSouls(3) * B.gear.rerollCost * B.cost.souls), shards: Math.ceil((3 + 6) * B.cost.mats) });
     run.souls = cost.souls;
-    run.mats.shard = cost.shards;
+    p.mats.shard = cost.shards;
     expect(reroll(run, p, it.uid, [])).toBe(true);
     expect(run.souls).toBe(0);
-    expect(run.mats.shard).toBe(0);
+    expect(p.mats.shard ?? 0).toBe(0);
     expect(it.b).toBe('charm3');
     expect(it.l).toBe(3);
     expect(reroll(run, p, it.uid, [])).toBe(false);
@@ -171,9 +184,47 @@ describe('crafting', () => {
     const run = fresh();
     const p = run.players.me!;
     expect(Math.hypot(p.x - C, p.y - C)).toBeLessThan(10);
-    stock(run, RECIPE.axe_1!.cost);
+    stock(run, recipeCost(run, RECIPE.axe_1!));
     expect(craft(run, p, 'axe_1', 1, [])).toBe(true);
     expect(run.axe).toBe(1);
     expect(craft(run, p, 'axe_1', 1, [])).toBe(false);
+  });
+});
+
+describe('prices measured against income', () => {
+  it("cost minutes of a camp's income: a few for your own land's gear, far more for the lands ahead", () => {
+    const run = fresh();
+    // the owner's case: 600K souls a second, the first boss down (two lands open), the second not yet
+    run.flags.inc_me = 6e5;
+    run.bosses[BIOMES[0]!.boss] = 1;
+    expect(landsOpen(run)).toBe(2);
+    const min = (id: string): number => recipeSouls(run, RECIPE[id]!) / 6e5 / 60;
+    expect(min('sword1')).toBeCloseTo(B.cost.min[1]!, 5);
+    expect(min('sword2')).toBeCloseTo(B.cost.min[2]!, 5);
+    expect(recipeSouls(run, RECIPE.sword2!)).toBeGreaterThanOrEqual(3.6e8);
+    expect(min('sword3')).toBeCloseTo(B.cost.min[3]!, 5);
+    expect(min('sword4')).toBeCloseTo(B.cost.min[3]! * B.cost.beyond, 5);
+    expect(min('sword0')).toBeCloseTo(B.cost.min[0]!, 5);
+    // the anvil and building scale the same way; walls and floors never do
+    expect(temperCost(run, rollItem(run, 'sword2', 0)).souls).toBeGreaterThan(1e8);
+    expect(pieceCost(run, 'forge').souls).toBe(Math.round(6e5 * 60 * B.cost.min[0]! * B.cost.piece.Stations!));
+    expect(pieceCost(run, 'chest2').souls).toBe(Math.round(6e5 * 60 * B.cost.min[2]! * B.cost.piece.store!));
+    expect(pieceCost(run, 'wallStone').souls).toBe(0);
+    // with no income yet, the listed price stands
+    const early = fresh();
+    expect(recipeSouls(early, RECIPE.sword2!)).toBe(Math.round(RECIPE.sword2!.souls * B.cost.souls));
+  });
+
+  it('the income behind prices drifts toward the real one instead of jumping', () => {
+    const run = fresh();
+    run.gens.sprite = 50;
+    const real = sps(run);
+    expect(real).toBeGreaterThan(0);
+    run.flags.inc_me = 0;
+    step(run, {}, [], 1 / 60);
+    expect(run.flags.inc_me).toBeGreaterThan(0);
+    expect(run.flags.inc_me).toBeLessThan(real * 0.01);
+    for (let i = 0; i < 60 * 300; i++) step(run, {}, [], 1 / 60);
+    expect(run.flags.inc_me! / sps(run)).toBeGreaterThan(0.9);
   });
 });

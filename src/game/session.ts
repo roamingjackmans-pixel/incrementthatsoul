@@ -3,6 +3,7 @@
 // a small "dyn" picture 12 times a second (where everything is) and a whole copy of the rest once a second.
 import { B } from '../data/balance';
 import { addPlayer } from '../core/ascend';
+import { campOf } from '../core/camp';
 import { playerStats } from '../core/mods';
 import { idleStep, movePlayer, startRoll, step } from '../core/sim';
 import type { Enemy, Fx, Input, Intent, PlayerState, Run, Shot } from '../core/types';
@@ -12,7 +13,8 @@ import type { Link } from '../net/room';
 
 const DT = 1 / 60;
 
-type PRow = [string, number, number, number, number, number, number, number, number, number, number, number, number, number, number, number];
+/** id, x, y, ax, ay, hp, st, dead, inv, roll, sw, mv, cd, scd, pcd, look, then, in an own-camps world, the souls in that player's camp (older hosts and the host's own row leave it off: the host's camp travels as Dyn.s) */
+type PRow = [string, number, number, number, number, number, number, number, number, number, number, number, number, number, number, number, number?, number?];
 type ERow = [number, string, number, number, number, number, number, string, number, number, number, number, number, number, number, number, number, number, number];
 type SRow = [number, number, number, number, number, string, string, number, number];
 interface Dyn {
@@ -28,6 +30,8 @@ interface Dyn {
   r: number;
   d: number;
   w: string;
+  /** who is watching a story scene (the world waits for them) */
+  W?: string[];
   P: PRow[];
   E: ERow[];
   S: SRow[];
@@ -47,10 +51,10 @@ interface Bye {
 interface Crossing {
   t: 'crossing';
 }
-type GuestMsg = { t: 'hello'; name: string; look: number } | { t: 'in'; i: [number, number, number, number, number, number, number, number] } | { t: 'it'; it: Intent };
+type GuestMsg = { t: 'hello'; name: string; look: number } | { t: 'scene'; on: 0 | 1 } | { t: 'in'; i: [number, number, number, number, number, number, number, number] } | { t: 'it'; it: Intent };
 
 /** intent fields that must be text; every other field must be a finite number */
-const TEXT = new Set(['t', 'id', 'key', 'slot', 'k']);
+const TEXT = new Set(['t', 'id', 'key', 'slot', 'k', 'op']);
 function sane(it: Record<string, unknown>): boolean {
   for (const k in it) if (TEXT.has(k) ? typeof it[k] !== 'string' : !Number.isFinite(it[k])) return false;
   return true;
@@ -78,6 +82,12 @@ export class Session {
   onGuestsChanged?: () => void;
 
   private acc = 0;
+  /** host: guests watching a story scene, and since when; the world waits for every one of them */
+  private scenes: Record<string, number> = {};
+  private hostScene = false;
+  /** guest: whether the host knows we are in a scene; and who the world is waiting for */
+  private sentScene = false;
+  private waitFor: string[] = [];
   private intents: [string, Intent][] = [];
   private inputs: Record<string, Input> = {};
   private inputAt: Record<string, number> = {};
@@ -86,6 +96,8 @@ export class Session {
   private worldAt = 0;
   private sentRev = -1;
   private dynN = 0;
+  /** guest: when I last switched hands myself */
+  private handAt = -9;
   private fxOut: Fx[] = [];
   private now = 0;
   // guest
@@ -133,7 +145,10 @@ export class Session {
     const p = this.run.players[id];
     if (p && p.on !== (on ? 1 : 0)) {
       p.on = on ? 1 : 0;
-      if (!on) delete this.inputs[id];
+      if (!on) {
+        delete this.inputs[id];
+        delete this.scenes[id];
+      }
       this.onGuestsChanged?.();
     }
   }
@@ -166,11 +181,40 @@ export class Session {
       if (!this.ready) return;
       const p = this.player;
       if (it.t === 'dodge' && p) startRoll(p, it.x, it.y);
+      // switching hands shows at once (the host agrees a moment later)
+      if (it.t === 'hand' && p && it.i >= 0 && it.i < 8) {
+        p.hand = Math.floor(it.i);
+        this.handAt = this.now;
+      }
       this.link?.sendHost({ t: 'it', it } satisfies GuestMsg);
     } else this.intents.push([this.me, it]);
   }
 
   // ---------------------------------------------------------------- every frame
+
+  /** this player started or finished a story scene: in co-op the world waits until everyone has finished theirs */
+  setScene(on: boolean): void {
+    if (this.mode === 'guest') {
+      if (on === this.sentScene) return;
+      this.sentScene = on;
+      this.link?.sendHost({ t: 'scene', on: on ? 1 : 0 } satisfies GuestMsg);
+    } else this.hostScene = on;
+  }
+
+  /** the names of everyone the world is waiting for (a scene that runs too long stops holding it up) */
+  waiting(): string[] {
+    if (this.mode === 'guest') return this.waitFor;
+    if (this.mode !== 'host') return [];
+    const out: string[] = [];
+    if (this.hostScene) out.push(this.run.players[this.me]?.name ?? 'The host');
+    for (const id in this.scenes) {
+      const p = this.run.players[id];
+      // gone, silent for a few seconds (left without a word), or watching far too long
+      if (!p?.on || this.now - (this.inputAt[id] ?? 0) > 3 || this.now - this.scenes[id]! > B.net.sceneMax) delete this.scenes[id];
+      else out.push(p.name);
+    }
+    return out;
+  }
 
   /** move the game on by real seconds; returns what happened (for sound, sparks and pop-ups) */
   advance(real: number, hidden = false): Fx[] {
@@ -178,6 +222,12 @@ export class Session {
     if (this.mode === 'guest') return this.guestFrame(Math.min(real, 0.1));
     const out: Fx[] = [];
     if (this.paused && this.mode === 'solo') return out;
+    if (this.mode === 'host' && this.waiting().length) {
+      // everyone waits for whoever is still watching; their screens keep getting the (still) world
+      this.acc = 0;
+      this.hostSend(out);
+      return out;
+    }
     // a gap longer than about a minute means the computer slept: that time is not played
     let t = Math.min(real, 65);
     if (hidden && this.mode === 'solo') {
@@ -224,6 +274,11 @@ export class Session {
     }
     const p = this.run.players[from];
     if (!p || !p.on) return;
+    if (msg.t === 'scene') {
+      if (msg.on) this.scenes[from] ??= this.now;
+      else delete this.scenes[from];
+      return;
+    }
     if (msg.t === 'in' && Array.isArray(msg.i)) {
       const i = Array.from({ length: 8 }, (_, k) => (Number.isFinite(msg.i[k]) ? Number(msg.i[k]) : 0));
       const cl = (v: number): number => Math.max(-1, Math.min(1, v));
@@ -254,11 +309,15 @@ export class Session {
       const P: PRow[] = [];
       for (const id in run.players) {
         const p = run.players[id]!;
-        if (p.on) P.push([id, r2(p.x), r2(p.y), r2(p.ax), r2(p.ay), Math.round(p.hp), Math.round(p.st), r2(p.dead), r2(p.inv), r2(p.roll), r2(p.sw), p.mv, r2(p.cd), r2(p.scd), r2(p.pcd), p.look]);
+        if (!p.on) continue;
+        const row: PRow = [id, r2(p.x), r2(p.y), r2(p.ax), r2(p.ay), Math.round(p.hp), Math.round(p.st), r2(p.dead), r2(p.inv), r2(p.roll), r2(p.sw), p.mv, r2(p.cd), r2(p.scd), r2(p.pcd), p.look, p.hand ?? 0];
+        const camp = campOf(run, id);
+        if (camp) row.push(camp.souls);
+        P.push(row);
       }
       const E: ERow[] = run.enemies.map((e) => [e.id, e.k, r2(e.x), r2(e.y), Math.round(e.hp), Math.round(e.mhp), e.lvl, e.el, e.s, r2(e.t), r2(e.w), e.a, r2(e.tx), r2(e.ty), e.f, r2(e.hf), r2(e.stun), e.boss, e.raid]);
       const S: SRow[] = run.shots.map((s) => [s.id, r2(s.x), r2(s.y), r2(s.vx), r2(s.vy), s.o, s.k, s.r, r2(s.life)]);
-      const d: Dyn = { t: 'dyn', n: ++this.dynN, T: run.t, s: run.souls, e: run.earned, st: run.stone, c: run.clean, h: run.hunt, k: run.king, r: run.ritual, d: run.dayOff, w: run.won, P, E, S, fx: this.fxOut };
+      const d: Dyn = { t: 'dyn', n: ++this.dynN, T: run.t, s: run.souls, e: run.earned, st: run.stone, c: run.clean, h: run.hunt, k: run.king, r: run.ritual, d: run.dayOff, w: run.won, W: this.waiting(), P, E, S, fx: this.fxOut };
       link.sendAll(d);
       this.fxOut = [];
     }
@@ -314,6 +373,7 @@ export class Session {
     }
     if (m.t !== 'dyn' || !this.ready || m.n <= this.lastN) return;
     this.lastN = m.n;
+    this.waitFor = Array.isArray(m.W) ? m.W.map(String).slice(0, 4) : [];
     const run = this.run;
     run.t = m.T;
     run.souls = m.s;
@@ -336,6 +396,10 @@ export class Session {
       p.scd = row[13];
       p.pcd = row[14];
       p.look = row[15];
+      const camp = campOf(run, row[0]);
+      if (camp && Number.isFinite(row[17])) camp.souls = row[17]!;
+      // which hand-bar slot each player holds (my own switch shows at once, so a picture older than it is ignored)
+      if (Number.isFinite(row[16]) && (row[0] !== this.me || this.now - this.handAt > 0.5)) p.hand = row[16]!;
       if (row[0] === this.me) {
         // my own steps are mine; the host only moves me when it must (waystones, waking up)
         if (Math.hypot(row[1] - p.x, row[2] - p.y) > 4 || p.dead > 0) {
@@ -394,6 +458,7 @@ export class Session {
     now.mv = mine.mv;
     now.st = mine.st;
     now.sw = mine.sw;
+    if (mine.hand !== undefined && this.now - this.handAt <= 0.5) now.hand = mine.hand;
   }
 
   private guestFrame(dt: number): Fx[] {

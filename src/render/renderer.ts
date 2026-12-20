@@ -7,7 +7,7 @@ import { ENEMY, ELITE } from '../data/enemies';
 import { BASE } from '../data/items';
 import { PIECE } from '../data/pieces';
 import { pieceIndex, rooms } from '../core/build';
-import { stonePct } from '../core/economy';
+import { stones } from '../core/economy';
 import type { Fx, Run, Settings } from '../core/types';
 import { C, CH, NODE, O, W, biomeAt, blightEdge, chunkAt, clock, darkness, poisNear, ringDist, unkey, vnoise } from '../core/world';
 import { childSprite, creatureSprite, heroSprite, weaponSprite } from './actors';
@@ -119,6 +119,8 @@ export class Renderer {
   private shakeT = 0;
   private shakeA = 0;
   private stoneHit = 0;
+  /** which Soulstone was just struck (own-camps worlds have one per player) */
+  private hitAt: [number, number] = [C, C];
   private worldRev = -1;
   private worldSeed = -1;
   private pieceChunks = new Map<number, [number, number, string][]>();
@@ -183,8 +185,11 @@ export class Renderer {
         case 'hit':
           if (f.who === 's') {
             this.stoneHit = 0.12;
-            this.burst(C + (Math.random() - 0.5) * 1.6, C - 1.2 - Math.random(), 3, '#d7a3ff', 2.5, -3);
-            if (st.numbers) this.float(C + (Math.random() - 0.5) * 2.4, C - 2.6, '+' + fmt(f.n), f.crit ? '#fff3b0' : '#e6c6ff', !!f.crit);
+            const sx = Math.round(f.x);
+            const sy = Math.round(f.y + 1.2);
+            this.hitAt = [sx, sy];
+            this.burst(sx + (Math.random() - 0.5) * 1.6, sy - 1.2 - Math.random(), 3, '#d7a3ff', 2.5, -3);
+            if (st.numbers) this.float(sx + (Math.random() - 0.5) * 2.4, sy - 2.6, '+' + fmt(f.n), f.crit ? '#fff3b0' : '#e6c6ff', !!f.crit);
           } else {
             if (st.numbers) this.float(f.x + (Math.random() - 0.5) * 0.5, f.y - 0.3, fmt(Math.max(1, Math.round(f.n))), f.who === 'p' ? '#ff6a6a' : f.crit ? '#ffd84a' : '#ffffff', !!f.crit);
             this.burst(f.x, f.y, f.crit ? 6 : 3, f.who === 'p' ? '#ff4a5a' : '#ffffff', 3, -2);
@@ -557,22 +562,23 @@ export class Renderer {
           });
         }
       }
-    // the Soulstone
-    {
-      const pct = stonePct(run);
-      const s = stoneSprite(run.clean ? 0 : Math.min(4, Math.floor(pct * 5)), !!run.clean);
-      const px = C * T - ox;
-      const py = C * T + 10 - oy;
-      const jx = this.stoneHit > 0 ? Math.round((Math.random() - 0.5) * 3) : 0;
-      this.stoneHit = Math.max(0, this.stoneHit - v.dt);
+    // the Soulstones (one for the world, or one in every camp)
+    for (const so of stones(run)) {
+      if (so.x < x0 - 4 || so.x > x1 + 4 || so.y < y0 - 2 || so.y > y1 + 6) continue;
+      const s = stoneSprite(so.clean ? 0 : Math.min(4, Math.floor(so.pct * 5)), !!so.clean);
+      const px = so.x * T - ox;
+      const py = so.y * T + 10 - oy;
+      const struck = this.stoneHit > 0 && Math.abs(so.x - this.hitAt[0]) < 2 && Math.abs(so.y - this.hitAt[1]) < 2;
+      const jx = struck ? Math.round((Math.random() - 0.5) * 3) : 0;
       dr.push({
-        y: C + 0.6,
+        y: so.y + 0.6,
         f: (g) => {
           g.drawImage(shadow(44), px - 22, py - 8);
           g.drawImage(s.cv, px - s.ax + jx, py - s.ay);
         },
       });
     }
+    this.stoneHit = Math.max(0, this.stoneHit - v.dt);
     // enemies
     for (const e of run.enemies) {
       if (e.hp <= 0 || e.x < x0 - 4 || e.x > x1 + 4 || e.y < y0 - 2 || e.y > y1 + 6) continue;
@@ -848,7 +854,7 @@ export class Renderer {
       lights.push([x * T - ox, y * T - oy, r * T, rgb]);
     };
     const flick = 1 + Math.sin(time * 9) * 0.03 + Math.sin(time * 23) * 0.02;
-    add(C, C - 0.8, run.clean ? 9 : 6 + Math.sin(time * 2) * 0.4, run.clean ? '190,240,255' : '195,92,255');
+    for (const so of stones(run)) add(so.x, so.y - 0.8, so.clean ? 9 : 6 + Math.sin(time * 2) * 0.4, so.clean ? '190,240,255' : '195,92,255');
     for (const id in run.players) {
       const p = run.players[id]!;
       if (!p.on || p.dead > 0) continue;

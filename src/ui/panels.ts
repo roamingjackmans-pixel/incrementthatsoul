@@ -5,38 +5,40 @@ import { B, TIER_NAMES } from '../data/balance';
 import { MAT, MATS, BIOMES } from '../data/biomes';
 import { GENS, PACTS, PATHS, UPGRADE, UPGRADES, type Eff } from '../data/economy';
 import { AFFIX, BASE, PCT, QUALITY, STAT_NAME, WEAPONS, type Stat } from '../data/items';
-import { PIECES, type PieceDef } from '../data/pieces';
-import { RECIPES, type Recipe } from '../data/recipes';
+import { PIECE, PIECES, type PieceDef } from '../data/pieces';
+import { RECIPES, type Recipe, type Station } from '../data/recipes';
 import { progress } from '../core/achievements';
 import { buildBlock, pieceIndex } from '../core/build';
 import { bagCap, craftBlock, qualityCap, recipeSouls, rerollCost, stationsNear, temperCost } from '../core/craft';
 import { genCost, genMax, pactReady, pathCost, sps, strikePower, upCost, upgradeUnlocked } from '../core/economy';
 import { comfort, itemName, itemPower, itemStats, modsOf, pathRank, playerStats } from '../core/mods';
-import { SLOTS, type Item, type Run, type Slot } from '../core/types';
+import { econOf, knowsPiece, knowsRecipe, mayUse } from '../core/camp';
+import { key, unkey } from '../core/world';
+import { SLOTS, type Econ, type Item, type Run, type Slot } from '../core/types';
 import { iconUrl, spriteUrl } from '../render/actors';
 import { floorSprite, pieceSprite } from '../render/sprites';
 import { fmt } from '../render/text';
 import { h, img, live, liveText } from './dom';
-import { drawMap, markAt } from './map';
+import { drawMap, markAt, type MapMark } from './map';
 import { win, type PanelFn, type UI } from './ui';
 
 const matName = (id: string): string => MAT[id]?.name ?? id;
 
 /** "12 Oak Log" chips for a cost; red when you are short */
-function costChips(run: Run, cost: Record<string, number>, souls: number, n = 1): HTMLElement {
+function costChips(ec: Econ, cost: Record<string, number>, souls: number, n = 1): HTMLElement {
   const box = h('span');
   const chips: [HTMLElement, () => boolean][] = [];
   if (souls > 0) {
     const el = h('span', { class: 'cost' }, img(iconUrl('souls'), 16), fmt(souls * n));
-    chips.push([el, () => run.souls >= souls * n]);
+    chips.push([el, () => ec.souls >= souls * n]);
     box.appendChild(el);
   }
   for (const m in cost) {
     const need = cost[m]! * n;
     const el = h('span', { class: 'cost', tip: matName(m) }, img(iconUrl(m), 16));
     const t = el.appendChild(h('span'));
-    chips.push([el, () => (run.mats[m] ?? 0) >= need]);
-    liveText(t, () => `${fmt(run.mats[m] ?? 0)}/${fmt(need)}`);
+    chips.push([el, () => (ec.mats[m] ?? 0) >= need]);
+    liveText(t, () => `${fmt(ec.mats[m] ?? 0)}/${fmt(need)}`);
     box.appendChild(el);
   }
   live(() => {
@@ -89,11 +91,13 @@ function tabs(ui: UI, key: string, names: string[], def = names[0]!): [HTMLEleme
 const shop: PanelFn = (ui, app) => {
   const run = app.run!;
   const p = app.me!;
-  const ready = pactReady(run);
+  // in an own-camps world this is your camp; otherwise the whole world's purse
+  const ec = econOf(run, p.id);
+  const ready = pactReady(run, p.id);
   const [tabEl, tab] = tabs(ui, 'shopTab', ['Breakers', 'Upgrades', 'Paths', ready >= 0 ? 'Pact ★' : 'Pacts']);
   const head = h('div', { class: 'row wrap', style: 'margin-bottom:8px' },
-    img(iconUrl('souls'), 24), liveText(h('b', { class: 'soul', style: 'font-size:1.3rem' }), () => fmt(run.souls)),
-    liveText(h('span', { class: 'dim' }), () => `+${fmt(sps(run))} a second · ${fmt(strikePower(run, p))} a strike · ${fmt(run.earned)} freed here`));
+    img(iconUrl('souls'), 24), liveText(h('b', { class: 'soul', style: 'font-size:1.3rem' }), () => fmt(ec.souls)),
+    liveText(h('span', { class: 'dim' }), () => `+${fmt(sps(run, p.id))} a second · ${fmt(strikePower(run, p))} a strike · ${fmt(ec.earned)} freed here`));
   const body: Node[] = [head, tabEl];
   if (tab === 'Breakers') {
     const amt = (ui.state.buyN as number) ?? 1;
@@ -103,10 +107,10 @@ const shop: PanelFn = (ui, app) => {
         ui.refresh();
       } }))));
     const list = h('div', { class: 'col' });
-    const m = modsOf(run);
+    const m = modsOf(run, ec);
     GENS.forEach((g, i) => {
       const prev = GENS[i - 1];
-      const shown = i === 0 || (run.gens[g.id] ?? 0) > 0 || (prev && (run.gens[prev.id] ?? 0) > 0) || run.earned >= g.cost * 0.5;
+      const shown = i === 0 || (ec.gens[g.id] ?? 0) > 0 || (prev && (ec.gens[prev.id] ?? 0) > 0) || ec.earned >= g.cost * 0.5;
       if (!shown) return;
       const own = h('div', { class: 'own' });
       const costEl = h('span', { class: 'cost' });
@@ -115,46 +119,46 @@ const shop: PanelFn = (ui, app) => {
       } }, 'Buy ', costEl);
       const each = h('span', { class: 'dim' });
       live(() => {
-        const n = amt < 0 ? Math.max(1, genMax(run, g.id)) : amt;
-        const cost = genCost(run, g.id, n);
-        own.textContent = String(run.gens[g.id] ?? 0);
+        const n = amt < 0 ? Math.max(1, genMax(run, g.id, p.id)) : amt;
+        const cost = genCost(run, g.id, n, p.id);
+        own.textContent = String(ec.gens[g.id] ?? 0);
         costEl.textContent = `${amt < 0 ? `×${n} ` : ''}${fmt(cost)}`;
-        btn.disabled = cost > run.souls;
+        btn.disabled = cost > ec.souls;
         let mul = m.genMul[g.id] ?? 1;
-        for (const s of modsOf(run).syn) if (s.a === g.id) mul *= 1 + s.v * (run.gens[s.b] ?? 0);
-        each.textContent = `each frees ${fmt(g.sps * mul * modsOf(run).genAll * modsOf(run).soulAll)} a second`;
+        for (const s of modsOf(run, ec).syn) if (s.a === g.id) mul *= 1 + s.v * (ec.gens[s.b] ?? 0);
+        each.textContent = `each frees ${fmt(g.sps * mul * modsOf(run, ec).genAll * modsOf(run, ec).soulAll)} a second`;
       });
       list.appendChild(h('div', { class: 'card gen' }, own, h('div', null, h('b', { text: g.name }), h('div', { class: 'dim', style: 'font-size:.85rem', text: g.desc }), each), btn));
     });
     body.push(list);
   } else if (tab === 'Upgrades') {
-    const open = UPGRADES.filter((u) => !run.ups.includes(u.id) && upgradeUnlocked(run, u)).sort((a, b) => a.cost - b.cost);
+    const open = UPGRADES.filter((u) => !ec.ups.includes(u.id) && upgradeUnlocked(run, u, p.id)).sort((a, b) => a.cost - b.cost);
     const grid = h('div', { class: 'grid ups', style: 'margin-top:8px' });
     for (const u of open.slice(0, 60)) {
       const b = h('button', { class: 'card', 'data-k': `up-${u.id}`, click: () => app.intent({ t: 'up', id: u.id }) },
         h('div', { class: 'grow' }, h('b', { text: u.name }), h('span', { class: 'dim', style: 'font-size:.82rem', text: u.desc })),
-        h('span', { class: 'cost' }, img(iconUrl('souls'), 16), fmt(upCost(run, u))));
+        h('span', { class: 'cost' }, img(iconUrl('souls'), 16), fmt(upCost(run, u, p.id))));
       live(() => {
-        const can = upCost(run, u) <= run.souls;
+        const can = upCost(run, u, p.id) <= ec.souls;
         b.disabled = !can;
         b.classList.toggle('afford', can);
       });
       grid.appendChild(b);
     }
     body.push(open.length ? grid : h('p', { class: 'dim', text: 'Nothing new to buy yet. Upgrades appear as you free souls, own more auto-breakers, and beat bosses.' }));
-    const bought = run.ups.filter((u) => u[0] !== '@');
+    const bought = ec.ups.filter((u) => u[0] !== '@');
     if (bought.length) body.push(h('p', { class: 'dim', style: 'font-size:.85rem', text: `Bought (${bought.length}): ${bought.slice(-40).map((id) => UPGRADE[id]?.name ?? id).join(' · ')}` }));
   } else if (tab === 'Paths') {
-    body.push(h('p', { class: 'dim', style: 'margin:8px 0', text: 'Three ways to grow, and any of them can carry you. Each rank you take in one Path makes the next rank of the other two dearer, so the order you buy in shapes your whole universe.' }));
+    body.push(h('p', { class: 'dim', style: 'margin:8px 0', text: 'Three ways to grow, and any of them can carry you. Every Path climbs one shared price ladder: your next rank costs the same whichever Path it is in, so a first step into a new Path costs as much as going deeper. Choose where your ranks go with care.' }));
     const grid = h('div', { class: 'grid paths' });
     for (const path of PATHS) {
-      const rank = pathRank(run, path.id);
+      const rank = pathRank(ec, path.id);
       const next = path.ranks[rank];
       const btn = h('button', { class: 'go', 'data-k': `path-${path.id}`, click: () => app.intent({ t: 'up', id: '@' + path.id }) });
       if (next) live(() => {
-        const c = pathCost(run, path.id);
+        const c = pathCost(run, path.id, p.id);
         btn.textContent = `Take rank ${rank + 1} · ${fmt(c)} souls`;
-        btn.disabled = c > run.souls;
+        btn.disabled = c > ec.souls;
       });
       grid.appendChild(h('div', { class: 'card col' },
         h('h3', { style: `color:${path.c}`, text: path.name }),
@@ -173,10 +177,10 @@ const shop: PanelFn = (ui, app) => {
         app.intent({ t: 'pact', id: o.id });
       } }, h('b', { class: 'gold', text: o.name }), h('span', { text: o.desc })))));
     } else {
-      const nextStep = PACTS[run.pacts.length];
+      const nextStep = PACTS[ec.pacts.length];
       body.push(h('p', { class: 'dim', style: 'margin-top:10px', text: nextStep ? `The next Pact opens when you have freed ${fmt(nextStep.at)} souls in this universe.` : 'Every Pact is sworn.' }));
     }
-    if (run.pacts.length) body.push(h('div', { class: 'col' }, run.pacts.map((id) => {
+    if (ec.pacts.length) body.push(h('div', { class: 'col' }, ec.pacts.map((id) => {
       const o = PACTS.flatMap((s) => s.options).find((x) => x.id === id);
       return h('div', { class: 'card' }, h('b', { class: 'gold', text: o?.name ?? id }), h('div', { text: o?.desc ?? '' }));
     })));
@@ -216,6 +220,8 @@ const SLOT_NAME: Record<Slot, string> = { weapon: 'Weapon', offhand: 'Off hand',
 const gear: PanelFn = (ui, app) => {
   const run = app.run!;
   const p = app.me!;
+  // in an own-camps world this is your camp; otherwise the whole world's purse
+  const ec = econOf(run, p.id);
   app.newItems = 0;
   const selUid = ui.state.gearSel as number | undefined;
   const sel = p.bag.find((i) => i.uid === selUid) ?? Object.values(p.eq).find((i) => i?.uid === selUid) ?? null;
@@ -233,15 +239,15 @@ const gear: PanelFn = (ui, app) => {
   const st = playerStats(run, p);
   const stats = h('div', { class: 'stats card' },
     ...([['Damage', fmt(Math.round(st.dmg))], ['Attacks a second', st.rate.toFixed(2)], ['Health', fmt(Math.round(st.maxHp))], ['Armour', fmt(Math.round(st.armor))], ['Crit', `${Math.round(st.crit)}% for +${Math.round(st.critd)}%`],
-      ['Move speed', st.speed.toFixed(1)], ['Crafting luck', String(Math.round(st.luck))], ['Strike bonus', `+${Math.round(st.click)}%`], ['Gathering', `×${st.gather.toFixed(2)}`], ['Comfort', `${comfort(run)} (+${Math.round(comfort(run) * 2)}% souls)`]] as const)
+      ['Move speed', st.speed.toFixed(1)], ['Crafting luck', String(Math.round(st.luck))], ['Strike bonus', `+${Math.round(st.click)}%`], ['Gathering', `×${st.gather.toFixed(2)}`], ['Comfort', `${comfort(run, ec)} (+${Math.round(comfort(run, ec) * 2)}% souls)`]] as const)
       .flatMap(([a, b]) => [h('span', { class: 'dim', text: a }), h('b', { text: b })]));
   const sorted = [...p.bag].sort((a, b) => itemPower(b) - itemPower(a));
   const bag = h('div', { class: 'bag' }, sorted.map((it) => itemBtn(it, `bag-${it.uid}`)));
   const anvil = stationsNear(run, p).has('anvil');
   const actions = h('div', { class: 'col' });
   if (sel) {
-    const tc = temperCost(run, sel);
-    const rc = rerollCost(run, sel);
+    const tc = temperCost(run, sel, p.id);
+    const rc = rerollCost(run, sel, p.id);
     actions.append(itemCard(sel, worn ? null : p.eq[BASE[sel.b]!.slot]),
       h('div', { class: 'row wrap' },
         worn ? h('button', { text: 'Take off', 'data-k': 'a-off', click: () => app.intent({ t: 'unequip', slot: BASE[sel.b]!.slot }) }) : h('button', { class: 'go', text: 'Put on', 'data-k': 'a-on', click: () => app.intent({ t: 'equip', uid: sel.uid }) }),
@@ -251,21 +257,21 @@ const gear: PanelFn = (ui, app) => {
           pick(null);
         } }) : null),
       h('div', { class: 'row wrap' },
-        h('button', { 'data-k': 'a-temper', disabled: !anvil || sel.l >= 10 || run.souls < tc.souls || (run.mats.shard ?? 0) < tc.shards, tip: anvil ? 'Make every stat on it 6% stronger. Up to +10.' : 'Stand by a Soul Anvil.', click: () => app.intent({ t: 'temper', uid: sel.uid }) }, `Temper · ${fmt(tc.souls)} souls, ${tc.shards} shards`),
-        h('button', { 'data-k': 'a-reroll', disabled: !anvil || run.souls < rc.souls || (run.mats.shard ?? 0) < rc.shards, tip: anvil ? 'Roll every stat again. The quality stays.' : 'Stand by a Soul Anvil.', click: () => app.intent({ t: 'reroll', uid: sel.uid }) }, `Re-roll · ${fmt(rc.souls)} souls, ${rc.shards} shards`)));
+        h('button', { 'data-k': 'a-temper', disabled: !anvil || sel.l >= 10 || ec.souls < tc.souls || (ec.mats.shard ?? 0) < tc.shards, tip: anvil ? 'Make every stat on it 6% stronger. Up to +10.' : 'Stand by a Soul Anvil.', click: () => app.intent({ t: 'temper', uid: sel.uid }) }, `Temper · ${fmt(tc.souls)} souls, ${tc.shards} shards`),
+        h('button', { 'data-k': 'a-reroll', disabled: !anvil || ec.souls < rc.souls || (ec.mats.shard ?? 0) < rc.shards, tip: anvil ? 'Roll every stat again. The quality stays.' : 'Stand by a Soul Anvil.', click: () => app.intent({ t: 'reroll', uid: sel.uid }) }, `Re-roll · ${fmt(rc.souls)} souls, ${rc.shards} shards`)));
   } else actions.appendChild(h('p', { class: 'dim', text: 'Pick a piece to see what it rolled. Double-click to put it on.' }));
-  const eats = MATS.filter((m) => (m.kind === 'food' || m.kind === 'elixir') && (run.mats[m.id] ?? 0) > 0);
-  const food = eats.length ? h('div', { class: 'row wrap' }, h('span', { class: 'dim', text: 'Eat or drink:' }), eats.map((m) => h('button', { class: 'small', 'data-k': `eat-${m.id}`, tip: m.desc ?? m.name, click: () => app.intent({ t: 'eat', id: m.id }) }, img(iconUrl(m.id), 16), ` ${m.name} ×${run.mats[m.id]}`))) : null;
-  const mats = h('div', { class: 'mats' }, MATS.filter((m) => (run.mats[m.id] ?? 0) > 0).map((m) => {
+  const eats = MATS.filter((m) => (m.kind === 'food' || m.kind === 'elixir') && (ec.mats[m.id] ?? 0) > 0);
+  const food = eats.length ? h('div', { class: 'row wrap' }, h('span', { class: 'dim', text: 'Eat or drink:' }), eats.map((m) => h('button', { class: 'small', 'data-k': `eat-${m.id}`, tip: m.desc ?? m.name, click: () => app.intent({ t: 'eat', id: m.id }) }, img(iconUrl(m.id), 16), ` ${m.name} ×${ec.mats[m.id]}`))) : null;
+  const mats = h('div', { class: 'mats' }, MATS.filter((m) => (ec.mats[m.id] ?? 0) > 0).map((m) => {
     const n = h('b');
-    liveText(n, () => fmt(run.mats[m.id] ?? 0));
+    liveText(n, () => fmt(ec.mats[m.id] ?? 0));
     return h('div', { tip: m.desc ?? m.name }, img(iconUrl(m.id), 16), h('span', { class: 'grow', text: m.name }), n);
   }));
   return win(ui, 'Gear', 'wide', [
     h('div', { class: 'two' },
       h('div', { class: 'col' }, slots, stats, food, h('h3', { text: 'Materials' }), mats),
       h('div', { class: 'col' },
-        h('div', { class: 'row' }, h('h3', { class: 'grow', text: `Bag ${p.bag.length}/${bagCap(run)}` }),
+        h('div', { class: 'row' }, h('h3', { class: 'grow', text: `Bag ${p.bag.length}/${bagCap(run, p.id)}` }),
           h('button', { class: 'small warn', 'data-k': 'salv-all', tip: 'Salvages every unlocked Crude and Common piece in your bag.', click: () => app.intent({ t: 'salvageAll', q: 1 }) }, 'Salvage Crude + Common'),
           h('button', { class: 'small warn', 'data-k': 'salv-fine', tip: 'Salvages every unlocked piece up to Fine.', click: () => app.intent({ t: 'salvageAll', q: 2 }) }, '…and Fine')),
         bag, actions)),
@@ -280,20 +286,61 @@ function recipeIcon(r: Recipe): string {
   return r.out.gear ?? r.out.mat ?? r.id;
 }
 
+/** the station you are working at: the one you used, else the nearest you may use within reach; none means by hand */
+export function stationAt(run: Run, p: { id: string; x: number; y: number }, at?: [number, number] | null): Station {
+  if (at) {
+    const pc = run.world.pieces[key(at[0], at[1])];
+    const st = pc && PIECE[pc.id]?.station;
+    if (st && mayUse(run, p.id, pc) && Math.abs(at[0] - Math.floor(p.x)) <= 5 && Math.abs(at[1] - Math.floor(p.y)) <= 5) return st;
+  }
+  let best: Station = 'hand';
+  let bd = 1e9;
+  for (const k in run.world.pieces) {
+    const pc = run.world.pieces[k]!;
+    const st = PIECE[pc.id]?.station;
+    if (!st || !mayUse(run, p.id, pc)) continue;
+    const [x, y] = unkey(k);
+    if (Math.abs(x - Math.floor(p.x)) > 5 || Math.abs(y - Math.floor(p.y)) > 5) continue;
+    const d = Math.hypot(x + 0.5 - p.x, y + 0.5 - p.y);
+    if (d < bd) {
+      bd = d;
+      best = st;
+    }
+  }
+  return best;
+}
+
+const STATION_NOTE: Record<Station, string> = {
+  hand: 'Away from a station you can only make a few simple things. Build a Workbench to craft gear, a Forge to smelt, and an Alchemy Pot to brew.',
+  bench: 'The Workbench makes gear and tools. Smelt ore at a Forge; brew at an Alchemy Pot.',
+  forge: 'The Forge smelts ore into bars. Make gear at a Workbench; brew at an Alchemy Pot.',
+  pot: 'The Alchemy Pot brews draughts, stews and elixirs. Make gear at a Workbench; smelt at a Forge.',
+  anvil: 'The Soul Anvil makes relics and soulforged bars. Temper and re-roll gear from the Gear window while you stand here.',
+};
+
 const craft: PanelFn = (ui, app) => {
   const run = app.run!;
   const p = app.me!;
+  // in an own-camps world this is your camp; otherwise the whole world's purse
+  const ec = econOf(run, p.id);
   const near = stationsNear(run, p);
-  const groups = ['Weapons', 'Armour', 'Trinkets', 'Tools', 'Smelting', 'Potions', 'Food', 'Relics'] as const;
-  const [tabEl, tab] = tabs(ui, 'craftTab', [...groups]);
+  // only what this station makes (simple hand-made things also at a Workbench)
+  const at = stationAt(run, p, (ui.arg as { at?: [number, number] } | null)?.at);
+  const here = (r: Recipe): boolean => r.station === at || (r.station === 'hand' && (at === 'bench' || at === 'hand'));
+  const allGroups = ['Weapons', 'Armour', 'Trinkets', 'Tools', 'Smelting', 'Potions', 'Food', 'Relics'] as const;
+  const groups = allGroups.filter((g) => RECIPES.some((r) => r.group === g && here(r)));
+  const [tabEl, tab] = tabs(ui, `craftTab-${at}`, groups.length ? [...groups] : ['Nothing']);
   const st = playerStats(run, p);
   const list = h('div', { class: 'grid ups', style: 'margin-top:8px' });
   // show what you could make now, plus the next tier to aim for
-  const top = Math.min(7, run.forge + 1 + (run.pick > run.forge ? 1 : 0));
-  const rows = RECIPES.filter((r) => r.group === tab && r.tier <= Math.max(1, top) && !(r.out.axe && run.axe >= r.out.axe) && !(r.out.pick && run.pick >= r.out.pick));
-  for (const r of rows) {
+  const top = Math.min(7, ec.forge + 1 + (ec.pick > ec.forge ? 1 : 0));
+  const rows = RECIPES.filter((r) => here(r) && r.group === tab && r.tier <= Math.max(1, top) && !(r.out.axe && ec.axe >= r.out.axe) && !(r.out.pick && ec.pick >= r.out.pick));
+  // a recipe shows only once you have held every material it needs
+  const known = rows.filter((r) => knowsRecipe(run, p.id, r.id));
+  const hidden = rows.length - known.length;
+  for (const r of known) {
     const why = h('span', { class: 'bad', style: 'font-size:.8rem' });
-    const b = h('button', { class: 'go small', text: 'Craft', 'data-k': `craft-${r.id}`, click: () => app.intent({ t: 'craft', id: r.id, n: 1 }) });
+    const b = h('button', { class: 'go small', text: at === 'forge' ? 'Smelt' : at === 'pot' ? 'Brew' : 'Craft', 'data-k': `craft-${r.id}`, click: () => app.intent({ t: 'craft', id: r.id, n: 1 }) });
     const b5 = r.out.mat ? h('button', { class: 'small', text: '×5', 'data-k': `craft5-${r.id}`, click: () => app.intent({ t: 'craft', id: r.id, n: 5 }) }) : null;
     live(() => {
       const block = craftBlock(run, p, r, 1, near);
@@ -305,13 +352,13 @@ const craft: PanelFn = (ui, app) => {
     const base = r.out.gear ? BASE[r.out.gear] : null;
     list.appendChild(h('div', { class: 'card col', style: 'gap:4px' },
       h('div', { class: 'row' }, img(iconUrl(recipeIcon(r)), 32), h('div', { class: 'grow' }, h('b', { text: r.name }), h('div', { class: 'dim', style: 'font-size:.78rem', text: `${STATION_NAME[r.station]}${base ? ` · ${base.stats.map((s) => STAT_NAME[s[0]]).join(', ')}` : r.out.mat ? ` · ${MAT[r.out.mat]?.desc ?? ''}` : ''}` })), b5, b),
-      costChips(run, r.cost, recipeSouls(run, r)), why));
+      costChips(ec, r.cost, recipeSouls(run, r, p.id)), why));
   }
-  const odds = h('div', { class: 'dim', style: 'font-size:.82rem;margin-top:6px', text: `Every piece of gear rolls its quality and each of its stats. Your crafting luck is ${Math.round(st.luck)}; the finest you can make in this universe is ${QUALITY[qualityCap(run)]!.name}.` });
-  return win(ui, 'Crafting', '', [
-    h('div', { class: 'row wrap', style: 'margin-bottom:6px;font-size:.85rem' }, h('span', { class: 'dim', text: 'In reach:' }), [...near].map((s) => h('span', { class: 'good', text: STATION_NAME[s] })),
-      (['bench', 'forge', 'pot', 'anvil'] as const).filter((s) => !near.has(s)).map((s) => h('span', { class: 'dim', style: 'text-decoration:line-through', text: STATION_NAME[s] }))),
-    tabEl, rows.length ? list : h('p', { class: 'dim', text: 'Nothing here yet.' }), tab === 'Weapons' || tab === 'Armour' || tab === 'Trinkets' ? odds : null,
+  const odds = h('div', { class: 'dim', style: 'font-size:.82rem;margin-top:6px', text: `Every piece of gear rolls its quality and each of its stats. Your crafting luck is ${Math.round(st.luck)}; the finest you can make in this universe is ${QUALITY[qualityCap(run, p.id)]!.name}.` });
+  return win(ui, at === 'hand' ? 'Crafting by hand' : STATION_NAME[at], '', [
+    h('p', { class: 'dim', style: 'margin:0 0 6px;font-size:.85rem', text: STATION_NOTE[at] }),
+    groups.length > 1 ? tabEl : null, known.length ? list : h('p', { class: 'dim', text: 'Nothing here yet.' }),
+    hidden ? h('p', { class: 'dim', style: 'font-size:.82rem', text: `${hidden} more ${hidden === 1 ? 'recipe' : 'recipes'} here will show once you have held every material ${hidden === 1 ? 'it needs' : 'they need'}.` }) : null, tab === 'Weapons' || tab === 'Armour' || tab === 'Trinkets' ? odds : null,
     app.lastItem ? h('div', { class: 'card', style: 'margin-top:8px' }, h('div', { class: 'dim', text: 'You just made:' }), itemCard(app.lastItem, p.eq[BASE[app.lastItem.b]!.slot] === app.lastItem ? null : p.eq[BASE[app.lastItem.b]!.slot])) : null,
   ]);
 };
@@ -321,20 +368,24 @@ const craft: PanelFn = (ui, app) => {
 export function buildBar(ui: UI, app: App): HTMLElement {
   const run = app.run!;
   const p = app.me!;
+  // in an own-camps world this is your camp; otherwise the whole world's purse
+  const ec = econOf(run, p.id);
   const cats = ['Stations', 'Walls', 'Floors', 'Useful', 'Cosy'] as const;
   const cat = (ui.state.buildCat as PieceDef['cat']) ?? 'Stations';
   const info = h('div', { class: 'info' });
   const cur = PIECES.find((x) => x.id === app.build?.id);
-  const pieces = h('div', { class: 'pieces' }, PIECES.filter((d) => d.cat === cat).map((d) => {
+  // a piece shows only once you have held every material it needs
+  const shown = PIECES.filter((d) => d.cat === cat && knowsPiece(run, p.id, d.id));
+  const hidden = PIECES.filter((d) => d.cat === cat).length - shown.length;
+  const pieces = h('div', { class: 'pieces' }, shown.map((d) => {
     const locked = !!d.boss && !run.bosses[d.boss];
     const url = d.layer === 'floor' ? floorSprite(d.id, 0).toDataURL() : spriteUrl('piece:' + d.id, pieceSprite(d.id));
-    return h('button', { class: `${app.build?.id === d.id ? 'on' : ''} ${locked ? 'lock' : ''}`, 'aria-label': d.name, tip: () => h('div', null, h('b', { text: d.name }), h('div', { text: locked ? 'A boss still guards this secret.' : d.desc }), costChips(run, d.cost, d.souls ?? 0)),
+    return h('button', { class: `${app.build?.id === d.id ? 'on' : ''} ${locked ? 'lock' : ''}`, 'aria-label': d.name, tip: () => h('div', null, h('b', { text: d.name }), h('div', { text: locked ? 'A boss still guards this secret.' : d.desc }), costChips(ec, d.cost, d.souls ?? 0)),
       click: () => app.startBuild(d.id) }, h('img', { src: url, style: 'max-width:40px;max-height:40px;image-rendering:pixelated', alt: '' }), h('span', { text: d.name }));
   }));
   if (app.build?.remove) info.textContent = 'Removing: click a piece to take it down and get its materials back.';
-  else if (cur) info.append(h('b', { text: cur.name + ' ' }), costChips(run, cur.cost, cur.souls ?? 0), h('span', { class: 'dim', text: ` ${cur.desc}` }));
-  else info.textContent = 'Pick something to build.';
-  void p;
+  else if (cur) info.append(h('b', { text: cur.name + ' ' }), costChips(ec, cur.cost, cur.souls ?? 0), h('span', { class: 'dim', text: ` ${cur.desc}` }));
+  else info.textContent = shown.length ? `Pick something to build.${hidden ? ` ${hidden} more will show once you have held what they need.` : ''}` : 'Nothing here yet: pieces show once you have held every material they need.';
   void buildBlock;
   void pieceIndex;
   return h('div', { id: 'buildbar', class: 'panel' },
@@ -354,20 +405,34 @@ const map: PanelFn = (ui, app) => {
   const p = app.me!;
   const cv = h('canvas', { id: 'bigmap', width: 768, height: 768 });
   const label = h('div', { class: 'dim', style: 'min-height:1.4em' });
-  live(() => drawMap(cv, run, app.meId, performance.now() / 1000));
   const atStone = pieceIndex(run.world).teles.some(([x, y]) => Math.hypot(p.x - x - 0.5, p.y - y - 0.5) < 2.2);
+  // opened from a Waystone: only the other Waystones (and where you are), nothing else
+  const travel = atStone && !!(ui.arg as { travel?: boolean } | null)?.travel;
+  const here = (m: MapMark): boolean => Math.hypot(p.x - m.x, p.y - m.y) < 2.4;
+  const only = travel ? (m: MapMark): boolean => m.kind === 'me' || (m.kind === 'tele' && !here(m)) : undefined;
+  live(() => drawMap(cv, run, app.meId, performance.now() / 1000, undefined, only));
   cv.addEventListener('mousemove', (e) => {
-    const m = markAt(cv, e, run, app.meId);
+    const m = markAt(cv, e, run, app.meId, only);
     label.textContent = m ? `${m.label}${m.done ? ' (done)' : ''}${m.kind === 'tele' && atStone ? ': click to travel' : ''}` : '';
   });
   cv.addEventListener('click', (e) => {
-    const m = markAt(cv, e, run, app.meId);
+    const m = markAt(cv, e, run, app.meId, only);
     if (m?.kind === 'tele' && atStone) {
       app.intent({ t: 'tp', x: Math.floor(m.x), y: Math.floor(m.y) });
       ui.close();
     }
   });
   const teles = pieceIndex(run.world).teles;
+  if (travel) {
+    const others = teles.map(([x, y], i) => [x, y, i] as const).filter(([x, y]) => Math.hypot(p.x - x - 0.5, p.y - y - 0.5) >= 2.2);
+    const side = h('div', { class: 'col', style: 'min-width:220px' },
+      h('p', { class: 'dim', style: 'margin:0', text: others.length ? 'Pick a Waystone to travel to it in a blink.' : 'There is nowhere to go yet: build another Waystone somewhere else.' }),
+      others.map(([x, y, i]) => h('button', { class: 'small', 'data-k': `tp-${i + 1}`, text: `Waystone ${i + 1} · ${BIOMES[Math.min(5, Math.max(0, biomeIndex(run, x, y)))]!.name}`, click: () => {
+        app.intent({ t: 'tp', x, y });
+        ui.close();
+      } })));
+    return win(ui, 'Travel by Waystone', 'wide', [h('div', { class: 'row', style: 'align-items:flex-start;gap:14px' }, h('div', { class: 'col' }, cv, label), side)]);
+  }
   const side = h('div', { class: 'col', style: 'min-width:220px' },
     h('p', { class: 'dim', style: 'margin:0', text: 'The Soulstone stands in the middle of six lands. The purple ring is the Hollow, creeping in as the King gets closer.' }),
     h('h3', { text: 'Waystones' }),
@@ -402,7 +467,7 @@ const feats: PanelFn = (ui, app) => {
   const only = (ui.state.featOnly as string) ?? 'all';
   const list = ACHIEVEMENTS.filter((a) => (tab === 'All' || a.cat === tab) && (only === 'all' || (only === 'got') === !!prof.ach[a.id]));
   // close ones first, then earned, then the rest; secrets stay hidden until earned
-  const scored = list.map((a) => ({ a, done: !!prof.ach[a.id], pr: prof.ach[a.id] ? 1 : progress(a.c, prof, run) }));
+  const scored = list.map((a) => ({ a, done: !!prof.ach[a.id], pr: prof.ach[a.id] ? 1 : progress(a.c, prof, run, app.me?.id) }));
   scored.sort((x, y) => (x.done === y.done ? y.pr - x.pr || x.a.tier - y.a.tier : x.done ? 1 : -1));
   const grid = h('div', { class: 'grid ach', style: 'margin-top:8px' }, scored.slice(0, 150).map(({ a, done, pr }) => {
     const secret = a.hidden && !done;
@@ -411,7 +476,7 @@ const feats: PanelFn = (ui, app) => {
   }));
   return win(ui, 'Achievements', 'wide', [
     h('div', { class: 'row wrap', style: 'margin-bottom:6px' }, h('b', { class: 'gold', text: `${got} of ${ACHIEVEMENTS.length}` }),
-      h('span', { class: 'dim', text: `Every one adds ${+(B.ach.souls * 100 * (run ? modsOf(run).achMul : 1)).toFixed(2)}% to all souls from your next universe on. A win on a harder difficulty also earns the easier ones.` }),
+      h('span', { class: 'dim', text: `Every one adds ${+(B.ach.souls * 100 * (run ? modsOf(run, econOf(run, app.me?.id)).achMul : 1)).toFixed(2)}% to all souls from your next universe on. A win on a harder difficulty also earns the easier ones.` }),
       h('span', { class: 'grow' }),
       (['all', 'todo', 'got'] as const).map((k) => h('button', { class: `small ${only === k ? 'on' : ''}`, text: k === 'all' ? 'All' : k === 'todo' ? 'To do' : 'Earned', 'data-k': `only-${k}`, click: () => {
         ui.state.featOnly = k;

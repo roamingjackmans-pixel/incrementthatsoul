@@ -112,7 +112,7 @@ describe('upgrades', () => {
 });
 
 describe('Paths', () => {
-  it('each rank is dearer, and a rank in one makes the other two dearer by the cross cost', () => {
+  it('every Path shares one price ladder: each rank owned, in any of them, makes the next dearer', () => {
     const run = fresh(1e30);
     const m0 = pathCost(run, 'might');
     const l0 = pathCost(run, 'legion');
@@ -122,19 +122,21 @@ describe('Paths', () => {
     expect(pathRank(run, 'might')).toBe(1);
     expect(run.ups).toContain('@might');
     expect(pathCost(run, 'might')).toBeCloseTo(B.path.cost0 * B.path.grow, 6);
-    expect(pathCost(run, 'legion')).toBeCloseTo(B.path.cost0 * B.path.cross, 6);
-    expect(pathCost(run, 'craft')).toBeCloseTo(B.path.cost0 * B.path.cross, 6);
+    // one ladder: a first rank of another Path costs what a second rank of this one would
+    expect(pathCost(run, 'legion')).toBeCloseTo(B.path.cost0 * B.path.grow, 6);
+    expect(pathCost(run, 'craft')).toBeCloseTo(B.path.cost0 * B.path.grow, 6);
   });
 
-  it('order matters: the same ranks bought in a different order cost different amounts', () => {
+  it('the same number of ranks costs the same in any mix and order of Paths', () => {
     const spend = (order: string[]): number => {
       const run = fresh(1e12);
       for (const id of order) expect(buyPath(run, id)).toBe(true);
       return 1e12 - run.souls;
     };
     const a = spend(['might', 'might', 'legion']);
-    const b = spend(['legion', 'might', 'might']);
-    expect(a).not.toBeCloseTo(b, 0);
+    expect(spend(['legion', 'might', 'might'])).toBeCloseTo(a, 0);
+    expect(spend(['craft', 'legion', 'might'])).toBeCloseTo(a, 0);
+    expect(a).toBeCloseTo(B.path.cost0 * (1 + B.path.grow + B.path.grow ** 2), 0);
   });
 
   it('stops at the last rank and refuses what it cannot afford', () => {

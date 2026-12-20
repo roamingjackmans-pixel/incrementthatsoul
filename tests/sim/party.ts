@@ -1,0 +1,246 @@
+// The party check for `npm run balance`: a whole lair fight played through the real rules (step(), the director,
+// the boss's telegraphed attacks), with simple bots for players. It shows that a bigger team does not make the world
+// easy: one player on Normal wins in a reasonable time, and four players on Impossible do not.
+//
+// The bots: each aims at the nearest enemy, closes to its weapon's reach (archers and mages keep their distance) and
+// attacks; uses its skill when something is in reach; rolls away from an attack aimed at it once it has seen the
+// wind-up (or an incoming bolt) for 0.25 s; drinks a draught below 40% health. Gear is what that land's era can make
+// (the tier its ore smelts to), rolled with good luck. A fallen bot wakes at the Soulstone and needs the walk back
+// (distance / sprint speed) before it fights again.
+import { addPlayer, newRun } from '../../src/core/ascend';
+import { equip, rollItem } from '../../src/core/craft';
+import { playerStats } from '../../src/core/mods';
+import { partyScale, spawnEnemy, step } from '../../src/core/sim';
+import type { Enemy, Input, Intent, PlayerState, Run } from '../../src/core/types';
+import { fixedPois } from '../../src/core/world';
+import { B } from '../../src/data/balance';
+import { BIOMES } from '../../src/data/biomes';
+import { ENEMY } from '../../src/data/enemies';
+import type { WeaponKind } from '../../src/data/items';
+
+const DT = 1 / 60;
+const REACT = 0.25;
+const dist = (ax: number, ay: number, bx: number, by: number): number => Math.hypot(ax - bx, ay - by);
+
+export interface FightResult {
+  land: number;
+  n: number;
+  diff: number;
+  seed: number;
+  won: boolean;
+  /** seconds until the boss fell (or the limit) */
+  t: number;
+  deaths: number;
+  /** times every player was down or walking back at once */
+  wipes: number;
+  /** boss health left, 0..1 (at the end) */
+  left: number;
+}
+
+/** the weapon each seat carries: a mixed party; the lone player has a sword. (Bows and staffs are left out: these bots
+ *  don't lead their shots, so they miss what people would hit, and lose even alone.) */
+export const SEATS: WeaponKind[] = ['sword', 'spear', 'hammer', 'axe'];
+
+function gearUp(run: Run, p: PlayerState, tier: number, weapon: WeaponKind): void {
+  for (const id of [`${weapon}${tier}`, `shield${tier}`, `helm${tier}`, `chest${tier}`, `legs${tier}`, `ring${tier}`, `charm${tier}`]) {
+    const it = rollItem(run, id, 60, 2);
+    p.bag.push(it);
+    equip(p, it.uid);
+  }
+}
+
+interface Bot {
+  seen: Map<number, number>;
+  /** seconds of walking back from the Soulstone after a fall */
+  back: number;
+  wasDead: boolean;
+}
+
+/** is this enemy's wind-up (or charge) aimed at p? */
+function threat(e: Enemy, p: PlayerState): boolean {
+  const def = ENEMY[e.k]!;
+  const a = def.atks[e.a];
+  if (!a || a.k === 'summon') return false;
+  const big = 0.75 + 0.25 * def.size;
+  const dt = dist(p.x, p.y, e.tx, e.ty);
+  if (e.s === 4) return dist(p.x, p.y, e.x, e.y) < 4;
+  if (a.k === 'nova') return dist(p.x, p.y, e.x, e.y) < 9;
+  if (a.k === 'shot' || a.k === 'charge') return dt < 1.6;
+  if (a.k === 'melee') return dist(p.x, p.y, e.x, e.y) < a.r * big + (def.rad ?? 0) + 1.6;
+  return dt < a.r * (a.k === 'leap' ? 1 : big) + 1.2;
+}
+
+function think(run: Run, p: PlayerState, bot: Bot, lair: [number, number], seat: number, intents: [string, Intent][]): Input {
+  const inp: Input = { mx: 0, my: 0, ax: p.ax, ay: p.ay, atk: false, sprint: false };
+  if (p.dead > 0) {
+    bot.wasDead = true;
+    return inp;
+  }
+  if (bot.wasDead) {
+    // woke at the Soulstone: walk back to the fight (the walk is counted, not played out)
+    bot.wasDead = false;
+    bot.back = dist(lair[0], lair[1], p.x, p.y) / (playerStats(run, p).speed * B.player.sprint);
+  }
+  if (bot.back > 0) {
+    bot.back -= DT;
+    if (bot.back <= 0) {
+      p.x = lair[0] + 9 + seat * 0.8;
+      p.y = lair[1] + 2;
+    }
+    return inp;
+  }
+  const now = run.t;
+  const st = playerStats(run, p);
+  const wd = st.weapon;
+  const ranged = wd.arc === 0;
+  const live = new Set<number>();
+  let target: Enemy | null = null;
+  let td = 1e9;
+  let roll: [number, number] | null = null;
+  for (const e of run.enemies) {
+    if (e.hp <= 0 || ENEMY[e.k]!.npc) continue;
+    const d = dist(p.x, p.y, e.x, e.y);
+    if (d < td) {
+      td = d;
+      target = e;
+    }
+    if (e.s !== 2 && e.s !== 4) continue;
+    live.add(e.id);
+    if (!bot.seen.has(e.id)) bot.seen.set(e.id, now);
+    if (roll || now - bot.seen.get(e.id)! < REACT || !threat(e, p) || (e.s === 2 && e.t > 0.3)) continue;
+    const a = ENEMY[e.k]!.atks[e.a]!;
+    // away from where it lands, or across its line
+    const aimed = a.k === 'slam' || a.k === 'leap';
+    let rx = p.x - (aimed ? e.tx : e.x);
+    let ry = p.y - (aimed ? e.ty : e.y);
+    if (!aimed || Math.hypot(rx, ry) < 0.3) {
+      const sd = seat % 2 ? 1 : -1;
+      [rx, ry] = [-(p.y - e.y) * sd, (p.x - e.x) * sd];
+    }
+    roll = [rx, ry];
+  }
+  for (const s of run.shots) {
+    if (s.o !== '') continue;
+    const k = -s.id;
+    live.add(k);
+    if (!bot.seen.has(k)) bot.seen.set(k, now);
+    if (roll || now - bot.seen.get(k)! < REACT) continue;
+    const rx = p.x - s.x;
+    const ry = p.y - s.y;
+    const v2 = s.vx * s.vx + s.vy * s.vy || 1;
+    const tc = (rx * s.vx + ry * s.vy) / v2;
+    if (tc < 0 || tc > 0.35) continue;
+    if (Math.hypot(s.x + s.vx * tc - p.x, s.y + s.vy * tc - p.y) < s.r + 0.6) roll = [-s.vy, s.vx];
+  }
+  for (const k of [...bot.seen.keys()]) if (!live.has(k)) bot.seen.delete(k);
+  if (roll && p.roll <= 0 && p.st >= B.player.rollCost) intents.push([p.id, { t: 'dodge', x: roll[0], y: roll[1] }]);
+  if (p.hp < st.maxHp * 0.4 && p.pcd <= 0) intents.push([p.id, { t: 'potion' }]);
+  // like people, they go for the boss once it is in sight, and only swat what is right on top of them
+  const boss = run.enemies.find((e) => e.boss && e.hp > 0 && !ENEMY[e.k]!.npc);
+  if (boss && target && target !== boss && td > 2.2) {
+    const bd = dist(p.x, p.y, boss.x, boss.y);
+    if (bd < 16) {
+      target = boss;
+      td = bd;
+    }
+  }
+  if (!target) {
+    const dx = lair[0] - p.x;
+    const dy = lair[1] - p.y;
+    if (Math.hypot(dx, dy) > 3) {
+      inp.mx = dx;
+      inp.my = dy;
+    }
+    return inp;
+  }
+  const def = ENEMY[target.k]!;
+  const rad = def.rad ?? 0.35 * def.size;
+  const ax = target.x - p.x;
+  const ay = target.y - p.y;
+  inp.ax = ax;
+  inp.ay = ay;
+  const want = ranged ? 6.5 : wd.reach + rad - 0.4;
+  // like people, each takes their own side of what they fight (a quarter turn apart), so one area attack does not
+  // catch everyone
+  if (td > want + 1.5) {
+    inp.mx = ax;
+    inp.my = ay;
+  } else {
+    const ang = seat * (Math.PI / 2);
+    const sx = target.x + Math.cos(ang) * want - p.x;
+    const sy = target.y + Math.sin(ang) * want - p.y;
+    if (Math.hypot(sx, sy) > 0.6) {
+      inp.mx = sx;
+      inp.my = sy;
+    }
+  }
+  inp.atk = ranged ? td < wd.reach : td - rad <= wd.reach;
+  if (p.scd <= 0 && (ranged ? td < 7 : td - rad < wd.reach + 0.8)) intents.push([p.id, { t: 'skill' }]);
+  return inp;
+}
+
+/** play one lair fight: `n` players on difficulty `diff` against land `land`'s boss, its escort, and whatever the
+ *  director sends while they fight */
+export function fightLair(o: { land: number; n: number; diff: number; seed: number; limit?: number; weapons?: WeaponKind[] }): FightResult {
+  const limit = o.limit ?? 600;
+  const b = o.land;
+  const run = newRun({ seed: o.seed, universe: 1, diff: o.diff, echo: {}, achN: 0, hostId: 'me', name: 'P0', look: 0 });
+  for (let i = 1; i < o.n; i++) addPlayer(run, `p${i}`, `P${i}`, i);
+  for (let i = 0; i < b; i++) run.bosses[BIOMES[i]!.boss] = 1;
+  // the era: gear of the tier this land's ore smelts to, and four of this land's draughts per player
+  const ids = Object.keys(run.players);
+  ids.forEach((id, i) => gearUp(run, run.players[id]!, Math.min(7, b + 1), o.weapons?.[i % o.weapons.length] ?? (o.n === 1 ? 'sword' : SEATS[i % SEATS.length]!)));
+  for (const id of ids) run.players[id]!.mats[`potion${b}`] = 4;
+  const poi = fixedPois(run.world.seed).find((p) => p.key === `lair${b}`)!;
+  const lair: [number, number] = [poi.x + 0.5, poi.y + 0.5];
+  ids.forEach((id, i) => {
+    const p = run.players[id]!;
+    p.x = lair[0] + 9 + i * 0.8;
+    p.y = lair[1] + 2;
+    p.hp = playerStats(run, p).maxHp;
+  });
+  // the boss's escort: a few of its land's creatures, more for a bigger party
+  step(run, {}, [], DT);
+  const esc = Math.round(4 * partyScale(run).spawn);
+  const spawns = BIOMES[b]!.spawns.filter((s) => !s[2]);
+  for (let i = 0; i < esc; i++) spawnEnemy(run, spawns[i % spawns.length]![0], lair[0] + Math.cos(i * 1.9) * 3, lair[1] + Math.sin(i * 1.9) * 3, b);
+  const bots: Bot[] = ids.map(() => ({ seen: new Map(), back: 0, wasDead: false }));
+  const bossId = BIOMES[b]!.boss;
+  let deaths = 0;
+  let wipes = 0;
+  let allDown = false;
+  let left = 1;
+  const wasDead = ids.map(() => false);
+  for (let i = 0; i < limit / DT; i++) {
+    const intents: [string, Intent][] = [];
+    const inputs: Record<string, Input> = {};
+    ids.forEach((id, k) => (inputs[id] = think(run, run.players[id]!, bots[k]!, lair, k, intents)));
+    step(run, inputs, intents, DT);
+    ids.forEach((id, k) => {
+      const dead = run.players[id]!.dead > 0;
+      if (dead && !wasDead[k]) deaths++;
+      wasDead[k] = dead;
+    });
+    const down = ids.every((id, k) => run.players[id]!.dead > 0 || bots[k]!.back > 0);
+    if (down && !allDown) wipes++;
+    allDown = down;
+    const boss = run.enemies.find((e) => e.k === bossId);
+    if (boss) left = boss.hp / boss.mhp;
+    if (run.bosses[bossId]) return { land: b, n: o.n, diff: o.diff, seed: o.seed, won: true, t: Math.round(run.t), deaths, wipes, left: 0 };
+  }
+  return { land: b, n: o.n, diff: o.diff, seed: o.seed, won: false, t: Math.round(run.t), deaths, wipes, left: Math.round(left * 100) / 100 };
+}
+
+/** the check for one land, over two seeds: one player on Normal, four on Impossible, and (for the record, not
+ *  asserted) four on Normal and one on Impossible */
+export function partyCheck(land: number): { solo: FightResult[]; four: FightResult[]; imp4: FightResult[]; info: FightResult[] } {
+  const seeds = [1, 2];
+  const solo = seeds.map((seed) => fightLair({ land, n: 1, diff: 4, seed }));
+  const four = seeds.map((seed) => fightLair({ land, n: 4, diff: 4, seed }));
+  const imp4 = seeds.map((seed) => fightLair({ land, n: 4, diff: 9, seed }));
+  const info = seeds.map((seed) => fightLair({ land, n: 1, diff: 9, seed }));
+  const line = (r: FightResult): string =>
+    `land ${r.land} seed ${r.seed}: ${r.n} player${r.n > 1 ? 's' : ''} on ${r.diff === 9 ? 'Impossible' : 'Normal'}: ${r.won ? `won in ${r.t} s` : `lost (boss at ${Math.round(r.left * 100)}% after ${r.t} s)`}, ${r.deaths} deaths, ${r.wipes} wipes`;
+  console.log([...solo, ...four, ...imp4, ...info].map(line).join('\n'));
+  return { solo, four, imp4, info };
+}

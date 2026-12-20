@@ -86,6 +86,8 @@ describe('the Hollow King', () => {
     const run = fresh(2468);
     addPlayer(run, 'g2', 'Two', 1);
     addPlayer(run, 'g3', 'Away', 2).on = 0;
+    // the raids that would all fire at once are not what this is about (a raider's hit is not the King's)
+    run.raids = B.hunt.raids.length;
     run.hunt = 1;
     step(run, {}, [], DT);
     expect(run.king).toBe(1);

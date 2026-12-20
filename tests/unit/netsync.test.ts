@@ -86,10 +86,11 @@ class FakeLink {
 
 const still = (): Input => ({ mx: 0, my: 0, ax: 0, ay: -1, atk: false, sprint: false });
 
-function room() {
+function room(split: 0 | 1 = 0) {
   const relay = new Relay();
   const profile = newProfile();
   const run = startUniverse(profile, 'me', 1, 9001);
+  run.split = split;
   const host = new Session(run, 'me');
   const hostLink = new FakeLink(relay, 'me', true);
   relay.join(hostLink);
@@ -150,10 +151,37 @@ describe('co-op over a laggy relay', () => {
     expect(guest.run.earned).toBeGreaterThan(0);
   });
 
+  it('in an own-camps world the guest strikes their own stone and sees their own camp\'s souls', () => {
+    const { host, guest, play } = room(1);
+    play(0.6);
+    const camp = host.run.camps?.g1;
+    expect(camp).toBeDefined();
+    const gp = guest.run.players.g1!;
+    // the guest wakes beside their own stone
+    expect(Math.hypot(gp.x - camp!.x, gp.y - camp!.y)).toBeLessThan(6);
+    guest.input = { ...still(), mx: (camp!.x + 0.5 - gp.x) / 4, my: (camp!.y + 2 - gp.y) / 4 };
+    for (let i = 0; i < 120 && Math.hypot(gp.x - camp!.x - 0.5, gp.y - camp!.y - 2) > 0.4; i++) play(1 / 60);
+    guest.input = still();
+    play(0.6);
+    for (let i = 0; i < 5; i++) {
+      guest.intent({ t: 'strike' });
+      play(0.1);
+    }
+    play(0.5);
+    expect(host.run.players.g1!.stats.strikes).toBe(5);
+    expect(camp!.souls).toBeGreaterThan(0);
+    expect(host.run.souls).toBe(0);
+    // the 12-a-second picture carries the guest's purse (the whole copy only comes once a second)
+    camp!.souls = 4242;
+    play(0.3);
+    expect(guest.run.camps!.g1!.souls).toBeCloseTo(4242, 0);
+    expect(guest.run.souls).toBe(host.run.souls);
+  });
+
   it('a guest builds, the host places it, and the new piece comes back to the guest', () => {
     const { host, guest, play } = room();
     play(0.6);
-    host.run.mats = { wood0: 50, stone: 50 };
+    host.run.players.g1!.mats = { wood0: 50, stone: 50 };
     const gp = guest.run.players.g1!;
     const x = Math.floor(gp.x) + 2;
     const y = Math.floor(gp.y) + 1;
@@ -161,7 +189,9 @@ describe('co-op over a laggy relay', () => {
     play(1.2);
     expect(host.run.world.pieces[key(x, y)]?.id).toBe('campfire');
     expect(guest.run.world.pieces[key(x, y)]?.id).toBe('campfire');
-    expect(guest.run.mats.wood0).toBe(host.run.mats.wood0);
+    // it was paid from the guest's own backpack, and the guest sees that
+    expect(host.run.players.g1!.mats.wood0).toBeLessThan(50);
+    expect(guest.run.players.g1!.mats.wood0).toBe(host.run.players.g1!.mats.wood0);
   });
 
   it('enemies the host spawns show up on the guest, where the host has them', () => {
@@ -272,5 +302,49 @@ describe('co-op edge cases', () => {
     guest.intent({ t: 'gen', id: 'sprite', n: 1 });
     play(0.6);
     expect(host.run.gens.sprite ?? 0).toBe(0);
+  });
+});
+
+describe('story scenes in co-op', () => {
+  it('the world waits until every player has finished their scene', () => {
+    const { host, guest, play } = room();
+    play(0.6);
+    // the guest is watching a scene: the host's world stands still and everyone is told who they wait for
+    guest.setScene(true);
+    play(0.4);
+    const t0 = host.run.t;
+    play(1);
+    expect(host.run.t).toBe(t0);
+    expect(host.waiting()).toEqual(['Friend']);
+    expect(guest.waiting()).toEqual(['Friend']);
+    // the host watches one too; the guest finishing theirs is not enough
+    host.setScene(true);
+    guest.setScene(false);
+    play(0.5);
+    expect(host.run.t).toBe(t0);
+    expect(guest.waiting().length).toBe(1);
+    // everyone done: the world moves again
+    host.setScene(false);
+    play(0.5);
+    expect(host.run.t).toBeGreaterThan(t0);
+    expect(guest.waiting()).toEqual([]);
+  });
+
+  it('a guest who leaves mid-scene stops holding the world up', () => {
+    const { relay, host, guest, play } = room();
+    play(0.6);
+    guest.setScene(true);
+    play(0.5);
+    const t0 = host.run.t;
+    play(0.5);
+    expect(host.run.t).toBe(t0);
+    // the guest's game is gone (closed tab, lost connection): only the host carries on
+    guest.leave();
+    for (let i = 0; i < 60 * 3.5; i++) {
+      relay.now += 1 / 60;
+      relay.deliver();
+      host.advance(1 / 60);
+    }
+    expect(host.run.t).toBeGreaterThan(t0);
   });
 });

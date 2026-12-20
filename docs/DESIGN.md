@@ -64,7 +64,9 @@ Other all-Souls multipliers: x1.5 per boss beaten this universe, x1.25 per lit s
 | Body | 3 | Healing draughts x1.5 and ready sooner | Ranked |
 | Hunt | 4 | The King takes 10% longer | Ranked |
 
-**Paths** (12 ranks each). A rank costs 400 x 22^(ranks in this Path) x 1.7^(ranks in the other two), so order matters.
+**Paths** (12 ranks each). All three share one price ladder: the n-th rank you own, in whichever Path, costs
+400 x 10^(n-1). Three ranks of the Legion make a first rank of Might cost what a fourth rank would, so a second Path
+is a real choice.
 
 | Path | Each rank | Extra |
 |---|---|---|
@@ -178,6 +180,9 @@ Six rings around the stone, outer edges at 150, 320, 500, 680, 850 and 1000 tile
 the stone. Each land has a boss lair, a shrine and villages; random camps (chest), ruins (chest, note), graves (a spirit
 to guide home, ghosts at night), groves (herbs) and ore veins fill the rest.
 
+**Omen Stones:** two in every land, on dry open ground away from its lair. Touching one marks that land's boss lair on
+your map (M). In a shared-camp world it is marked for everyone; in an own-camps world for you and your guild.
+
 | Land | Enemies (night only in italics) | Boss | Trophy |
 |---|---|---|---|
 | Gladmere Meadow | Dew Slime, Thistle Boar, Spitting Sprout, Graveyard Crow, *Lost Wisp* | Old Bramblehide | Bramble Crown |
@@ -201,6 +206,9 @@ to guide home, ghosts at night), groves (herbs) and ore veins fill the rest.
 ## Gathering and tools
 
 Attacks gather: a swing hits up to 2 trees, rocks or bushes in reach; an arrow or bolt hits the first tree, rock or ore.
+Tools count only in hand (the hand bar, below): with no axe in hand you chop as with bare hands (tier-0 trees,
+slowly), and ore needs the pickaxe in hand. What you gather goes into your backpack; with no room for it, nothing is
+picked up and a toast says so.
 
 | Node | Needs | Health | Gives |
 |---|---|---|---|
@@ -210,7 +218,7 @@ Attacks gather: a swing hits up to 2 trees, rocks or bushes in reach; an arrow o
 | Bush | Nothing | One hit | 1-2 herbs, 30% a hide-type drop |
 
 Tool power per hit is 1.2 x 2.4^tier (a Battleaxe in hand chops 1.5x). Yields are multiplied by gathering. Nodes regrow
-after 10 minutes. Tools: Flint (by hand: wood and stone), then Copper, Iron, Moonsilver, Frostite, Emberite at a Forge
+after 10 minutes, except under a floor or a piece, or inside a room: there they never grow back. Tools: Flint (by hand: wood and stone), then Copper, Iron, Moonsilver, Frostite, Emberite at a Forge
 (6 bars and 6 wood of the tier below, plus Souls). Planters grow their land's herb: one per 75 s, up to 8.
 
 ## Crafting and rolled gear
@@ -222,7 +230,7 @@ previous land's boss beaten.
 - **Slots:** weapon, off-hand, helm, chest, legs, trinket, charm. Per tier: 7 weapons, Shield, Lantern, Helm,
   Cuirass, Greaves, Ring, Soul Charm.
 - **Tiers:** Flint, Copper, Iron, Moonsilver, Frostite, Emberite, Voidsteel, Soulforged. Power 2.3^tier
-  (1, 2.3, 5.3, 12.2, 28, 64, 148, 340). Souls cost 40 x 42^tier (40 up to 9.2e12), less Craft discounts.
+  (1, 2.3, 5.3, 12.2, 28, 64, 148, 340). Listed Souls 40 x 42^tier (40 up to 9.2e12).
 
 | Quality | Stats x | Affixes | Weight at luck 0 |
 |---|---|---|---|
@@ -241,28 +249,70 @@ previous land's boss beaten.
   health, armour, damage, regen, stamina, thorns, strike, auto-breakers, luck, kill Souls, gathering, cooldown) are
   drawn without repeats; armour pieces never roll an affix for a stat they already have. Rolls come from the universe's
   seeded stream, so a reload gives the same next roll.
-- **Temper** (Soul Anvil): up to +10, each +6% to every stat. Costs tier Souls x 0.5 x 1.7^level and 2 + 2 x level + tier shards.
-- **Reroll** (Soul Anvil): new quality, stats and affixes; keeps base and temper. Tier Souls x 0.8 and 3 + 2 x tier shards.
+- **Temper** (Soul Anvil): up to +10, each +6% to every stat. Costs 0.3 of crafting the piece x 1.7^level, and
+  3 x (2 + 2 x level + tier) shards.
+- **Reroll** (Soul Anvil): new quality, stats and affixes; keeps base and temper. Half of crafting the piece, and
+  3 x (3 + 2 x tier) shards.
 - **Salvage:** gives 1 + tier/2 + quality + temper shards and some Souls. Locked items are skipped; salvage-all works up to a chosen quality.
-- **Bag:** 60, +20 per Chest built (up to 8 chests).
+
+### Prices (`B.cost`, src/core/price.ts)
+
+Everything outside the Soulstone shop and the Echo tree (recipes, building, the anvil, lighting a spirit home) costs
+x3 the listed materials, and in Souls the larger of x2 the listed price and some minutes of your camp's income (its
+auto-breakers' Souls a second, smoothed over about a minute so shown prices drift instead of jumping):
+
+| The thing's land, against the lands you have opened | Minutes of income (gear) |
+|---|---|
+| An older land | 1 |
+| The newest land you have opened | 4 |
+| The next | 20 |
+| Two ahead | 60 |
+| Each land further | x3 |
+
+A tool's land is the one its materials come from (an Iron axe: Whisperwood's). Shares of the gear minutes: armour and
+trinkets 0.7, tools 0.8, relics 1, smelting 0.01, draughts 0.03, food 0.01. Building: stations, the Waystone and the
+Ward Totem 0.5, storage chests 0.4, the Rift Gate and Soul Cannon 1, other useful pieces 0.05, cosy pieces 0.02, walls,
+doors and floors nothing (only their listed price). A crafting discount (Path of Craft, the Echo tree) comes off the
+listed price, never the minutes. Taking a piece down gives back its materials and its listed Souls only.
+
+## The hand bar and the backpack
+
+- **Hand bar:** 8 slots, keys 1-8 (and the pad) switch between them. A slot holds a weapon, the axe or the pickaxe.
+  Only what is in hand counts: its weapon stats, or its tool tier for gathering. An empty hand fights with fists.
+  Armour, the off-hand, trinket and charm are always worn. A new tool goes to the first free slot; a new weapon to a
+  free slot, else the backpack.
+- **Backpack:** 24 slots. A piece of gear takes one; a material takes one per stack (wood, stone, ore 50; bars, drops 30;
+  herbs 40; shards 99; draughts, food, elixirs 10; relics 5; trophies 1). What is on the hand bar or worn takes none.
+  Materials are each player's own. Gathering, drops, treasure, planter harvests and crafting all need room.
+- **Storage chests:** six, one per land (Oak, Whisperwood, Mire, Frost, Ember, Hollow), holding 40, 60, 90, 130, 180 and
+  250 slots. Put in and take out by the stack or the piece. Crafting and building draw on the backpack first, then on
+  every chest you may use within 6 tiles. A chest with things in it can't be taken down, and enemies batter it but
+  never break it open. In an own-camps world a chest is its builder's and their guild's.
+- **Treasure chests** in the lands: the first you open in each land always makes your backpack 4 slots bigger; later
+  ones do one time in five. A treasure chest whose loot will not fit stays shut.
+- **Older saves:** the old shared materials go into a storage chest by that camp's Soulstone with no slot limit; each
+  player's old weapon goes onto the hand bar with their tools.
 
 ## Building
 
 Place within 9 tiles of yourself, not within 3.2 tiles of the stone. One floor and one object per tile; objects on
-water need a floor first. Removing a piece refunds its full cost. Damaged pieces are repaired with interact.
+water need a floor first. Removing a piece puts its materials in your backpack and gives back its listed Souls.
+Damaged pieces are repaired with interact.
 
 | Category | Pieces |
 |---|---|
 | Floors | Plank Floor, Flagstones, Gravel Path, Moonsilver Tiles |
 | Walls | Timber (250), Stone (900), Iron (4,000), Voidsteel (60,000) walls; Door, Iron Gate (enemies can't pass); Fence |
 | Stations | Workbench, Forge, Alchemy Pot, Soul Anvil (needs Old Bramblehide) |
-| Useful | Campfire, Torch, Soul Lamp, Bed, Chest, Waystone, Ward Totem, Planter, Rift Gate, Soul Cannon |
+| Useful | Campfire, Torch, Soul Lamp, Bed, six storage chests, Waystone, Ward Totem, Planter, Rift Gate, Soul Cannon |
 | Cosy | Table, Chair, Hide Rug, Banner, Bookshelf, Flower Pot, Well, Soul Statue, Toy Box, Trophy Stand, Scarecrow, Quiet Bell |
 
 - **Floors** make you walk 12% faster.
 - **Comfort:** each *different* cosy piece (stations, campfire, lamp, bed, chest, Moonsilver Tiles and all Cosy pieces)
   within 14 tiles of the stone is 1 point, up to 24. Each point is +2% Souls.
-- **Rooms and roofs:** floor (not Gravel Path) fully ringed by walls and doors becomes a room with a roof.
+- **Rooms and roofs:** floor (not Gravel Path) fully ringed by walls and doors becomes a room with a roof. Nothing
+  grows in a room, no enemy is ever born or lands in one (spawns, raids, helpers and the King's blink go to the nearest
+  spot outside), and an enemy that ends up inside (walls built around it) is put outside at once.
 - **Beds:** using one makes it your respawn point. At night, if every online player is by a bed and no raiders are
   alive, everyone sleeps to morning.
 - **Campfires** triple out-of-combat healing within 4.5 tiles.
@@ -328,8 +378,58 @@ Each achievement held adds 0.4% to all Souls (counted when a universe starts).
   Everything else a guest does (strike, craft, build, buy...) is sent as an intent. Debug intents from guests are ignored.
 - The host sends a small "dyn" picture 12 times a second (players, enemies, shots, Souls, hunt, King) and a full copy
   of the rest once a second; the world map goes with it when it changes, and every 30 s.
-- The world, Souls and materials are shared. Gear, the bag and the bed are each player's own. Only the host can open the
-  Rift Gate or leave the universe.
+- Gear, the hand bar, the backpack and its materials, food buffs and the bed are always each player's own. Only the host can open the Rift Gate or leave
+  the universe.
+
+### Shared camp or own camps
+
+Chosen when a world starts, and fixed for its life (`Run.split`).
+
+- **Shared camp** (0, the default): one Soulstone, one purse of Souls, one set of
+  auto-breakers, upgrades, Paths and Pacts for everyone. Anything built can be used by anyone.
+- **Own camps** (1): every player has a camp of their own. The host's Soulstone stands at the world centre; each other
+  player who joins gets the next free site on a ring 17 tiles out (six sites side by side, each in a clearing that every
+  world has), and keeps it if they leave and come back. Each camp has its own Souls, Souls earned, Soulstone (health,
+  cracks, clean stone), auto-breakers, upgrades, Paths, Pacts and tool tiers. Striking hits only your own
+  stone; auto-breakers feed their own camp, and only while their owner is here. Kill Souls, drops, chest rewards,
+  gathered materials and planter harvests go to whoever earned them; crafting, building, tempering, rerolling, Spirit
+  lights and Soul Cannon charges are paid by whoever does them; a fall costs the fallen player's own Souls. Piece limits
+  (one Rift Gate, one Soul Cannon) are per camp. Beaten bosses, lit shrines, freed villagers, the hunt
+  and the King are the world's.
+- **Guilds** (own camps only): invite a player (this founds a guild if you have none); they accept. Guild members use
+  each other's stations, planters and cannon, take down each other's pieces (what they cost goes back to the builder),
+  and see each other on the map. A founder who leaves passes the guild on; a guild of one is no guild.
+- **The King** becomes mortal when any camp's Soulstone shatters, and the hunt jumps to full. Raids go for every camp
+  whose owner is here (each camp gets a raid the size one player would face). The banishing rite can be held at any
+  Soulstone. The host's Echoes and achievements count the host's camp; a guest's achievements count their own.
+- **Recipes and pieces** (every world) show, and can be made, only once every material they need has been held at
+  least once in your camp, or carried by you (Souls don't count).
+
+### A bigger party is harder
+
+Each factor is 1 + k x (players in the room - 1) (`B.party`); one player is never changed. Players away don't count.
+
+| Players | Enemy health (k 1.1) | Damage of aimed attacks (k 0.5) | Crowds, camp guards, ghosts, boss helpers (k 0) | Raid hunters (k 0.35) | Hunt speed (k 0.1) |
+|---|---|---|---|---|---|
+| 1 | x1 | x1 | x1 | x1 | x1 |
+| 2 | x2.1 | x1.5 | x1 | x1.35 | x1.1 |
+| 3 | x3.2 | x2 | x1 | x1.7 | x1.2 |
+| 4 | x4.3 | x2.5 | x1 | x2.05 | x1.3 |
+
+- Health covers bosses and the King. When someone joins or leaves, every living enemy's health follows at once (a boss
+  at half health stays at half).
+- Wild crowds count the players within 28 tiles of each other, so a group draws one bigger crowd and players apart each
+  draw their own.
+- Damage grows only for attacks aimed at one player (melee, shots, charges); area attacks (slams, novas, leaps) already
+  catch everyone standing together. Crowds keep their numbers and each creature carries the party's health.
+- Why these numbers: a team's damage grows about linearly with players, so enemy health grows a little faster. More
+  creatures on top made four players on Normal lose the late lands in the check below, so numbers stay as for one.
+- Checked in the real rules by `npm run balance` (tests/sim/party.ts): bots that dodge telegraphs after 0.25 s, with
+  that land's era gear (sword, spear, hammer, axe), fight a lair boss, its escort and the director's crowds; like
+  people, they spread to their own sides of what they fight and go for the boss once it is in sight. In every land
+  (two seeds each): one player on Normal wins in 16-53 s, four on Normal win in 22-136 s, and four on Impossible lose
+  every fight but one (land 1, seed 1: won in 138 s with 1 fall; the others end with the boss at 79-100% after 10
+  minutes and 24-97 falls).
 
 ## Saves
 

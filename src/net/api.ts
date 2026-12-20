@@ -107,7 +107,7 @@ export const Api = {
 
 /** what goes to the cloud: the whole save, gzipped and base64'd, with a few plain numbers to compare by */
 export interface CloudSave {
-  v: 1;
+  v: 1 | 2;
   z?: string;
   json?: string;
   updated: number;

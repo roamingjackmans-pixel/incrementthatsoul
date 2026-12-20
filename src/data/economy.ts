@@ -91,7 +91,7 @@ const mightRank = (name: string): PathDef['ranks'][number] => ({ name, eff: [{ k
 const legionRank = (name: string, auto = 0): PathDef['ranks'][number] => ({ name, eff: [{ k: 'genAll', v: B.path.legion.gen }, ...(auto ? [{ k: 'autoStrike', v: auto }] : [])] });
 const craftRank = (name: string, cap = 0): PathDef['ranks'][number] => ({ name, eff: [{ k: 'luck', v: B.path.craft.luck }, { k: 'craftCost', v: B.path.craft.cost }, { k: 'gather', v: B.path.craft.gather }, { k: 'soulAll', v: B.path.craft.souls }, ...(cap ? [{ k: 'qcap', v: 1 }] : [])] });
 
-/** Three ways to grow. A rank in one Path makes the next rank of the other two dearer, so the order you buy in matters. */
+/** Three ways to grow, on one price ladder: the next rank costs the same in any Path and depends on how many ranks are owned in all three together, so every rank in a second Path costs what a deeper rank in the first would. */
 export const PATHS: PathDef[] = [
   { id: 'might', name: 'Path of Might', blurb: 'Hit harder, live longer, reap more from every kill. Your weapon is your income.', c: '#ff6a5a',
     ranks: ['Brawler', 'Duelist', 'Slayer', 'Warden', 'Champion', 'Warlord', 'Giantbane', 'Kingsbane', 'Dreadnought', 'Paragon', 'Avatar', 'The One Who Stayed'].map((n) => mightRank(n)) },

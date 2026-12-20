@@ -241,6 +241,45 @@ export function shrineSprite(biome: number, lit: boolean): Sprite {
   }, '#1c1a24');
 }
 
+/** an Omen Stone: a tall leaning standing stone carved with the land's beast-sign; it glows red until touched */
+export function omenSprite(biome: number, used: boolean): Sprite {
+  return simple(`omen:${biome}:${used ? 1 : 0}`, 22, 42, 11, 40, (p) => {
+    const pal = BIOMES[biome]!.pal;
+    // rubble at the foot
+    p.ell(11, 37, 9, 3, pal.rockD);
+    p.rect(3, 35, 3, 2, pal.rock);
+    p.rect(16, 36, 3, 2, pal.rock);
+    // the stone, narrowing to a broken top and leaning a little
+    for (let y = 4; y < 37; y++) {
+      const w = 3 + Math.min(4, (y - 4) / 5);
+      const cx = 11 + (37 - y) * 0.06;
+      p.rect(Math.round(cx - w), y, Math.round(w * 2), 1, pal.rock);
+      p.px(Math.round(cx - w), y, pal.rockL);
+      p.px(Math.round(cx + w) - 1, y, pal.rockD);
+    }
+    p.rect(9, 3, 4, 2, pal.rock);
+    p.px(12, 2, pal.rockD);
+    // moss and cracks
+    p.rect(8, 30, 2, 4, pal.leafD);
+    p.px(14, 22, pal.rockD);
+    p.px(13, 23, pal.rockD);
+    // the carved sign: an eye with three claw marks
+    const c = used ? '#4a4050' : '#ff3a4a';
+    const l = used ? '#5a5060' : '#ffb0b0';
+    p.line(8, 14, 11, 12, c);
+    p.line(12, 12, 15, 14, c);
+    p.line(8, 14, 11, 16, c);
+    p.line(12, 16, 15, 14, c);
+    p.rect(11, 13, 2, 3, c);
+    p.px(11, 13, l);
+    for (let i = 0; i < 3; i++) p.line(9 + i * 2, 19, 10 + i * 2, 25, c);
+    if (!used) {
+      p.px(11, 9, '#ff6a6a');
+      p.px(12, 8, '#ff9a9a');
+    }
+  }, '#1c1a24');
+}
+
 export const altarSprite = (biome: number): Sprite =>
   simple(`altar:${biome}`, 32, 18, 16, 12, (p) => {
     const c = BIOMES[biome]!.pal.ore;

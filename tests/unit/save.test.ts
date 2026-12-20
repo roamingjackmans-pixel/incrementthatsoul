@@ -133,3 +133,43 @@ describe('save', () => {
     expect(store.getItem('its.profile')).toBe('not json');
   });
 });
+
+describe('save files', () => {
+  it('keeps five saves apart; save 1 is where the single save always was', async () => {
+    const save = await import('../../src/core/save');
+    store.clear();
+    const a = newProfile();
+    a.name = 'One';
+    a.updated = 5;
+    expect(save.saveProfile(a, 0)).toBe(true);
+    const c = newProfile();
+    c.name = 'Three';
+    c.updated = 9;
+    save.saveProfile(c, 2);
+    expect(store.getItem('its.profile')).toContain('"One"');
+    expect(save.loadProfile(2).name).toBe('Three');
+    expect(save.hasFile(1)).toBe(false);
+    save.setActiveFile(2);
+    expect(save.loadProfile().name).toBe('Three');
+    const b = save.loadBook();
+    expect(b.active).toBe(2);
+    expect(b.files.map((p) => p?.name ?? null)).toEqual(['One', null, 'Three', null, null]);
+    const before = b.updated;
+    save.eraseFile(2, before + 100);
+    expect(save.hasFile(2)).toBe(false);
+    expect(save.loadBook().updated).toBeGreaterThan(before);
+    expect(save.loadProfile(0).name).toBe('One');
+  });
+
+  it('every save grows its own worlds', () => {
+    const seeds = new Set<number>();
+    for (let salt = 1; salt <= 50; salt++) {
+      const p = newProfile();
+      p.salt = salt * 7919;
+      seeds.add(startUniverse(p, 'me', 1).seed);
+    }
+    expect(seeds.size).toBe(50);
+    // an old save is given a salt of its own when it loads
+    expect(migrate({ ...newProfile(), salt: undefined, updated: 123456 } as never).salt).not.toBe(0);
+  });
+});

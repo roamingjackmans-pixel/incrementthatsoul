@@ -6,8 +6,11 @@ import { DIFFS } from '../data/economy';
 import { ELITE, ELITES, ENEMY, type Atk, type EnemyDef } from '../data/enemies';
 import { BASES } from '../data/items';
 import { PIECE } from '../data/pieces';
-import { build, pieceIndex, planterReady, removePiece } from './build';
-import { craft, equip, reroll, rollItem, salvage, salvageAll, temper, unequip, bagCap } from './craft';
+import { tickIncome } from './price';
+import { build, indoors, outsideSpot, pieceIndex, planterReady, removePiece, rooms, sealNodes } from './build';
+import { craft, equip, reroll, rollItem, salvage, salvageAll, temper, unequip } from './craft';
+import { BAR, barPut, canCarry, ensurePack, ensurePlayer, gain, giveTools, heldTool, heldWeapon, nagFull, packFree, roomFor, storeIn, takeOut } from './pack';
+import { HOST, econOf, guildIntent, heldOf, kingMortal, lairKnown, learnLair, liveEcons, mayUse, pay, stoneList, stoneOf } from './camp';
 import { addSouls, buyGen, buyPath, buyUpgrade, choosePact, sps, strike, strikePower, tickEconomy } from './economy';
 import { modsOf, playerStats, shrineWeak, type Mods, type PStats } from './mods';
 import { Rng, hash32, hashStr } from './rng';
@@ -44,8 +47,53 @@ export const SPAWN: [number, number] = [C + 0.5, C + 4.5];
 export function newPlayer(id: string, name: string, look: number): PlayerState {
   return {
     id, name, look, x: SPAWN[0], y: SPAWN[1], ax: 0, ay: -1, hp: B.player.hp, st: B.player.st, dead: 0, inv: 2, roll: 0, rx: 0, ry: 0, cd: 0, scd: 0, pcd: 0, sw: 0, mv: 0,
-    eq: { weapon: null, offhand: null, helm: null, chest: null, legs: null, trinket: null, charm: null }, bag: [], food: [], bed: null, stats: {}, sb: B.stone.cap, ht: -99, on: 1,
+    eq: { weapon: null, offhand: null, helm: null, chest: null, legs: null, trinket: null, charm: null }, bag: [], food: [], bed: null, stats: {}, sb: B.stone.cap, ht: -99, on: 1, guild: '', ginv: [],
+    mats: {}, packUp: 0, bar: Array.from({ length: BAR }, () => null), hand: 0,
   };
+}
+
+// ------------------------------------------------------------------ the size of the party
+
+const grow = (per: number, n: number): number => 1 + per * (n - 1);
+
+/** players in the room right now (1..4; dead ones count, they will be back) */
+export function partySize(run: Run): number {
+  let n = 0;
+  for (const id in run.players) if (run.players[id]!.on) n++;
+  return Math.max(1, Math.min(B.net.maxPlayers, n));
+}
+
+export interface PartyScale {
+  n: number;
+  /** enemy health and damage */
+  hp: number;
+  dmg: number;
+  /** camp guards, graveyard ghosts, boss helpers (wild crowds use the players near each one instead) */
+  spawn: number;
+  /** hunters in a raid */
+  raid: number;
+  /** how much faster the hunt fills */
+  hunt: number;
+}
+
+/** how much harder the world is for the party in the room now (all 1 for one player) */
+export function partyScale(run: Run, n = partySize(run)): PartyScale {
+  const P = B.party;
+  return { n, hp: grow(P.hp, n), dmg: grow(P.dmg, n), spawn: grow(P.spawn, n), raid: grow(P.raid, n), hunt: grow(P.hunt, n) };
+}
+
+/** someone joined or left: living enemies (a boss mid-fight too) take on the new party's health at once */
+function rescaleParty(run: Run): void {
+  const n = partySize(run);
+  const last = run.flags.party ?? 1;
+  if (n === last) return;
+  run.flags.party = n;
+  const r = grow(B.party.hp, n) / grow(B.party.hp, last);
+  for (const e of run.enemies) {
+    if (e.hp <= 0 || ENEMY[e.k]?.npc) continue;
+    e.hp *= r;
+    e.mhp *= r;
+  }
 }
 
 // ------------------------------------------------------------------ enemies: numbers
@@ -54,14 +102,18 @@ const uniBonus = (run: Run): number => (run.universe - 1) * B.enemy.perUniverse;
 
 export function enemyHp(run: Run, def: EnemyDef, lvl: number, el: string, biome: number): number {
   const d = DIFFS[run.diff] ?? DIFFS[4]!;
-  if (def.id === 'king') return B.king.hp * d.hp;
-  return Math.round(B.enemy.hp0 * Math.pow(B.enemy.hpGrow, lvl) * def.hp * (ELITE[el]?.hp ?? 1) * d.hp * (def.boss ? B.enemy.bossHp : 1) * shrineWeak(run, biome));
+  const ph = partyScale(run).hp;
+  if (def.id === 'king') return B.king.hp * d.hp * ph;
+  return Math.round(B.enemy.hp0 * Math.pow(B.enemy.hpGrow, lvl) * def.hp * (ELITE[el]?.hp ?? 1) * d.hp * (def.boss ? B.enemy.bossHp : 1) * shrineWeak(run, biome) * ph);
 }
 export function enemyDmg(run: Run, e: Enemy, atk: Atk): number {
   const def = ENEMY[e.k]!;
   const d = DIFFS[run.diff] ?? DIFFS[4]!;
-  if (def.id === 'king') return B.king.dmg * d.dmg * atk.dm;
-  return B.enemy.dmg0 * Math.pow(B.enemy.dmgGrow, e.lvl) * def.dmg * (ELITE[e.el]?.dmg ?? 1) * d.dmg * (def.boss ? B.enemy.bossDmg : 1) * atk.dm;
+  // a bigger party: attacks aimed at one player hit harder (their attention is split between more of you); area
+  // attacks (slam, nova, leap) already catch everyone standing together, so they stay as they are
+  const pd = atk.k === 'melee' || atk.k === 'shot' || atk.k === 'charge' ? partyScale(run).dmg : 1;
+  if (def.id === 'king') return B.king.dmg * d.dmg * atk.dm * pd;
+  return B.enemy.dmg0 * Math.pow(B.enemy.dmgGrow, e.lvl) * def.dmg * (ELITE[e.el]?.dmg ?? 1) * d.dmg * (def.boss ? B.enemy.bossDmg : 1) * atk.dm * pd;
 }
 export function enemySouls(run: Run, e: Enemy): number {
   const def = ENEMY[e.k]!;
@@ -72,6 +124,8 @@ export function spawnEnemy(run: Run, k: string, x: number, y: number, lvl: numbe
   const def = ENEMY[k];
   // the crowd cap never keeps a boss or the King away
   if (!def || (run.enemies.length >= 90 && !def.boss)) return null;
+  // nothing is ever born inside a closed room: it comes to the nearest spot outside
+  [x, y] = outsideSpot(run.world, x, y, run.t, !!def.fly);
   const biome = Math.min(5, biomeAt(run.world.seed, Math.floor(x), Math.floor(y)));
   const hp = enemyHp(run, def, lvl, o.el ?? '', biome);
   const e: Enemy = {
@@ -136,8 +190,10 @@ export function startRoll(p: PlayerState, x: number, y: number): boolean {
 function respawn(run: Run, p: PlayerState): void {
   const st = playerStats(run, p);
   const bed = p.bed && run.world.pieces[key(p.bed[0], p.bed[1])]?.id === 'bed' ? p.bed : null;
-  p.x = bed ? bed[0] + 0.5 : SPAWN[0];
-  p.y = bed ? bed[1] + 0.5 : SPAWN[1];
+  // your bed, or beside your own Soulstone
+  const home = stoneOf(run, p.id);
+  p.x = bed ? bed[0] + 0.5 : home.x + 0.5;
+  p.y = bed ? bed[1] + 0.5 : home.y + 4.5;
   p.hp = st.maxHp;
   p.st = st.maxSt;
   p.dead = 0;
@@ -183,11 +239,12 @@ function stepPlayer(run: Run, p: PlayerState, inp: Input, dt: number, fx: Fx[], 
     if (inp.sprint && d > 0.01) p.st = Math.max(0, p.st - B.player.sprintCost * dt);
   } else movePlayer(run, p, inp, dt, st);
   if (p.mv < 2 && p.roll <= 0) p.st = Math.min(st.maxSt, p.st + B.player.stRegen * m.stam * dt);
-  if (m.autoStrike > 0 && dist(p.x, p.y, C, C) <= B.stone.range) {
+  const home = stoneOf(run, p.id);
+  if (m.autoStrike > 0 && dist(p.x, p.y, home.x, home.y) <= B.stone.range) {
     const acc = (autoAcc.get(p.id) ?? 0) + m.autoStrike * dt;
     const n = Math.floor(acc);
     autoAcc.set(p.id, acc - n);
-    if (n > 0) addSouls(run, strikePower(run, p) * n, true, fx);
+    if (n > 0) addSouls(run, strikePower(run, p) * n, true, fx, p.id);
   }
   if (inp.atk && p.cd <= 0 && p.roll <= 0) attack(run, p, st, fx);
   if (run.t - p.ht > 5 && p.hp < st.maxHp) {
@@ -231,8 +288,9 @@ function meleeHit(run: Run, p: PlayerState, st: PStats, reach: number, arc: numb
       }
     cand.sort((a, b) => a[0] - b[0]);
     for (let i = 0; i < Math.min(2, cand.length); i++) hitNode(run, p, st, cand[i]![1], cand[i]![2], cand[i]![3], fx);
-    const ds = dist(p.x, p.y, C, C);
-    if (ds <= reach + 1.7 && (ds < 1.5 || ((C - p.x) * p.ax + (C - p.y) * p.ay) / ds > 0.3)) strike(run, p, fx);
+    const { x: sx, y: sy } = stoneOf(run, p.id);
+    const ds = dist(p.x, p.y, sx, sy);
+    if (ds <= reach + 1.7 && (ds < 1.5 || ((sx - p.x) * p.ax + (sy - p.y) * p.ay) / ds > 0.3)) strike(run, p, fx);
   }
   return hits;
 }
@@ -251,8 +309,9 @@ function attack(run: Run, p: PlayerState, st: PStats, fx: Fx[]): void {
   else {
     fire(run, p, st, Math.atan2(p.ay, p.ax), wd.proj ?? 12, 1, wd.reach / (wd.proj ?? 12), wd.kind === 'bow' ? 'arrow' : 'bolt', wd.pierce ?? 0);
     // a bow or staff still knocks on the Soulstone when you stand at it
-    const ds = dist(p.x, p.y, C, C);
-    if (ds <= 2.6 && ((C - p.x) * p.ax + (C - p.y) * p.ay) / (ds || 1) > 0.3) strike(run, p, fx);
+    const { x: sx, y: sy } = stoneOf(run, p.id);
+    const ds = dist(p.x, p.y, sx, sy);
+    if (ds <= 2.6 && ((sx - p.x) * p.ax + (sy - p.y) * p.ay) / (ds || 1) > 0.3) strike(run, p, fx);
   }
 }
 
@@ -300,7 +359,7 @@ function skill(run: Run, p: PlayerState, fx: Fx[]): void {
   }
 }
 
-function hitEnemy(run: Run, e: Enemy, p: PlayerState, st: PStats, base: number, fx: Fx[], o: { stun?: number; kb?: number; crit?: number } = {}): void {
+export function hitEnemy(run: Run, e: Enemy, p: PlayerState, st: PStats, base: number, fx: Fx[], o: { stun?: number; kb?: number; crit?: number } = {}): void {
   const crit = R.next() * 100 < st.crit + (o.crit ?? 0);
   const dmg = base * R.range(0.9, 1.1) * (crit ? 1 + st.critd / 100 : 1);
   if (crit) bump(p.stats, 'crits');
@@ -322,7 +381,7 @@ function damageEnemy(run: Run, e: Enemy, dmg: number, p: PlayerState | null, fx:
   if (e.hp <= 0) return 0;
   const def = ENEMY[e.k]!;
   if (def.npc) return 0;
-  if (e.k === 'king' && !run.clean) {
+  if (e.k === 'king' && !kingMortal(run)) {
     dmg *= B.king.ward;
     if (dmg <= 0) {
       if (run.t - (run.flags.wardT ?? -9) > 1.2) {
@@ -348,7 +407,9 @@ function damageEnemy(run: Run, e: Enemy, dmg: number, p: PlayerState | null, fx:
 
 function kill(run: Run, e: Enemy, p: PlayerState | null, fx: Fx[]): void {
   const def = ENEMY[e.k]!;
-  const m = modsOf(run);
+  // whoever struck the blow takes what it leaves
+  const ec = econOf(run, p?.id);
+  const m = modsOf(run, ec);
   e.hp = 0;
   fx.push({ t: 'die', x: e.x, y: e.y, k: e.k });
   if (e.k === 'thrall') {
@@ -361,14 +422,15 @@ function kill(run: Run, e: Enemy, p: PlayerState | null, fx: Fx[]): void {
   const st = p ? playerStats(run, p) : null;
   const souls = enemySouls(run, e) * m.killSouls * m.soulAll * (1 + (st?.find ?? 0) / 100);
   if (souls > 0) {
-    addSouls(run, souls, false);
+    // the killer's (shared out between the players here when nothing in particular did it)
+    addSouls(run, souls, false, undefined, p?.id);
     fx.push({ t: 'souls', x: e.x, y: e.y, n: souls });
   }
   for (const [mat, chance, most] of def.drops) {
     if (R.next() >= chance) continue;
-    const n = 1 + R.int(most);
-    run.mats[mat] = (run.mats[mat] ?? 0) + n;
-    fx.push({ t: 'gain', x: e.x, y: e.y, m: mat, n });
+    // into the killer's backpack, as much as fits
+    const n = p ? gain(run, p, mat, 1 + R.int(most), fx) : 0;
+    if (n > 0) fx.push({ t: 'gain', x: e.x, y: e.y, m: mat, n, p: p!.id });
   }
   if (p) {
     bump(p.stats, 'kills');
@@ -380,7 +442,7 @@ function kill(run: Run, e: Enemy, p: PlayerState | null, fx: Fx[]): void {
     maxS(p.stats, 'kills60', windowCount(`k60_${p.id}`, run.t, 60));
     maxS(p.stats, 'kills10', windowCount(`k10_${p.id}`, run.t, 10));
     if (st && p.hp <= st.maxHp * 0.1) bump(p.stats, 'clutchKills');
-    if (!p.eq.weapon) bump(p.stats, 'fistKills');
+    if (!heldWeapon(p)) bump(p.stats, 'fistKills');
   }
   bump(run.stats, 'kills');
   if (e.k === 'king') {
@@ -402,10 +464,10 @@ function kill(run: Run, e: Enemy, p: PlayerState | null, fx: Fx[]): void {
       minS(p.stats, `bt_${def.id}`, run.t - e.b0);
       minS(p.stats, `ba_${def.id}`, run.t);
       if (p.ht < e.b0) bump(p.stats, 'noHitBoss');
-      if (!p.eq.weapon) bump(p.stats, 'fistBoss');
+      if (!heldWeapon(p)) bump(p.stats, 'fistBoss');
       const pool = BASES.filter((b) => b.tier === Math.min(7, def.tier + 1));
-      if (p.bag.length < bagCap(run) && pool.length) {
-        const it = rollItem(run, pool[R.int(pool.length)]!.id, st!.luck + 30, 2);
+      if (packFree(run, p) >= 1 && pool.length) {
+        const it = rollItem(run, pool[R.int(pool.length)]!.id, st!.luck + 30, 2, p.id);
         p.bag.push(it);
         fx.push({ t: 'item', p: p.id, uid: it.uid });
       }
@@ -414,15 +476,20 @@ function kill(run: Run, e: Enemy, p: PlayerState | null, fx: Fx[]): void {
   }
 }
 
-function hitNode(run: Run, p: PlayerState, st: PStats, x: number, y: number, o: number, fx: Fx[]): void {
+export function hitNode(run: Run, p: PlayerState, st: PStats, x: number, y: number, o: number, fx: Fx[]): void {
   const g = genAt(run.world.seed, x, y);
   const tier = BIOMES[Math.min(5, g.b)]!.tier;
   const k = key(x, y);
+  // the gatherer's camp: its tools, and where what falls goes
+  // tools count only in hand: without one you gather as with bare hands
+  const axe = heldTool(run, p, 'axe');
+  const pick = heldTool(run, p, 'pick');
+  const ec = econOf(run, p.id);
   const give = (mat: string, base: number): void => {
     const f = base * st.gather;
-    const n = Math.floor(f) + (R.next() < f - Math.floor(f) ? 1 : 0);
+    const want = Math.floor(f) + (R.next() < f - Math.floor(f) ? 1 : 0);
+    const n = gain(run, p, mat, want, fx);
     if (n <= 0) return;
-    run.mats[mat] = (run.mats[mat] ?? 0) + n;
     bump(p.stats, 'gathered', n);
     fx.push({ t: 'gain', x: x + 0.5, y: y + 0.5, m: mat, n, p: p.id });
   };
@@ -431,6 +498,9 @@ function hitNode(run: Run, p: PlayerState, st: PStats, x: number, y: number, o: 
     run.flags[`deny_${p.id}`] = run.t;
     fx.push({ t: 'toast', msg, p: p.id }, { t: 'sfx', n: 'clank', x, y });
   };
+  // a full backpack picks nothing up, so the node is left alone
+  const main = o === O.bush ? `herb${tier}` : o === O.tree ? `wood${tier}` : o === O.rock ? 'stone' : `ore${tier}`;
+  if (!canCarry(run, p, main, 1)) return nagFull(run, p, fx);
   if (o === O.bush) {
     run.world.gone[k] = run.t;
     give(`herb${tier}`, 1 + R.int(2));
@@ -442,15 +512,15 @@ function hitNode(run: Run, p: PlayerState, st: PStats, x: number, y: number, o: 
   let power = 0;
   let hp = 0;
   if (o === O.tree) {
-    if (run.axe < tier) return deny(`These trees need a better axe (tier ${tier}).`);
-    power = 1.2 * Math.pow(2.4, run.axe) * (st.weapon.kind === 'axe' ? 1.5 : 1);
+    if (axe < tier) return deny(ec.axe >= tier ? 'Take your axe in hand (keys 1-8) to chop these.' : `These trees need a better axe (tier ${tier}).`);
+    power = 1.2 * Math.pow(2.4, axe) * (st.weapon.kind === 'axe' ? 1.5 : 1);
     hp = 5 * Math.pow(2.4, tier);
   } else if (o === O.rock) {
-    power = 1.2 * Math.pow(2.4, run.pick);
+    power = 1.2 * Math.pow(2.4, pick);
     hp = 6 * Math.pow(2.4, tier);
   } else {
-    if (run.pick < tier + 1) return deny(run.pick === 0 ? 'You need a pickaxe to break ore.' : `This ore needs a better pickaxe (tier ${tier + 1}).`);
-    power = 1.2 * Math.pow(2.4, run.pick);
+    if (pick < tier + 1) return deny(ec.pick >= tier + 1 ? 'Take your pickaxe in hand (keys 1-8) to break ore.' : ec.pick === 0 ? 'You need a pickaxe to break ore.' : `This ore needs a better pickaxe (tier ${tier + 1}).`);
+    power = 1.2 * Math.pow(2.4, pick);
     hp = 9 * Math.pow(2.4, tier);
   }
   const left = (run.world.nhp[k] ?? hp) - power * (0.9 + R.next() * 0.2);
@@ -498,8 +568,10 @@ function damagePlayer(run: Run, p: PlayerState, raw: number, src: Enemy | null, 
   if (src && st.thorns > 0) damageEnemy(run, src, st.thorns, p, fx);
   if (p.hp <= 0) {
     const d = DIFFS[run.diff] ?? DIFFS[4]!;
-    const lost = run.souls * d.loss;
-    run.souls -= lost;
+    // from the fallen player's own camp in an own-camps world
+    const ec = econOf(run, p.id);
+    const lost = ec.souls * d.loss;
+    ec.souls -= lost;
     p.hp = 0;
     p.dead = B.player.respawn;
     p.roll = 0;
@@ -511,7 +583,7 @@ function damagePlayer(run: Run, p: PlayerState, raw: number, src: Enemy | null, 
       // caught: he has everyone at once (alone, that is the first time he gets you)
       let anyUp = false;
       for (const id in run.players) if (run.players[id]!.on && run.players[id]!.dead <= 0) anyUp = true;
-      if (!anyUp && !run.clean) run.flags.caught = 1;
+      if (!anyUp && !kingMortal(run)) run.flags.caught = 1;
     }
     fx.push({ t: 'sfx', n: 'death', x: p.x, y: p.y }, { t: 'toast', msg: lost >= 1 ? `${p.name} fell. Souls slipped away.` : `${p.name} fell.`, big: 1 });
   }
@@ -570,7 +642,9 @@ function moveEnemy(run: Run, e: Enemy, def: EnemyDef, dx: number, dy: number, sp
         pc.hp -= enemyDmg(run, e, def.atks[0] ?? { k: 'melee', cd: 1, range: 1, wind: 0, rec: 0, r: 1, dm: 1 }) * 1.5;
         e.stuck = 0;
         fx.push({ t: 'node', x: tx + 0.5, y: ty + 0.5, k: 'piece' });
-        if (pc.hp <= 0) {
+        // a storage chest is battered but never broken open: what is in it stays safe
+        if (pc.hp <= 0 && PIECE[pc.id]!.store !== undefined) pc.hp = 1;
+        else if (pc.hp <= 0) {
           delete run.world.pieces[k];
           run.world.rev++;
           bump(run.stats, 'piecesLost');
@@ -598,7 +672,7 @@ function execute(run: Run, e: Enemy, def: EnemyDef, atk: Atk, fx: Fx[]): void {
       break;
     }
     case 'leap':
-      if (!blocked(run.world, Math.floor(e.tx), Math.floor(e.ty), run.t, true, !!def.fly)) {
+      if (!blocked(run.world, Math.floor(e.tx), Math.floor(e.ty), run.t, true, !!def.fly) && !indoors(run.world, e.tx, e.ty)) {
         e.x = e.tx;
         e.y = e.ty;
       }
@@ -637,7 +711,7 @@ function execute(run: Run, e: Enemy, def: EnemyDef, atk: Atk, fx: Fx[]): void {
       fx.push({ t: 'sfx', n: 'charge', x: e.x, y: e.y });
       return;
     case 'summon':
-      for (let i = 0; i < (atk.n ?? 2); i++) {
+      for (let i = 0, k = Math.round((atk.n ?? 2) * partyScale(run).spawn); i < k; i++) {
         const a = R.next() * 6.283;
         const x = e.x + Math.cos(a) * 2.2;
         const y = e.y + Math.sin(a) * 2.2;
@@ -662,7 +736,7 @@ function stepEnemy(run: Run, e: Enemy, dt: number, fx: Fx[]): void {
     e.stun -= dt;
     return;
   }
-  if (e.k === 'king' && !run.clean && e.hp < e.mhp) e.hp = Math.min(e.mhp, e.hp + e.mhp * B.king.regen * dt);
+  if (e.k === 'king' && !kingMortal(run) && e.hp < e.mhp) e.hp = Math.min(e.mhp, e.hp + e.mhp * B.king.regen * dt);
   const sp = def.spd * (ELITE[e.el]?.spd ?? 1) * (e.slow > 0 ? 0.5 : 1) * (e.k === 'king' && run.ritual > 0 ? 1.25 : 1);
   if (def.npc) {
     // villagers potter about near home
@@ -701,8 +775,20 @@ function stepEnemy(run: Run, e: Enemy, dt: number, fx: Fx[]): void {
       const leash = e.boss ? 30 : 46;
       if (!target || (!hunts && dist(e.x, e.y, e.hx, e.hy) > leash)) {
         if (hunts) {
-          // nobody to hunt: head for the Soulstone and whatever is built around it
-          if (dist(e.x, e.y, C, C) > 4) moveEnemy(run, e, def, C - e.x, C - e.y, sp, dt, fx);
+          // nobody to hunt: head for the Soulstone they were sent for (the nearest to where they came from) and
+          // whatever is built around it
+          let gx = C;
+          let gy = C;
+          let gd = 1e9;
+          for (const st of stoneList(run)) {
+            const d0 = dist(st.x, st.y, e.hx, e.hy);
+            if (d0 < gd) {
+              gd = d0;
+              gx = st.x;
+              gy = st.y;
+            }
+          }
+          if (dist(e.x, e.y, gx, gy) > 4) moveEnemy(run, e, def, gx - e.x, gy - e.y, sp, dt, fx);
           break;
         }
         moveEnemy(run, e, def, e.hx - e.x, e.hy - e.y, sp * 1.3, dt, fx);
@@ -847,6 +933,7 @@ function director(run: Run, fx: Fx[]): void {
   const seed = run.world.seed;
   const night = isNight(run.t, run.dayOff);
   const ub = uniBonus(run);
+  const ps = partyScale(run);
   const live: PlayerState[] = [];
   for (const id in run.players) if (run.players[id]!.on && run.players[id]!.dead <= 0) live.push(run.players[id]!);
   for (const p of live) {
@@ -855,7 +942,10 @@ function director(run: Run, fx: Fx[]): void {
     const dc = dist(p.x, p.y, C, C);
     let near = 0;
     for (const e of run.enemies) if (!e.raid && !e.boss && !ENEMY[e.k]!.npc && dist(e.x, e.y, p.x, p.y) < 28) near++;
-    const cap = dc < B.world.sanctuary ? 0 : (night ? B.enemy.cap[1] : B.enemy.cap[0]) * (1 + run.hunt * 0.5);
+    // a group draws a bigger crowd (players spread apart each draw their own)
+    let group = 0;
+    for (const q of live) if (dist(q.x, q.y, p.x, p.y) < B.party.near) group++;
+    const cap = dc < B.world.sanctuary ? 0 : (night ? B.enemy.cap[1] : B.enemy.cap[0]) * (1 + run.hunt * 0.5) * grow(B.party.spawn, Math.min(group, ps.n));
     for (let tries = 0; tries < 3 && near < cap; tries++) {
       const a = R.next() * 6.283;
       const d = R.range(B.enemy.spawnNear, B.enemy.spawnFar);
@@ -884,7 +974,8 @@ function director(run: Run, fx: Fx[]): void {
         const f = `c_${poi.key}`;
         if (run.flags[f] === undefined || run.t - run.flags[f]! > 900) {
           run.flags[f] = run.t;
-          for (let i = 0; i < 4; i++) spawnEnemy(run, pickSpawn(BIOMES[pb]!.spawns, false), poi.x + 0.5 + Math.cos(i * 1.57) * 2.5, poi.y + 0.5 + Math.sin(i * 1.57) * 2.5, pb + ub, { el: i === 0 ? 'big' : '' });
+          const guards = Math.round(4 * ps.spawn);
+          for (let i = 0; i < guards; i++) spawnEnemy(run, pickSpawn(BIOMES[pb]!.spawns, false), poi.x + 0.5 + Math.cos((i * 6.283) / guards) * 2.5, poi.y + 0.5 + Math.sin((i * 6.283) / guards) * 2.5, pb + ub, { el: i === 0 ? 'big' : '' });
         }
       } else if (poi.t === 'village') {
         const pk = `v_${poi.x}_${poi.y}`;
@@ -917,7 +1008,8 @@ function director(run: Run, fx: Fx[]): void {
         if (run.flags[f] === undefined || run.t - run.flags[f]! > B.day.len * 0.9) {
           run.flags[f] = run.t;
           const ghost = BIOMES[pb]!.spawns.find((s) => s[2])?.[0] ?? 'wisp';
-          for (let i = 0; i < 2; i++) spawnEnemy(run, ghost, poi.x + 0.5 + (i ? 2 : -2), poi.y - 1.5, pb + ub);
+          const ghosts = Math.round(2 * ps.spawn);
+          for (let i = 0; i < ghosts; i++) spawnEnemy(run, ghost, poi.x + 0.5 + (i % 2 ? 2 : -2) * (1 + (i >> 1) * 0.5), poi.y - 1.5 - (i >> 1), pb + ub);
         }
       }
     }
@@ -936,15 +1028,24 @@ function director(run: Run, fx: Fx[]): void {
   while (run.raids < B.hunt.raids.length && run.hunt >= B.hunt.raids[run.raids]! && run.king === 0) {
     const i = run.raids++;
     const tier = Math.min(5, Math.floor(i * 0.7));
-    const a0 = R.next() * 6.283;
-    const n = 4 + i * 2;
-    for (let j = 0; j < n; j++) {
-      const a = a0 + (R.next() - 0.5) * 0.9;
-      const x = C + Math.cos(a) * (27 + R.next() * 5);
-      const y = C + Math.sin(a) * (27 + R.next() * 5);
-      if (blocked(run.world, Math.floor(x), Math.floor(y), run.t, true)) continue;
-      const k = i >= 6 && j % 3 === 0 ? 'kingshade' : pickSpawn(BIOMES[i >= 5 ? 5 : tier]!.spawns, true);
-      spawnEnemy(run, k, x, y, Math.min(tier, 5) * 0.75 + ub, { raid: true, el: j === 0 ? 'cursed' : '' });
+    // one shared home draws one raid sized for the party; in an own-camps world every camp whose owner is here gets
+    // a raid of its own (each at least what one player would face)
+    const homes = stoneList(run).filter((s) => s.id === HOST || run.players[s.id]?.on);
+    const per = homes.length > 1 ? Math.round((4 + i * 2) * Math.max(1, ps.raid / homes.length)) : Math.round((4 + i * 2) * ps.raid);
+    for (const home of homes) {
+      const a0 = R.next() * 6.283;
+      for (let j = 0; j < per; j++) {
+        const a = a0 + (R.next() - 0.5) * 0.9;
+        const x = home.x + Math.cos(a) * (27 + R.next() * 5);
+        const y = home.y + Math.sin(a) * (27 + R.next() * 5);
+        if (blocked(run.world, Math.floor(x), Math.floor(y), run.t, true)) continue;
+        const k = i >= 6 && j % 3 === 0 ? 'kingshade' : pickSpawn(BIOMES[i >= 5 ? 5 : tier]!.spawns, true);
+        const e = spawnEnemy(run, k, x, y, Math.min(tier, 5) * 0.75 + ub, { raid: true, el: j === 0 ? 'cursed' : '' });
+        if (e) {
+          e.hx = home.x;
+          e.hy = home.y;
+        }
+      }
     }
     bump(run.stats, 'raids');
     fx.push({ t: 'toast', msg: 'His hunters have found your home!', big: 1 }, { t: 'sfx', n: 'horn' });
@@ -957,7 +1058,7 @@ function director(run: Run, fx: Fx[]): void {
   if (run.hunt >= 1 && run.king === 0 && !run.won) {
     run.king = 1;
     run.stats.kingT = run.t;
-    fx.push({ t: 'cut', id: run.clean ? 'arriveMortal' : 'arrive' }, { t: 'sfx', n: 'king' });
+    fx.push({ t: 'cut', id: kingMortal(run) ? 'arriveMortal' : 'arrive' }, { t: 'sfx', n: 'king' });
   }
   if (run.king === 1) {
     let king = run.enemies.find((e) => e.k === 'king' && e.hp > 0);
@@ -971,8 +1072,7 @@ function director(run: Run, fx: Fx[]): void {
         run.flags.kingTp = run.t;
         const p = live[R.int(live.length)]!;
         const a = R.next() * 6.283;
-        king.x = p.x + Math.cos(a) * 13;
-        king.y = p.y + Math.sin(a) * 13;
+        [king.x, king.y] = outsideSpot(run.world, p.x + Math.cos(a) * 13, p.y + Math.sin(a) * 13, run.t);
         fx.push({ t: 'boom', x: king.x, y: king.y, r: 3, c: '255,40,60' }, { t: 'sfx', n: 'king', x: king.x, y: king.y });
       }
     }
@@ -995,30 +1095,53 @@ function usePoi(run: Run, p: PlayerState, full: string, fx: Fx[]): void {
   if (!poi || dist(p.x, p.y, poi.x + 0.5, poi.y + 0.5) > 9) return;
   const used = `${poi.key}#${what}`;
   const b = Math.min(5, poi.b);
-  const m = modsOf(run);
+  // what is found goes to whoever found it
+  const ec = econOf(run, p.id);
+  const m = modsOf(run, ec);
   if (what === 'chest') {
     if (run.world.used[used]) return;
+    // what is inside is decided by the chest itself, so looking twice finds the same
+    const loot: Record<string, number> = {};
+    const lr = new Rng(hash32((run.seed ^ hashStr(used)) >>> 0));
+    for (const mat of [`wood${b}`, `ore${b}`, `herb${b}`, `dropA${b}`, `dropB${b}`]) if (lr.next() < 0.6) loot[mat] = 2 + lr.int(5);
+    loot.shard = 1 + lr.int(3);
+    if (!roomFor(run, p, loot)) {
+      fx.push({ t: 'toast', msg: 'Make room in your backpack first.', p: p.id }, { t: 'sfx', n: 'clank' });
+      return;
+    }
     run.world.used[used] = 1;
     const souls = B.enemy.souls0 * Math.pow(B.enemy.soulsGrow, b + uniBonus(run)) * 25 * m.soulAll;
-    addSouls(run, souls, false);
+    addSouls(run, souls, false, undefined, p?.id);
     fx.push({ t: 'souls', x: poi.x + 0.5, y: poi.y, n: souls }, { t: 'sfx', n: 'chest' });
-    for (const mat of [`wood${b}`, `ore${b}`, `herb${b}`, `dropA${b}`, `dropB${b}`]) {
-      if (R.next() < 0.6) {
-        const n = 2 + R.int(5);
-        run.mats[mat] = (run.mats[mat] ?? 0) + n;
-        fx.push({ t: 'gain', x: poi.x + 0.5, y: poi.y, m: mat, n, p: p.id });
-      }
+    for (const mat in loot) {
+      const n = gain(run, p, mat, loot[mat]!, fx);
+      if (n > 0) fx.push({ t: 'gain', x: poi.x + 0.5, y: poi.y, m: mat, n, p: p.id });
     }
-    const sh = 1 + R.int(3);
-    run.mats.shard = (run.mats.shard ?? 0) + sh;
-    fx.push({ t: 'gain', x: poi.x + 0.5, y: poi.y, m: 'shard', n: sh, p: p.id });
-    if (R.next() < 0.4 && p.bag.length < bagCap(run)) {
+    if (R.next() < 0.4 && packFree(run, p) >= 1) {
       const pool = BASES.filter((x) => x.tier === Math.min(7, b + 1));
-      const it = rollItem(run, pool[R.int(pool.length)]!.id, playerStats(run, p).luck + 20, 1);
+      const it = rollItem(run, pool[R.int(pool.length)]!.id, playerStats(run, p).luck + 20, 1, p.id);
       p.bag.push(it);
       fx.push({ t: 'item', p: p.id, uid: it.uid });
     }
+    // a bigger backpack: always in the first treasure chest you open in each land, sometimes after that
+    const first = !p.stats[`packLand${b}`];
+    if (first || R.next() < B.pack.upChance) {
+      p.stats[`packLand${b}`] = 1;
+      p.packUp = (p.packUp ?? 0) + B.pack.up;
+      bump(p.stats, 'packUps');
+      fx.push({ t: 'toast', msg: `A bigger backpack! +${B.pack.up} slots.`, p: p.id, big: 1 }, { t: 'sfx', n: 'upgrade' });
+    }
     bump(p.stats, 'chests');
+  } else if (what === 'omen') {
+    const boss = ENEMY[BIOMES[b]!.boss]!;
+    if (lairKnown(run, p.id, b)) {
+      fx.push({ t: 'toast', msg: `You already know where ${boss.name} sleeps.`, p: p.id });
+      return;
+    }
+    learnLair(run, p.id, b);
+    run.flags[`omen_${poi.key}_${p.id}`] = 1;
+    bump(p.stats, 'omens');
+    fx.push({ t: 'lair', b, p: p.id }, { t: 'toast', msg: `The stone shows you where ${boss.name} sleeps.`, p: p.id, big: 1 }, { t: 'sfx', n: 'shrine' }, { t: 'boom', x: poi.x + 0.5, y: poi.y + 0.5, r: 2.5, c: '255,120,120' });
   } else if (what === 'note') {
     if (!run.world.used[used]) {
       run.world.used[used] = 1;
@@ -1027,12 +1150,11 @@ function usePoi(run: Run, p: PlayerState, full: string, fx: Fx[]): void {
     fx.push({ t: 'cut', id: `note:${b}:${(poi.x * 7 + poi.y * 13) % 97}:${p.id}` });
   } else if (what === 'spirit') {
     if (run.world.used[used]) return;
-    const cost = Math.round(tierSouls(b) * 0.25);
-    if (run.souls < cost) {
+    const cost = Math.round(tierSouls(b) * 0.25 * B.cost.souls);
+    if (!pay(ec, cost)) {
       fx.push({ t: 'toast', msg: `It takes ${cost} souls to light the way home.`, p: p.id });
       return;
     }
-    run.souls -= cost;
     run.world.used[used] = 1;
     run.spirits++;
     bump(p.stats, 'spirits');
@@ -1044,11 +1166,11 @@ function usePoi(run: Run, p: PlayerState, full: string, fx: Fx[]): void {
   } else if (what === 'shrine') {
     const id = BIOMES[b]!.id;
     if (run.shrines[id]) return;
-    if ((run.mats[`relic${b}`] ?? 0) < 1) {
+    if ((p.mats[`relic${b}`] ?? 0) < 1) {
       fx.push({ t: 'toast', msg: `The shrine wants a ${BIOMES[b]!.name} Relic (made at a Soul Anvil).`, p: p.id });
       return;
     }
-    run.mats[`relic${b}`]!--;
+    p.mats[`relic${b}`]!--;
     run.shrines[id] = 1;
     bump(p.stats, 'shrines');
     fx.push({ t: 'boom', x: poi.x + 0.5, y: poi.y + 0.5, r: 6, c: '190,240,255' }, { t: 'sfx', n: 'shrine' }, { t: 'toast', msg: `The shrine of ${BIOMES[b]!.name} burns clean. Souls +25%, and its creatures weaken.`, big: 1 });
@@ -1080,12 +1202,18 @@ function useTile(run: Run, p: PlayerState, x: number, y: number, fx: Fx[]): void
       } else fx.push({ t: 'toast', msg: all ? 'You cannot sleep while hunters are near.' : 'Everyone must be by a bed to sleep.', p: p.id });
     } else fx.push({ t: 'toast', msg: 'This is where you will wake up.', p: p.id });
   } else if (pc.id === 'planter') {
+    if (!mayUse(run, p.id, pc)) {
+      fx.push({ t: 'toast', msg: 'Someone else planted this.', p: p.id });
+      return;
+    }
     const r = planterReady(run, x, y);
     if (r.n > 0) {
-      run.mats[r.mat] = (run.mats[r.mat] ?? 0) + r.n;
-      pc.d = run.t;
-      bump(p.stats, 'harvests', r.n);
-      fx.push({ t: 'gain', x: x + 0.5, y: y + 0.5, m: r.mat, n: r.n, p: p.id });
+      const n = gain(run, p, r.mat, r.n, fx);
+      if (n <= 0) return;
+      // what did not fit stays growing
+      pc.d = run.t - (r.n - n) * 75;
+      bump(p.stats, 'harvests', n);
+      fx.push({ t: 'gain', x: x + 0.5, y: y + 0.5, m: r.mat, n, p: p.id });
     } else fx.push({ t: 'toast', msg: 'Nothing has grown yet.', p: p.id });
   } else if (def && pc.hp < def.hp) {
     pc.hp = def.hp;
@@ -1093,12 +1221,13 @@ function useTile(run: Run, p: PlayerState, x: number, y: number, fx: Fx[]): void
   }
 }
 
-/** souls the Soul Cannon needs for one shot: about twenty minutes of what the auto-breakers earn */
-export function cannonNeed(run: Run): number {
-  return Math.max(1e18, sps(run) * B.king.cannonSecs);
+/** souls the Soul Cannon needs for one shot: about twenty minutes of what the feeder's auto-breakers earn */
+export function cannonNeed(run: Run, who?: string | null): number {
+  return Math.max(1e18, sps(run, who) * B.king.cannonSecs);
 }
 
 function applyIntent(run: Run, p: PlayerState, it: Intent, fx: Fx[]): void {
+  const ec = econOf(run, p.id);
   switch (it.t) {
     case 'strike': {
       if (strike(run, p, fx)) {
@@ -1116,11 +1245,11 @@ function applyIntent(run: Run, p: PlayerState, it: Intent, fx: Fx[]): void {
     case 'potion': {
       if (p.dead > 0 || p.pcd > 0) break;
       for (let t = 5; t >= 0; t--) {
-        if ((run.mats[`potion${t}`] ?? 0) < 1) continue;
+        if ((p.mats[`potion${t}`] ?? 0) < 1) continue;
         const st = playerStats(run, p);
         if (p.hp >= st.maxHp) break;
-        run.mats[`potion${t}`]!--;
-        const m = modsOf(run);
+        p.mats[`potion${t}`]!--;
+        const m = modsOf(run, ec);
         p.hp = Math.min(st.maxHp, p.hp + Math.max(45 * Math.pow(2.3, t), st.maxHp * 0.3) * m.potion);
         p.pcd = B.player.potionCd / Math.sqrt(m.potion);
         bump(p.stats, 'potions');
@@ -1130,19 +1259,25 @@ function applyIntent(run: Run, p: PlayerState, it: Intent, fx: Fx[]): void {
       break;
     }
     case 'eat': {
-      if ((run.mats[it.id] ?? 0) < 1) break;
+      if ((p.mats[it.id] ?? 0) < 1) break;
       const food = it.id.startsWith('food');
       if (!food && !it.id.startsWith('elixir')) break;
-      run.mats[it.id]!--;
+      p.mats[it.id]!--;
       p.food = p.food.filter((f) => (food ? !f[0].startsWith('food') : f[0] !== it.id));
       p.food.push([it.id, food ? 600 : 300]);
       bump(p.stats, food ? 'meals' : 'elixirs');
       fx.push({ t: 'sfx', n: 'drink', x: p.x, y: p.y });
       break;
     }
-    case 'gen': buyGen(run, it.id, it.n) && fx.push({ t: 'sfx', n: 'buy' }); break;
-    case 'up': (it.id[0] === '@' ? buyPath(run, it.id.slice(1)) : buyUpgrade(run, it.id)) && fx.push({ t: 'sfx', n: 'upgrade' }); break;
-    case 'pact': choosePact(run, it.id) && fx.push({ t: 'sfx', n: 'pact' }, { t: 'toast', msg: 'The pact is sworn.', big: 1 }); break;
+    case 'gen': buyGen(run, it.id, it.n, p.id) && fx.push({ t: 'sfx', n: 'buy' }); break;
+    case 'up': (it.id[0] === '@' ? buyPath(run, it.id.slice(1), p.id) : buyUpgrade(run, it.id, p.id)) && fx.push({ t: 'sfx', n: 'upgrade' }); break;
+    case 'guild': {
+      const r = guildIntent(run, p, it.op, it.id);
+      if (r.msg) fx.push({ t: 'toast', msg: r.msg, p: p.id });
+      if (r.to && r.toMsg) fx.push({ t: 'toast', msg: r.toMsg, p: r.to, big: 1 });
+      break;
+    }
+    case 'pact': choosePact(run, it.id, p.id) && fx.push({ t: 'sfx', n: 'pact' }, { t: 'toast', msg: 'The pact is sworn.', big: 1 }); break;
     case 'craft': craft(run, p, it.id, it.n ?? 1, fx); break;
     case 'equip': equip(p, it.uid) && fx.push({ t: 'sfx', n: 'equip' }); break;
     case 'unequip': unequip(run, p, it.slot); break;
@@ -1177,18 +1312,18 @@ function applyIntent(run: Run, p: PlayerState, it: Intent, fx: Fx[]): void {
     }
     case 'cannon': {
       const pc = run.world.pieces[key(Math.floor(it.x), Math.floor(it.y))];
-      if (!pc || pc.id !== 'cannon' || dist(p.x, p.y, it.x + 0.5, it.y + 0.5) > 4) break;
-      const need = cannonNeed(run);
+      if (!pc || pc.id !== 'cannon' || dist(p.x, p.y, it.x + 0.5, it.y + 0.5) > 4 || !mayUse(run, p.id, pc)) break;
+      const need = cannonNeed(run, pc.o ?? HOST);
       const have = typeof pc.d === 'number' ? pc.d : 0;
-      const pay = Math.min(run.souls, need - have);
-      if (pay <= 0) break;
-      run.souls -= pay;
-      pc.d = have + pay;
+      const paid = Math.min(ec.souls, need - have);
+      if (!(paid > 0)) break;
+      ec.souls -= paid;
+      pc.d = have + paid;
       fx.push({ t: 'sfx', n: 'buy' });
       if ((pc.d as number) >= need * 0.999) {
         const king = run.enemies.find((e) => e.k === 'king' && e.hp > 0);
-        if (!king || !run.clean) {
-          fx.push({ t: 'toast', msg: run.clean ? 'The cannon is ready. It waits for the King.' : 'The cannon is ready, but the Soulstone still shields him.', p: p.id });
+        if (!king || !kingMortal(run)) {
+          fx.push({ t: 'toast', msg: kingMortal(run) ? 'The cannon is ready. It waits for the King.' : 'The cannon is ready, but the Soulstone still shields him.', p: p.id });
           break;
         }
         pc.d = 0;
@@ -1200,26 +1335,41 @@ function applyIntent(run: Run, p: PlayerState, it: Intent, fx: Fx[]): void {
       break;
     }
     case 'ritual': {
-      if (run.ritual > 0 || run.king !== 1 || !run.clean || Object.keys(run.shrines).length < 6) {
+      if (run.ritual > 0 || run.king !== 1 || !kingMortal(run) || Object.keys(run.shrines).length < 6) {
         fx.push({ t: 'toast', msg: 'The rite needs all six shrines lit, the Soulstone clean, and the King before you.', p: p.id });
         break;
       }
-      if (dist(p.x, p.y, C, C) > 6) break;
+      if (!stoneList(run).some((st) => dist(p.x, p.y, st.x, st.y) <= 6)) break;
       run.ritual = B.king.ritual;
       fx.push({ t: 'toast', msg: 'The banishing has begun. Hold the stone!', big: 1 }, { t: 'sfx', n: 'shrine' });
       break;
     }
     case 'respawn': break;
+    case 'hand': {
+      const i = Math.floor(it.i);
+      if (i >= 0 && i < BAR) p.hand = i;
+      break;
+    }
+    case 'bar': barPut(run, p, it.i, { uid: it.uid, tool: it.tool }, fx) && fx.push({ t: 'sfx', n: 'equip' }); break;
+    case 'store': storeIn(run, p, it.x, it.y, it, fx); break;
+    case 'take': takeOut(run, p, it.x, it.y, it, fx); break;
     case 'debug': {
       if (!run.flags.debug) break;
       const n = it.n ?? 0;
-      if (it.k === 'souls') addSouls(run, n, false);
-      else if (it.k === 'stone') addSouls(run, n, true, fx);
-      else if (it.k === 'mats') for (const id of Object.keys(run.mats).concat(['stone', 'shard', ...[0, 1, 2, 3, 4, 5].flatMap((t) => [`wood${t}`, `ore${t}`, `bar${t}`, `herb${t}`, `dropA${t}`, `dropB${t}`, `potion${t}`, `food${t}`, `relic${t}`]), 'bar6'])) run.mats[id] = (run.mats[id] ?? 0) + n;
+      if (it.k === 'souls') addSouls(run, n, false, undefined, p.id);
+      else if (it.k === 'stone') addSouls(run, n, true, fx, p.id);
+      else if (it.k === 'mats') for (const id of Object.keys(p.mats).concat(['stone', 'shard', ...[0, 1, 2, 3, 4, 5].flatMap((t) => [`wood${t}`, `ore${t}`, `bar${t}`, `herb${t}`, `dropA${t}`, `dropB${t}`, `potion${t}`, `food${t}`, `relic${t}`]), 'bar6'])) {
+        // debug: straight into the backpack, whatever its size
+        p.mats[id] = (p.mats[id] ?? 0) + n;
+        ec.held = { ...(ec.held ?? {}), [id]: 1 };
+      }
       else if (it.k === 'hunt') run.hunt = n;
       else if (it.k === 'time') run.dayOff += n;
       else if (it.k === 'god') run.flags.god = n;
-      else if (it.k === 'tools') run.axe = run.pick = n;
+      else if (it.k === 'tools') {
+        ec.axe = ec.pick = n;
+        giveTools(run, p);
+      }
       else if (it.k === 'bosses') for (let i = 0; i < n && i < 6; i++) run.bosses[BIOMES[i]!.boss] = 1;
       else if (it.k === 'shrines') for (let i = 0; i < n && i < 6; i++) run.shrines[BIOMES[i]!.id] = 1;
       else if (it.k === 'kill') {
@@ -1230,7 +1380,7 @@ function applyIntent(run: Run, p: PlayerState, it: Intent, fx: Fx[]): void {
         p.x = C + n;
         p.y = C;
       } else if (it.k === 'gear') {
-        for (const b of BASES.filter((x) => x.tier === Math.min(7, n))) if (p.bag.length < bagCap(run)) p.bag.push(rollItem(run, b.id, 60, 2));
+        for (const b of BASES.filter((x) => x.tier === Math.min(7, n))) p.bag.push(rollItem(run, b.id, 60, 2, p.id));
       }
       break;
     }
@@ -1242,15 +1392,30 @@ function applyIntent(run: Run, p: PlayerState, it: Intent, fx: Fx[]): void {
 export function step(run: Run, inputs: Record<string, Input>, intents: [string, Intent][], dt: number): Fx[] {
   const fx: Fx[] = [];
   R = new Rng(run.rng.sim ?? hash32((run.seed ^ hashStr('sim')) >>> 0));
+  // older saves: hand bars, backpacks, and their stores moved into chests (once)
+  ensurePack(run);
+  // nothing grows under what is built, or inside a room
+  sealNodes(run.world);
+  // the income prices are measured against drifts toward each camp's souls a second
+  tickIncome(run, dt);
   run.t += dt;
   const m = modsOf(run);
+  rescaleParty(run);
   if (run.king === 0 && !run.won) {
     const hrs = B.hunt.hours[Math.min(run.universe - 1, B.hunt.hours.length - 1)]!;
-    run.hunt = Math.min(1, run.hunt + dt / (hrs * 3600 * m.hunt));
+    run.hunt = Math.min(1, run.hunt + (dt * partyScale(run).hunt) / (hrs * 3600 * m.hunt));
   }
   tickEconomy(run, dt, fx);
   if (run.t <= 600) run.stats.earned10 = run.earned;
   if (run.t <= 3600) run.stats.earned60 = run.earned;
+  // remember every material each camp has held (recipes and pieces show once theirs were)
+  for (const ec of liveEcons(run)) heldOf(ec);
+  for (const id in run.players) {
+    const q = run.players[id]!;
+    if (!q.on) continue;
+    const h = heldOf(econOf(run, id));
+    for (const m in q.mats) if ((q.mats[m] ?? 0) > 0) h[m] = 1;
+  }
   for (const [pid, it] of intents) {
     const p = run.players[pid];
     if (p && p.on) applyIntent(run, p, it, fx);
@@ -1261,6 +1426,10 @@ export function step(run: Run, inputs: Record<string, Input>, intents: [string, 
     director(run, fx);
   }
   for (const e of run.enemies) if (e.hp > 0) stepEnemy(run, e, dt, fx);
+  // whatever pushed, charged or was walled in: nothing hostile stays inside a closed room with the players
+  if (rooms(run.world).count > 0)
+    for (const e of run.enemies)
+      if (e.hp > 0 && indoors(run.world, e.x, e.y)) [e.x, e.y] = outsideSpot(run.world, e.x, e.y, run.t, !!ENEMY[e.k]!.fly);
   // keep a crowd from standing on one spot
   const es = run.enemies;
   for (let i = 0; i < es.length; i++) {
@@ -1293,7 +1462,7 @@ export function step(run: Run, inputs: Record<string, Input>, intents: [string, 
     let held = false;
     for (const id in run.players) {
       const p = run.players[id]!;
-      if (p.on && p.dead <= 0 && dist(p.x, p.y, C, C) < 12) held = true;
+      if (p.on && p.dead <= 0 && stoneList(run).some((st) => dist(p.x, p.y, st.x, st.y) < 12)) held = true;
     }
     if (held) run.ritual -= dt;
     else if (run.ritual < B.king.ritual - 1) {
@@ -1345,19 +1514,22 @@ export function interactTarget(run: Run, p: PlayerState): Target | null {
         else if (pc.id === 'tele') offer({ kind: 'tele', label: 'Travel', x, y });
         else if (pc.id === 'cannon') offer({ kind: 'cannon', label: 'Feed the Soul Cannon', x, y });
         else if (pc.id === 'rift') offer({ kind: 'tile', label: 'Rift Gate', x, y, key: 'rift' });
-        else if (def?.station) offer({ kind: 'tile', label: def.name, x, y, key: 'station' });
+        else if (def?.store !== undefined) {
+          if (mayUse(run, p.id, pc)) offer({ kind: 'tile', label: 'Open chest', x, y, key: 'store' });
+        } else if (def?.station) offer({ kind: 'tile', label: def.name, x, y, key: 'station' });
         else if (def && pc.hp < def.hp) offer({ kind: 'tile', label: 'Repair', x, y });
         continue;
       }
       const o = objAt(run.world, x, y, run.t);
-      if (o !== O.chest && o !== O.note && o !== O.spirit && o !== O.shrine) continue;
+      if (o !== O.chest && o !== O.note && o !== O.spirit && o !== O.shrine && o !== O.omen) continue;
       const poi = poisNear(run.world.seed, x, y, 12).sort((a, b) => dist(a.x, a.y, x, y) - dist(b.x, b.y, x, y))[0];
       if (!poi) continue;
-      const what = o === O.chest ? 'chest' : o === O.note ? 'note' : o === O.spirit ? 'spirit' : 'shrine';
+      const what = o === O.chest ? 'chest' : o === O.note ? 'note' : o === O.spirit ? 'spirit' : o === O.omen ? 'omen' : 'shrine';
       const k = `${poi.key}#${what}`;
       if (what !== 'note' && run.world.used[k]) continue;
       if (what === 'shrine' && run.shrines[BIOMES[Math.min(5, poi.b)]!.id]) continue;
-      offer({ kind: 'poi', label: what === 'chest' ? 'Open chest' : what === 'note' ? 'Read' : what === 'spirit' ? 'Light the way home' : 'Offer a relic', x, y, key: k });
+      if (what === 'omen' && lairKnown(run, p.id, Math.min(5, poi.b))) continue;
+      offer({ kind: 'poi', label: what === 'chest' ? 'Open chest' : what === 'note' ? 'Read' : what === 'spirit' ? 'Light the way home' : what === 'omen' ? 'Touch the Omen Stone' : 'Offer a relic', x, y, key: k });
     }
   for (const e of run.enemies) {
     if (e.k !== 'villager') continue;
@@ -1378,7 +1550,7 @@ export function idleStep(run: Run, dt: number): void {
   if (run.king === 0 && !run.won) {
     const hrs = B.hunt.hours[Math.min(run.universe - 1, B.hunt.hours.length - 1)]!;
     // he never arrives while you are away: the hunt stops just short
-    run.hunt = Math.min(Math.max(run.hunt, 0.995), run.hunt + dt / (hrs * 3600 * m.hunt));
+    run.hunt = Math.min(Math.max(run.hunt, 0.995), run.hunt + (dt * partyScale(run).hunt) / (hrs * 3600 * m.hunt));
   }
   tickEconomy(run, dt, []);
   if (run.t <= 600) run.stats.earned10 = run.earned;

@@ -1,0 +1,16 @@
+import { expect, it } from 'vitest';
+import { partyCheck } from './party';
+
+// A bigger team must not make the world easy, nor a fair fight hopeless (B.party): one player on Normal and four on
+// Normal beat each land's lair boss; four on Impossible do not beat it, or are far slower (see tests/sim/party.ts).
+for (const land of [2, 3]) {
+  it(`party scaling holds at land ${land}`, () => {
+    const r = partyCheck(land);
+    for (const s of [...r.solo, ...r.four]) {
+      expect(s.won, `${s.n} on Normal, seed ${s.seed}`).toBe(true);
+      expect(s.t, `${s.n} on Normal, seed ${s.seed}`).toBeLessThanOrEqual(240);
+    }
+    const slowest = Math.max(...r.solo.map((s) => s.t));
+    for (const f of r.imp4) expect(f.won && f.t < slowest * 4, `four on Impossible, seed ${f.seed}: ${f.t} s`).toBe(false);
+  });
+}

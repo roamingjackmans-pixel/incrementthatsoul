@@ -1,9 +1,8 @@
 // Cloud sync (game id `its`): play anywhere, offline or not; the save is always written on the device first. When you're signed in
 // and online, it goes up to your Shoallhell account a moment after it changes, and when you come back online.
-// Opening the game on another device brings down whichever save is newer. If two devices both played, the newer save
+// All five save files travel together. Opening the game on another device brings down whichever set is newer. If two devices both played, the newer save
 // wins and the other is kept on this device as a backup, so nothing is ever lost.
-import type { Profile } from '../core/types';
-import { migrate, serialize } from '../core/save';
+import { bookSec, parseBook, serializeBook, type Book } from '../core/save';
 import { Api, ApiError, getToken, setToken, type CloudSave, type User } from './api';
 
 export type SyncStatus = 'signed-out' | 'syncing' | 'synced' | 'waiting' | 'offline' | 'unavailable' | 'error';
@@ -45,23 +44,24 @@ async function gunzip(b64: string): Promise<string> {
   return await new Response(stream).text();
 }
 
-export async function pack(p: Profile): Promise<CloudSave> {
-  const json = serialize(p);
+export async function pack(b: Book): Promise<CloudSave> {
+  const json = serializeBook(b);
   const z = await gzip(json);
-  return { v: 1, ...(z ? { z } : { json }), updated: p.updated, runs: p.totals.sec, device: deviceId() };
+  return { v: 2, ...(z ? { z } : { json }), updated: b.updated, runs: bookSec(b), device: deviceId() };
 }
 
-export async function unpack(c: CloudSave): Promise<Profile> {
+export async function unpack(c: CloudSave): Promise<Book> {
   const json = c.z ? await gunzip(c.z) : (c.json ?? '{}');
-  return migrate(JSON.parse(json) as Partial<Profile>);
+  return parseBook(json);
 }
 
 export interface SyncHost {
-  getProfile(): Profile;
+  /** every save file on this device, as it stands now */
+  getBook(): Book;
   /** first sync of this device with an account when both have progress: which save to keep? */
   choose(local: { runs: number; updated: number }, cloud: { runs: number; updated: number }): Promise<'local' | 'cloud'>;
-  /** replace the local save with a newer one from the cloud (the current one is backed up first) */
-  adopt(p: Profile, why: string): void;
+  /** replace the local saves with newer ones from the cloud (the current ones are backed up first) */
+  adopt(b: Book, why: string): void;
   notify(status: SyncStatus): void;
 }
 
@@ -169,7 +169,8 @@ export class CloudSync {
     this.busy = true;
     this.set('syncing');
     try {
-      const local = this.host.getProfile();
+      const local = this.host.getBook();
+      const localSec = bookSec(local);
       if (pull || this.rev === 0) {
         const me = await Api.itsMe();
         // another account than the one this device last synced with: treat it as a first sync (never push over it)
@@ -180,9 +181,9 @@ export class CloudSync {
         this.user = me.user;
         this.rev = me.rev;
         const first = this.lastSent === 0;
-        if (me.profile && first && local.totals.sec > 0 && me.profile.runs > 0 && me.profile.updated !== local.updated) {
+        if (me.profile && first && localSec > 0 && me.profile.runs > 0 && me.profile.updated !== local.updated) {
           // this device and the account both have progress: the player decides, and the other copy is kept as a backup
-          const keep = await this.host.choose({ runs: local.totals.sec, updated: local.updated }, { runs: me.profile.runs, updated: me.profile.updated });
+          const keep = await this.host.choose({ runs: localSec, updated: local.updated }, { runs: me.profile.runs, updated: me.profile.updated });
           if (keep === 'cloud') {
             const p = await unpack(me.profile);
             this.lastSent = me.profile.updated;
@@ -196,7 +197,7 @@ export class CloudSync {
           this.set('synced');
           return;
         }
-        if (me.profile && first && local.totals.sec === 0 && me.profile.runs > 0) {
+        if (me.profile && first && localSec === 0 && me.profile.runs > 0) {
           // a fresh device never overwrites real progress
           const p = await unpack(me.profile);
           this.lastSent = me.profile.updated;
@@ -252,7 +253,7 @@ export class CloudSync {
     }
   }
 
-  private async push(local: Profile): Promise<void> {
+  private async push(local: Book): Promise<void> {
     const packed = await pack(local);
     this.lastPush = Date.now();
     try {

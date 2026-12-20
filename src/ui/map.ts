@@ -1,8 +1,10 @@
 // The map: one pixel for every 8×8 tiles, painted once per world, with markers drawn over it.
 import { BIOMES } from '../data/biomes';
 import { pieceIndex } from '../core/build';
+import { mayUse, onMap } from '../core/camp';
+import { stones } from '../core/economy';
 import type { Run } from '../core/types';
-import { C, CH, O, W, blightEdge, chunkAt, fixedPois, mapAt } from '../core/world';
+import { C, CH, O, W, blightEdge, chunkAt, fixedPois, key, mapAt } from '../core/world';
 import { makeCanvas } from '../render/pixel';
 
 const N = 256;
@@ -43,7 +45,17 @@ export interface MapMark {
 }
 
 export function mapMarks(run: Run, me: string): MapMark[] {
-  const out: MapMark[] = [{ x: C, y: C, kind: 'stone', label: run.clean ? 'The Clean Stone' : 'The Cursed Soulstone' }];
+  const out: MapMark[] = [];
+  // the Soulstones: the world's one, or in an own-camps world yours and your guild's
+  for (const so of stones(run)) {
+    if (run.split !== 1) {
+      out.push({ x: so.x, y: so.y, kind: 'stone', label: so.clean ? 'The Clean Stone' : 'The Cursed Soulstone' });
+      break;
+    }
+    if (so.id !== me && !onMap(run, me, so.id)) continue;
+    const who = so.id === me ? 'Your' : `${run.players[so.id]?.name ?? 'A friend'}’s`;
+    out.push({ x: so.x, y: so.y, kind: 'stone', label: `${who} ${so.clean ? 'Clean Stone' : 'Soulstone'}` });
+  }
   for (const p of fixedPois(run.world.seed)) {
     if (!run.flags['s_' + p.key]) continue;
     const b = BIOMES[Math.min(5, p.b)]!;
@@ -51,11 +63,16 @@ export function mapMarks(run: Run, me: string): MapMark[] {
     else if (p.t === 'shrine') out.push({ x: p.x, y: p.y, kind: 'shrine', label: `Shrine of ${b.name}`, done: !!run.shrines[b.id] });
     else if (p.t === 'village') out.push({ x: p.x, y: p.y, kind: 'village', label: 'Village' });
   }
-  for (const [x, y] of pieceIndex(run.world).teles) out.push({ x: x + 0.5, y: y + 0.5, kind: 'tele', label: 'Waystone' });
+  for (const [x, y] of pieceIndex(run.world).teles) {
+    const pc = run.world.pieces[key(x, y)];
+    if (pc && !mayUse(run, me, pc)) continue;
+    out.push({ x: x + 0.5, y: y + 0.5, kind: 'tele', label: 'Waystone' });
+  }
   for (const e of run.enemies) if (e.k === 'king') out.push({ x: e.x, y: e.y, kind: 'king', label: 'The Hollow King' });
   for (const id in run.players) {
     const p = run.players[id]!;
-    if (p.on) out.push({ x: p.x, y: p.y, kind: id === me ? 'me' : 'friend', label: p.name });
+    // in an own-camps world you see only yourself and your guild
+    if (p.on && (id === me || onMap(run, me, id))) out.push({ x: p.x, y: p.y, kind: id === me ? 'me' : 'friend', label: p.name });
     if (id === me && p.bed) out.push({ x: p.bed[0] + 0.5, y: p.bed[1] + 0.5, kind: 'bed', label: 'Your bed' });
   }
   return out;
@@ -64,7 +81,7 @@ export function mapMarks(run: Run, me: string): MapMark[] {
 const COL: Record<MapMark['kind'], string> = { stone: '#e6a6ff', me: '#ffffff', friend: '#7fe0ff', tele: '#7ff0ff', lair: '#ff5a5a', shrine: '#bff3ff', village: '#ffd84a', king: '#ff2a3a', bed: '#ff9ac1' };
 
 /** draw the map into a canvas. `view` = [centre x, centre y, tiles across]; the whole world when omitted */
-export function drawMap(cv: HTMLCanvasElement, run: Run, me: string, time: number, view?: [number, number, number]): void {
+export function drawMap(cv: HTMLCanvasElement, run: Run, me: string, time: number, view?: [number, number, number], only?: (m: MapMark) => boolean): void {
   const c = cv.getContext('2d')!;
   const size = cv.width;
   c.imageSmoothingEnabled = false;
@@ -89,6 +106,7 @@ export function drawMap(cv: HTMLCanvasElement, run: Run, me: string, time: numbe
   c.fill();
   const d = Math.max(2, Math.round(size / 70));
   for (const m of mapMarks(run, me)) {
+    if (only && !only(m)) continue;
     const px = Math.round((m.x - x0) * k);
     const py = Math.round((m.y - y0) * k);
     if (px < -d || py < -d || px > size + d || py > size + d) continue;
@@ -101,13 +119,14 @@ export function drawMap(cv: HTMLCanvasElement, run: Run, me: string, time: numbe
 }
 
 /** the marker nearest a point on a whole-world map canvas (for clicks) */
-export function markAt(cv: HTMLCanvasElement, e: MouseEvent, run: Run, me: string): MapMark | null {
+export function markAt(cv: HTMLCanvasElement, e: MouseEvent, run: Run, me: string, only?: (m: MapMark) => boolean): MapMark | null {
   const r = cv.getBoundingClientRect();
   const x = ((e.clientX - r.left) / r.width) * W;
   const y = ((e.clientY - r.top) / r.height) * W;
   let best: MapMark | null = null;
   let bd = 40;
   for (const m of mapMarks(run, me)) {
+    if (only && !only(m)) continue;
     const dd = Math.hypot(m.x - x, m.y - y);
     if (dd < bd) {
       bd = dd;

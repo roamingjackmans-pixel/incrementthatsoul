@@ -1,4 +1,5 @@
 // Everything the hammer can place. One floor and one object fit on a tile.
+import { B } from './balance';
 
 export interface PieceDef {
   id: string;
@@ -19,8 +20,10 @@ export interface PieceDef {
   wall?: 1;
   /** a boss that must have fallen in this universe */
   boss?: string;
-  /** at most this many in the world */
+  /** at most this many in the world (per camp in an own-camps world) */
   max?: number;
+  /** a storage chest of this land tier: it holds B.pack.chest[store] slots */
+  store?: number;
 }
 
 const P = (p: PieceDef): PieceDef => p;
@@ -44,7 +47,16 @@ export const PIECES: PieceDef[] = [
   P({ id: 'torch', name: 'Torch', cat: 'Useful', layer: 'obj', solid: false, hp: 40, cost: { wood0: 1, dropA0: 1 }, desc: 'A little light.', light: [5, '255,170,80'] }),
   P({ id: 'lamp', name: 'Soul Lamp', cat: 'Useful', layer: 'obj', solid: false, hp: 80, cost: { bar0: 2, shard: 1 }, desc: 'A lot of light.', light: [9, '200,150,255'], comfort: 1 }),
   P({ id: 'bed', name: 'Bed', cat: 'Useful', layer: 'obj', solid: false, hp: 100, cost: { wood0: 8, dropB0: 6 }, desc: 'You wake up here. Sleep through the night indoors.', comfort: 1 }),
-  P({ id: 'chest', name: 'Chest', cat: 'Useful', layer: 'obj', solid: true, hp: 200, cost: { wood0: 8, bar0: 2 }, desc: 'Each chest holds 20 more pieces of gear.', comfort: 1 }),
+  ...(
+    [
+      ['chest', 'Oak Chest', { wood0: 12, stone: 6 }],
+      ['chest1', 'Whisperwood Chest', { wood1: 14, bar0: 4 }],
+      ['chest2', 'Mire Chest', { wood2: 14, bar1: 4 }],
+      ['chest3', 'Frost Chest', { wood3: 14, bar2: 4 }],
+      ['chest4', 'Ember Chest', { wood4: 14, bar3: 4 }],
+      ['chest5', 'Hollow Chest', { wood5: 14, bar4: 4 }],
+    ] as const
+  ).map(([id, name, cost], t) => P({ id, name, cat: 'Useful', layer: 'obj', solid: true, hp: 200 + 300 * t, cost: { ...cost }, desc: `Storage: holds ${B.pack.chest[t]} slots. Crafting and building nearby can use what is in it.`, comfort: t === 0 ? 1 : undefined, store: t })),
   P({ id: 'tele', name: 'Waystone', cat: 'Useful', layer: 'obj', solid: false, hp: 500, cost: { stone: 20, bar1: 6, shard: 8 }, desc: 'Step on it to travel to any other Waystone.', light: [5, '90,220,255'] }),
   P({ id: 'ward', name: 'Ward Totem', cat: 'Useful', layer: 'obj', solid: true, hp: 800, cost: { wood1: 10, shard: 6, herb1: 6 }, desc: 'Nothing wild appears within 18 steps. Raiders burn nearby.', light: [4, '120,255,200'] }),
   P({ id: 'planter', name: 'Planter', cat: 'Useful', layer: 'obj', solid: false, hp: 60, cost: { wood0: 6, herb0: 2 }, desc: 'Grows the herb of the land it stands in.' }),

@@ -134,3 +134,120 @@ test('title screen windows come back to the title', async ({ page }) => {
   }
   expect(errors).toEqual([]);
 });
+
+test('what you gather shows in the corner', async ({ page }, info) => {
+  test.skip(info.project.name !== 'desktop', 'one size is enough');
+  await page.goto('./?debug');
+  await page.evaluate(() => localStorage.clear());
+  await page.reload();
+  await page.getByRole('button', { name: 'New game' }).click();
+  await page.getByRole('button', { name: 'Begin' }).click();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#h-souls')).toBeVisible();
+  // stand beside the nearest berry bush and punch it
+  const at = await page.evaluate(async () => {
+    const w = (window as any).__its;
+    const path = '/games/incrementthatsoul/src/core/world.ts';
+    const world = await import(/* @vite-ignore */ path);
+    const me = w.run.players.me;
+    for (let r = 3; r < 40; r++)
+      for (let y = Math.floor(me.y) - r; y <= Math.floor(me.y) + r; y++)
+        for (let x = Math.floor(me.x) - r; x <= Math.floor(me.x) + r; x++)
+          if (world.objAt(w.run.world, x, y, w.run.t) === world.O.bush) {
+            me.x = x - 0.6;
+            me.y = y + 0.5;
+            return [x, y] as [number, number];
+          }
+    return null;
+  });
+  expect(at).not.toBeNull();
+  // let the camera catch up before aiming
+  await page.waitForTimeout(600);
+  const aim = await page.evaluate(([x, y]) => (window as any).__its.app.renderer.toPage(x + 0.5, y + 0.3) as [number, number], at!);
+  await page.mouse.move(aim[0], aim[1]);
+  await page.mouse.down();
+  await expect(page.locator('#h-gains .gain').first()).toBeVisible({ timeout: 8000 });
+  await page.mouse.up();
+  await expect(page.locator('#h-gains .gain').first()).toContainText('+');
+});
+
+test('a Waystone shows only the other Waystones', async ({ page }, info) => {
+  test.skip(info.project.name !== 'desktop', 'one size is enough');
+  await page.goto('./?debug');
+  await page.evaluate(() => localStorage.clear());
+  await page.reload();
+  await page.getByRole('button', { name: 'New game' }).click();
+  await page.getByRole('button', { name: 'Begin' }).click();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#h-souls')).toBeVisible();
+  await page.evaluate(async () => {
+    const w = (window as any).__its;
+    const path = '/games/incrementthatsoul/src/core/world.ts';
+    const world = await import(/* @vite-ignore */ path);
+    for (const [x, y] of [[1030, 1030], [1200, 980], [900, 1150]]) w.run.world.pieces[world.key(x, y)] = { id: 'tele', o: 'me' };
+    w.run.world.rev++;
+    const me = w.run.players.me;
+    me.x = 1030.5;
+    me.y = 1031.2;
+  });
+  await expect(page.locator('#h-prompt')).toContainText('Travel', { timeout: 5000 });
+  await page.keyboard.press('KeyE');
+  await expect(page.getByRole('heading', { name: 'Travel by Waystone' })).toBeVisible();
+  await expect(page.locator('[data-k^="tp-"]')).toHaveCount(2);
+  await page.locator('[data-k="tp-1"]').click();
+  await expect.poll(() => page.evaluate(() => Math.round((window as any).__its.run.players.me.x))).not.toBe(1030);
+  // M still opens the full map
+  await page.keyboard.press('KeyM');
+  await expect(page.getByRole('heading', { name: 'Map' })).toBeVisible();
+});
+
+test('each station shows only what it makes', async ({ page }, info) => {
+  test.skip(info.project.name !== 'desktop', 'one size is enough');
+  await page.goto('./?debug');
+  await page.evaluate(() => localStorage.clear());
+  await page.reload();
+  await page.getByRole('button', { name: 'New game' }).click();
+  await page.getByRole('button', { name: 'Begin' }).click();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#h-souls')).toBeVisible();
+  await page.evaluate(async () => {
+    const w = (window as any).__its;
+    w.debug('mats', 50);
+    w.debug('souls', 1e9);
+    const path = '/games/incrementthatsoul/src/core/world.ts';
+    const world = await import(/* @vite-ignore */ path);
+    for (const [id, x] of [['bench', 1040], ['forge', 1060], ['pot', 1080]] as const) w.run.world.pieces[world.key(x, 1040)] = { id, o: 'me', hp: 900 };
+    w.run.world.rev++;
+  });
+  const visit = async (x: number): Promise<{ title: string; groups: string[]; crafts: string[] }> => {
+    await page.evaluate((x) => {
+      const w = (window as any).__its;
+      w.app.ui.close();
+      w.run.players.me.x = x + 0.5;
+      w.run.players.me.y = 1042;
+    }, x);
+    await page.waitForTimeout(250);
+    await page.keyboard.press('KeyC');
+    await expect(page.locator('#scrim h2')).toBeVisible();
+    return page.evaluate(() => ({
+      title: document.querySelector('#scrim h2')?.textContent ?? '',
+      groups: [...document.querySelectorAll('#scrim .tabs button')].map((b) => b.textContent ?? ''),
+      crafts: [...document.querySelectorAll('#scrim [data-k^="craft-"]')].map((b) => b.getAttribute('data-k')!.slice(6)),
+    }));
+  };
+  const forge = await visit(1060);
+  expect(forge.title).toBe('Forge');
+  expect(forge.crafts.length).toBeGreaterThan(0);
+  expect(forge.groups).toContain('Smelting');
+  expect(forge.crafts.some((id) => id.startsWith('potion') || id.startsWith('food'))).toBe(false);
+  const pot = await visit(1080);
+  expect(pot.title).toBe('Alchemy Pot');
+  expect(pot.groups.every((g) => g === 'Potions' || g === 'Food')).toBe(true);
+  expect(pot.crafts.some((id) => id.startsWith('bar'))).toBe(false);
+  const bench = await visit(1040);
+  expect(bench.title).toBe('Workbench');
+  expect(bench.groups).not.toContain('Smelting');
+  expect(bench.groups).not.toContain('Potions');
+  const hand = await visit(1120);
+  expect(hand.title).toBe('Crafting by hand');
+});

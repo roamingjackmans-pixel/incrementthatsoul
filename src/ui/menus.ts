@@ -5,6 +5,8 @@ import { ACHIEVEMENTS } from '../data/achievements';
 import { DIFFS, ECHOES } from '../data/economy';
 import { ENDING_LINES, NOTES, TIPS, UNIVERSE_NAMES } from '../data/story';
 import { buyEcho, echoCost, echoGain, echoOpen, respecEcho } from '../core/ascend';
+import { FILES, hasFile, loadProfile } from '../core/save';
+import type { Profile } from '../core/types';
 import { ApiError, Api, getToken, setToken, type FriendsView } from '../net/api';
 import { statusText } from '../net/sync';
 import { LOOKS, heroSprite, iconUrl, spriteUrl } from '../render/actors';
@@ -21,6 +23,21 @@ function diffPicker(app: App, ui: UI): HTMLElement {
     ui.refresh();
   } }, h('div', { class: 'grow' }, h('b', { style: `color:${d.c}`, text: `${d.id + 1}. ${d.name}` }), h('span', { class: 'dim', style: 'font-size:.82rem', text: d.blurb })),
     h('span', { class: 'dim', style: 'font-size:.72rem;text-align:right', text: `Echoes ×${d.echo}` }))));
+}
+
+/** how friends share the next world: chosen when it starts, fixed after */
+function sharePicker(app: App, ui: UI): HTMLElement {
+  const opt = (v: 0 | 1, name: string, blurb: string): HTMLElement => h('button', { class: `card grow ${app.profile.split === v ? 'sel on' : ''}`, 'data-k': `share-${v}`, click: () => {
+    app.profile.split = v;
+    app.save();
+    ui.refresh();
+  } }, h('div', { class: 'grow', style: 'text-align:left' }, h('b', { text: name }), h('div', { class: 'dim', style: 'font-size:.82rem', text: blurb })));
+  return h('div', { class: 'col' },
+    h('b', { text: 'When friends join this world' }),
+    h('div', { class: 'row wrap' },
+      opt(0, 'One camp', 'Everyone shares one Soulstone, one purse of souls, the materials and every workbench.'),
+      opt(1, 'Own camps', 'Each player gets their own Soulstone and camp a short walk apart, and keeps their own souls and materials. Build your own workbenches, or form a guild to use each other’s and see each other on the map.')),
+    h('div', { class: 'dim', style: 'font-size:.8rem', text: 'This can’t be changed once the world starts. The more players there are, the harder the world gets.' }));
 }
 
 // ------------------------------------------------------------------ title
@@ -41,6 +58,7 @@ const title: PanelFn = (ui, app) => {
   else if (p.universes > 0) menu.appendChild(h('button', { class: 'go', 'data-first': '1', text: `Enter universe ${p.universes + 1}`, click: () => ui.open('ascend') }));
   else menu.appendChild(h('button', { class: 'go', 'data-first': '1', text: 'New game', click: () => ui.open('newgame') }));
   menu.append(
+    h('button', { 'data-k': 'saves', click: () => ui.open('saves') }, 'Saves', h('div', { class: 'dim', style: 'font-size:.75rem;font-weight:400', text: `Playing save ${app.file + 1} of ${FILES}${used(p) ? ` · ${p.name}` : ''}` })),
     h('button', { text: 'Play with friends', click: () => ui.open('coop') }),
     p.universes > 0 || p.echoTotal > 0 ? h('button', { text: `Echoes (${fmt(p.echoes)})`, click: () => ui.open('ascend', { view: true }) }) : '',
     h('button', { text: `Achievements (${Object.keys(p.ach).length}/${ACHIEVEMENTS.length})`, click: () => ui.open('feats') }),
@@ -51,6 +69,42 @@ const title: PanelFn = (ui, app) => {
     menu,
     h('div', { class: 'box', style: 'max-width:520px;text-align:center;font-size:.9rem;color:var(--dim);padding:0 16px', text: tip }),
     h('div', { class: 'foot', text: `v${VERSION} · your save stays on this device${app.sync.user ? ' and in your account' : ''}` }));
+};
+
+/** a save with anything in it (a fresh file only counts once a game starts) */
+function used(p: Profile | null): p is Profile {
+  return !!p && (!!p.run || p.universes > 0 || p.totals.sec > 0);
+}
+
+const saves: PanelFn = (ui, app) => {
+  const rows = [];
+  for (let n = 0; n < FILES; n++) {
+    const p = n === app.file ? app.profile : hasFile(n) ? loadProfile(n) : null;
+    const has = used(p);
+    const where = has ? (p.run ? `${UNIVERSE_NAMES[Math.min(UNIVERSE_NAMES.length - 1, p.run.universe - 1)]} (universe ${p.run.universe}) · ${DIFFS[p.run.diff]?.name ?? ''}` : `Between universes · ${p.universes} left behind`) : '';
+    const pick = h('button', { class: `card grow ${n === app.file ? 'sel on' : ''}`, 'data-k': `save-${n + 1}`, 'data-first': n === app.file ? '1' : undefined, click: () => {
+      app.useFile(n);
+      ui.open(has ? 'title' : 'newgame');
+    } }, h('div', { class: 'grow', style: 'text-align:left' },
+      h('b', { text: `Save ${n + 1}${has ? ` · ${p.name}` : ''}` }),
+      h('div', { class: 'dim', style: 'font-size:.82rem', text: has ? `${where} · ${fmtTime(p.totals.sec)} played · ${fmt(p.echoTotal)} Echoes · ${Object.keys(p.ach).length} achievements` : 'Empty: start a new game with its own new world' })));
+    let sure = 0;
+    const erase = has ? h('button', { class: 'warn small', 'data-k': `erase-${n + 1}`, 'aria-label': `Erase save ${n + 1}`, text: 'Erase', click: () => {
+      sure++;
+      if (sure === 1) erase!.textContent = 'Sure? Click again';
+      else {
+        app.eraseFile(n);
+        ui.refresh();
+      }
+    } }) : null;
+    rows.push(h('div', { class: 'row' }, pick, erase));
+  }
+  return win(ui, 'Saves', '', [
+    h('div', { class: 'col' },
+      h('div', { class: 'dim', style: 'font-size:.85rem', text: 'Five saves, each a whole game of its own: its own worlds, Echoes and achievements. Settings are shared.' }),
+      ...rows,
+      h('div', { class: 'row', style: 'justify-content:flex-end' }, h('button', { text: 'Back', 'data-back': '1', click: () => ui.open('title') }))),
+  ]);
 };
 
 const newgame: PanelFn = (ui, app) => {
@@ -68,6 +122,7 @@ const newgame: PanelFn = (ui, app) => {
       h('b', { text: 'How hard should it be?' }),
       h('div', { class: 'dim', style: 'font-size:.85rem', text: 'You can pick again each time you start a new universe. Winning on a harder setting also counts for every easier one.' }),
       diffPicker(app, ui),
+      sharePicker(app, ui),
       h('div', { class: 'row', style: 'justify-content:flex-end;margin-top:6px' }, h('button', { text: 'Back', 'data-back': '1', click: () => ui.open('title') }),
         h('button', { class: 'go', 'data-first': '1', text: 'Begin', click: () => {
           p.name = name.value.trim().slice(0, 16) || 'Wanderer';
@@ -114,10 +169,10 @@ const settings: PanelFn = (ui, app) => {
       ui.refresh();
     } }), h('div', null, h('b', { text: label }), h('div', { class: 'dim', style: 'font-size:.8rem', text: note })));
   let sure = 0;
-  const wipe = h('button', { class: 'warn small', text: 'Erase all progress on this device', click: () => {
+  const wipe = h('button', { class: 'warn small', text: 'Erase every save on this device', click: () => {
     sure++;
     if (sure === 1) wipe.textContent = 'Really erase everything? Click again.';
-    else if (sure === 2) wipe.textContent = 'Last chance. Achievements and Echoes go too.';
+    else if (sure === 2) wipe.textContent = 'Last chance. All five saves, achievements and Echoes go.';
     else app.eraseAll();
   } });
   return win(ui, 'Settings', 'narrow', [
@@ -200,6 +255,39 @@ const account: PanelFn = (ui, app) => {
     h('button', { text: 'Back', 'data-back': '1', click: back }))], { noClose: !app.session });
 };
 
+/** own-camps worlds: invite, join and leave guilds (members use each other's stations and see each other on the map) */
+function guildBox(app: App): HTMLElement {
+  const box = h('div', { class: 'col' });
+  let sig = '';
+  const draw = (): void => {
+    const run = app.run;
+    const me = app.me;
+    if (!run || !me) return;
+    const others = Object.values(run.players).filter((q) => q.id !== me.id && q.on);
+    const now = `${me.guild}|${(me.ginv ?? []).join()}|${others.map((q) => q.id + ':' + q.guild).join()}`;
+    if (now === sig) return;
+    sig = now;
+    const mine = me.guild ? Object.values(run.players).filter((q) => q.guild === me.guild).map((q) => q.name) : [];
+    box.replaceChildren(
+      h('h3', { text: 'Guild' }),
+      h('div', { class: 'dim', style: 'font-size:.85rem', text: 'Everyone here has their own camp. Guild members can use each other’s workbenches and other stations, and see each other on the map.' }),
+      h('div', { text: mine.length > 1 ? `Your guild: ${mine.join(', ')}` : 'You are not in a guild.' }),
+      ...others.map((q) => {
+        const same = !!me.guild && q.guild === me.guild;
+        const asked = !!q.guild && (me.ginv ?? []).includes(q.guild);
+        return h('div', { class: 'card row' }, h('span', { class: 'grow', text: q.name }),
+          same ? h('span', { class: 'good', text: 'In your guild' })
+            : asked ? h('button', { class: 'small go', 'data-k': `guild-join-${q.id}`, text: `Join ${q.name}’s guild`, click: () => app.intent({ t: 'guild', op: 'accept', id: q.guild }) })
+              : h('button', { class: 'small', 'data-k': `guild-invite-${q.id}`, text: 'Invite to your guild', click: () => app.intent({ t: 'guild', op: 'invite', id: q.id }) }));
+      }),
+      ...(others.length ? [] : [h('div', { class: 'dim', text: 'Nobody else is here right now.' })]),
+      ...(me.guild ? [h('button', { class: 'small warn', 'data-k': 'guild-leave', text: 'Leave the guild', click: () => app.intent({ t: 'guild', op: 'leave' }) })] : []));
+  };
+  draw();
+  live(draw);
+  return box;
+}
+
 const coop: PanelFn = (ui, app) => {
   const back = (): void => (app.session ? ui.open('menu') : ui.open('title'));
   if (!app.sync.user || !getToken()) {
@@ -241,7 +329,9 @@ const coop: PanelFn = (ui, app) => {
         app.joinCoop(code.value).catch(say);
       } }, h('span', { text: 'Or join a friend:' }), code, h('button', { type: 'submit', text: 'Join' })));
   }
-  col.append(msg, h('h3', { text: 'Friends' }));
+  col.append(msg);
+  if (app.run?.split === 1 && app.me) col.append(guildBox(app));
+  col.append(h('h3', { text: 'Friends' }));
   const list = h('div', { class: 'col' }, h('div', { class: 'dim', text: 'Loading…' }));
   col.appendChild(list);
   const show = (v: FriendsView): void => {
@@ -344,6 +434,7 @@ const ascend: PanelFn = (ui, app, arg) => {
       grid,
       view ? null : h('h3', { text: 'How hard should the next universe be?' }),
       view ? null : diffPicker(app, ui),
+      view ? null : sharePicker(app, ui),
       h('div', { class: 'row', style: 'justify-content:flex-end' },
         view ? h('button', { 'data-first': '1', text: 'Back', 'data-back': '1', click: () => ui.open('title') })
           : h('button', { class: 'go', 'data-first': '1', text: `Enter universe ${next}: ${UNIVERSE_NAMES[Math.min(UNIVERSE_NAMES.length - 1, next - 1)]}`, click: () => app.beginUniverse() }))),
@@ -376,5 +467,5 @@ const winPanel: PanelFn = (ui, app) => {
   ], { noClose: true });
 };
 
-export const MENUS = { title, newgame, menu, settings, account, coop, invite, rift, ascend, note, win: winPanel };
+export const MENUS = { title, saves, newgame, menu, settings, account, coop, invite, rift, ascend, note, win: winPanel };
 export { live };

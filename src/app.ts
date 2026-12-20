@@ -6,9 +6,10 @@ import { BIOMES } from './data/biomes';
 import { PIECE } from './data/pieces';
 import { VILLAGER_LINES } from './data/story';
 import { absorb, checkAchievements } from './core/achievements';
-import { addPlayer, flee, recordWin, startUniverse, type FleeHow } from './core/ascend';
+import { addPlayer, flee, newProfile, recordWin, startUniverse, type FleeHow } from './core/ascend';
 import { buildBlock } from './core/build';
-import { backupProfile, loadProfile, saveProfile, slotKey } from './core/save';
+import { kingMortal, stoneOf } from './core/camp';
+import { FILES, backupBook, bookSec, eraseFile, fileKey, filesMeta, loadBook, loadProfile, saveBook, saveProfile, setActiveFile, slotKey, type Book } from './core/save';
 import type { Fx, Intent, Item, PlayerState, Profile, Run } from './core/types';
 import { C, biomeAt, isNight, key } from './core/world';
 import { Session } from './game/session';
@@ -60,9 +61,12 @@ export class App {
   private frameDt = 0;
   /** erasing everything: nothing may write the save back while the page reloads */
   private erasing = false;
+  /** which of the five save files is in use */
+  file = 0;
 
   constructor(root: HTMLElement) {
-    this.profile = loadProfile();
+    this.file = filesMeta().active;
+    this.profile = salted(loadProfile(this.file));
     this.cv = root.appendChild(h('canvas', { id: 'world', 'aria-label': 'The game world' }));
     this.vig = root.appendChild(h('div', { id: 'vig' }));
     this.renderer = new Renderer(this.cv);
@@ -73,17 +77,21 @@ export class App {
     // a scene that waited its turn starts after the last one's callback: check the pause again
     this.cut.onEnd = () => this.onPanel();
     this.sync = new CloudSync({
-      getProfile: () => this.profile,
+      getBook: () => this.book(),
       choose: (local, cloud) => this.chooseSave(local, cloud),
-      adopt: (p, why) => {
+      adopt: (b, why) => {
         const wasPlaying = !!this.session && this.session.mode !== 'guest';
-        // the save being replaced is kept as a backup on this device, and the new one is written here straight away
-        if (wasPlaying) this.profile.run = this.session!.run;
-        if (this.profile.totals.sec > 0) backupProfile(this.profile, why);
+        // the saves being replaced are kept as a backup on this device, and the new ones are written here straight away
+        const cur = this.book();
+        if (bookSec(cur) > 0) backupBook(cur, why);
         if (wasPlaying) this.leaveCoop();
         this.carryGuests = false;
-        this.profile = p;
-        saveProfile(p);
+        const settings = this.profile.settings;
+        saveBook(b);
+        this.file = b.active;
+        this.profile = salted(b.files[b.active] ?? newProfile());
+        // settings belong to this device
+        this.profile.settings = settings;
         if (wasPlaying) {
           this.session = null;
           this.build = null;
@@ -156,7 +164,39 @@ export class App {
     if (this.erasing) return;
     if (this.session?.mode !== 'guest' && this.session) this.profile.run = this.session.run;
     this.profile.updated = Date.now();
-    saveProfile(this.profile);
+    saveProfile(this.profile, this.file);
+    this.sync.markDirty();
+  }
+
+  /** every save file as it stands now (the one in use straight from memory) */
+  private book(): Book {
+    if (this.session && this.session.mode !== 'guest') this.profile.run = this.session.run;
+    const b = loadBook();
+    if (this.profile.updated > 0) b.files[this.file] = this.profile;
+    b.active = this.file;
+    b.updated = Math.max(b.updated, this.profile.updated);
+    return b;
+  }
+
+  /** switch to save file n (from the title only); settings stay as they are */
+  useFile(n: number): void {
+    if (this.session || n < 0 || n >= FILES || n === this.file) return;
+    const settings = this.profile.settings;
+    this.file = n;
+    setActiveFile(n);
+    this.profile = salted(loadProfile(n));
+    this.profile.settings = settings;
+  }
+
+  /** erase save file n for good (from the title only) */
+  eraseFile(n: number): void {
+    if (this.session) return;
+    eraseFile(n);
+    if (n === this.file) {
+      const settings = this.profile.settings;
+      this.profile = salted(newProfile());
+      this.profile.settings = settings;
+    }
     this.sync.markDirty();
   }
 
@@ -265,7 +305,8 @@ export class App {
   eraseAll(): void {
     this.leaveCoop();
     this.erasing = true;
-    localStorage.removeItem(slotKey());
+    for (let n = 0; n < FILES; n++) localStorage.removeItem(fileKey(n));
+    localStorage.removeItem(`${slotKey()}.files`);
     location.reload();
   }
 
@@ -415,6 +456,8 @@ export class App {
     } else this.handlePresses(presses);
     let fx: Fx[] = [];
     if (s) {
+      // in co-op the world waits while anyone is watching a story scene
+      s.setScene(this.cut.playing);
       this.setInput();
       fx = s.advance(real, document.hidden);
       this.handleFx(fx);
@@ -523,15 +566,17 @@ export class App {
       if (clicks && this.ghost) this.place();
     } else if (p && clicks && c.device === 'kbm') {
       const [wx, wy] = this.renderer.toWorld(c.mouseX, c.mouseY);
-      const onStone = Math.abs(wx - C) < 1.6 && wy > C - 3.2 && wy < C + 0.8;
-      if (onStone && Math.hypot(p.x - C, p.y - C) <= B.stone.range) {
+      const at = stoneOf(this.run!, p.id);
+      const onStone = Math.abs(wx - at.x) < 1.6 && wy > at.y - 3.2 && wy < at.y + 0.8;
+      if (onStone && Math.hypot(p.x - at.x, p.y - at.y) <= B.stone.range) {
         for (let i = 0; i < Math.min(clicks, 8); i++) s.intent({ t: 'strike' });
         atk = false;
       }
     }
     if (p && c.mouseDown && c.device === 'kbm' && !this.build && !this.ui.panel && !this.cut.playing) {
       const [wx, wy] = this.renderer.toWorld(c.mouseX, c.mouseY);
-      if (Math.abs(wx - C) < 1.6 && wy > C - 3.2 && wy < C + 0.8 && Math.hypot(p.x - C, p.y - C) <= B.stone.range) {
+      const at = stoneOf(this.run!, p.id);
+      if (Math.abs(wx - at.x) < 1.6 && wy > at.y - 3.2 && wy < at.y + 0.8 && Math.hypot(p.x - at.x, p.y - at.y) <= B.stone.range) {
         atk = false;
         // holding the button on the stone keeps striking, slower than clicking
         this.holdAt += this.frameDt;
@@ -542,7 +587,9 @@ export class App {
       } else this.holdAt = -0.15;
     } else this.holdAt = -0.15;
     if (this.ui.panel || this.cut.playing) atk = false;
-    s.input = { mx, my, ax, ay, atk, sprint: c.sprint() };
+    // everyone stands still while the world waits for someone's scene
+    const hold = s.mode !== 'solo' && s.waiting().length > 0;
+    s.input = hold ? { mx: 0, my: 0, ax, ay, atk: false, sprint: false } : { mx, my, ax, ay, atk, sprint: c.sprint() };
   }
 
   private place(): void {
@@ -632,17 +679,18 @@ export class App {
     if (!run || !me) return;
     const t = this.ui.target;
     if (!t) {
-      if (Math.hypot(me.x - C, me.y - C) < 6 && run.king === 1 && run.clean && Object.keys(run.shrines).length >= 6) this.intent({ t: 'ritual' });
+      const at = stoneOf(run, me.id);
+      if (Math.hypot(me.x - at.x, me.y - at.y) < 6 && run.king === 1 && kingMortal(run) && Object.keys(run.shrines).length >= 6) this.intent({ t: 'ritual' });
       return;
     }
     if (t.kind === 'poi' && t.key) this.intent({ t: 'poi', key: t.key });
-    else if (t.kind === 'tele') this.ui.open('map');
+    else if (t.kind === 'tele') this.ui.open('map', { travel: true });
     else if (t.kind === 'cannon') this.intent({ t: 'cannon', x: t.x, y: t.y });
     else if (t.kind === 'npc') {
       const b = Math.min(2, Math.floor(biomeAt(run.world.seed, t.x, t.y) / 2));
       const lines = VILLAGER_LINES[b] ?? VILLAGER_LINES[0]!;
       this.ui.toast(`“${lines[Math.floor(Math.random() * lines.length)]}”`);
-    } else if (t.key === 'station') this.ui.open('craft');
+    } else if (t.key === 'station') this.ui.open('craft', { at: [t.x, t.y] });
     else if (t.key === 'rift') {
       if (this.session?.mode === 'guest') this.ui.toast('Only the host can open the Rift Gate.');
       else this.ui.open('rift', { how: 'rift' });
@@ -695,6 +743,7 @@ export class App {
           this.sfx(f.broke ? 'nodeBreak' : f.k === 'tree' ? 'tree' : f.k === 'bush' ? 'bush' : 'rock', f.x);
           break;
         case 'gain':
+          if (!f.p || f.p === me) this.ui.gained(f.m, f.n);
           if ((!f.p || f.p === me) && this.gainSfx <= this.time) {
             this.gainSfx = this.time + 0.08;
             this.sfx('gain');
@@ -767,7 +816,7 @@ export class App {
   }
 
   private checkAch(): void {
-    const got = checkAchievements(this.profile, this.session?.run ?? this.profile.run, Date.now());
+    const got = checkAchievements(this.profile, this.session?.run ?? this.profile.run, Date.now(), this.me?.id);
     for (const a of got.slice(0, 3)) this.ui.achievement(a);
     if (got.length > 3) this.ui.toast(`…and ${got.length - 3} more achievements!`);
     if (got.length) {
@@ -846,4 +895,10 @@ export function setApp(a: App): void {
 }
 
 /** windows that pause a solo world while open */
-const PAUSES = new Set<string>(['menu', 'settings', 'account', 'coop', 'note', 'rift', 'ascend', 'win', 'title', 'newgame', 'invite', 'feats', 'map']);
+const PAUSES = new Set<string>(['menu', 'settings', 'account', 'coop', 'note', 'rift', 'ascend', 'win', 'title', 'newgame', 'saves', 'invite', 'feats', 'map']);
+
+/** give a save its own world key the first time it is used (random, so no two saves share worlds) */
+function salted(p: Profile): Profile {
+  if (!p.salt) p.salt = crypto.getRandomValues(new Uint32Array(1))[0]! || 1;
+  return p;
+}

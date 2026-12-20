@@ -11,12 +11,20 @@ export const CH = 32;
 
 /** object kinds on a tile */
 export const O = {
-  none: 0, tree: 1, rock: 2, ore: 3, bush: 4, ruin: 5, chest: 6, note: 7, grave: 8, swing: 9, shrine: 10, altar: 11, spirit: 12, hut: 13, block: 14, well: 15, bones: 16, crate: 17,
+  none: 0, tree: 1, rock: 2, ore: 3, bush: 4, ruin: 5, chest: 6, note: 7, grave: 8, swing: 9, shrine: 10, altar: 11, spirit: 12, hut: 13, block: 14, well: 15, bones: 16, crate: 17, omen: 18,
 } as const;
 /** kinds that stop movement */
-const SOLID = new Set<number>([O.tree, O.rock, O.ore, O.ruin, O.chest, O.grave, O.swing, O.shrine, O.hut, O.block, O.well, O.crate]);
+const SOLID = new Set<number>([O.tree, O.rock, O.ore, O.ruin, O.chest, O.grave, O.swing, O.shrine, O.hut, O.block, O.well, O.crate, O.omen]);
 /** kinds players can harvest */
 export const NODE = new Set<number>([O.tree, O.rock, O.ore, O.bush]);
+
+/** where guests' Soulstones stand in an own-camps world: a ring of sites a short walk from the host's stone (taken in
+ *  order, so camps sit side by side). Every world has a clearing at each, whatever kind of world it is. */
+export const CAMP_SITES: readonly [number, number][] = Array.from({ length: 6 }, (_, i) => {
+  const a = -Math.PI / 2 + (i * Math.PI) / 3 + Math.PI / 6;
+  return [C + Math.round(Math.cos(a) * B.world.campRing), C + Math.round(Math.sin(a) * B.world.campRing)] as [number, number];
+});
+const nearSite = (x: number, y: number, r: number): boolean => CAMP_SITES.some(([sx, sy]) => Math.abs(x - sx) <= r && Math.abs(y - sy) <= r && Math.hypot(x - sx, y - sy) <= r);
 
 export const key = (x: number, y: number): string => String(y * W + x);
 export const unkey = (k: string): [number, number] => {
@@ -57,7 +65,7 @@ export function biomeAt(seed: number, x: number, y: number): number {
   return 6;
 }
 
-function waterAt(seed: number, x: number, y: number, biome: number): boolean {
+export function waterAt(seed: number, x: number, y: number, biome: number): boolean {
   if (biome >= 6) return true;
   const dc = Math.hypot(x - C, y - C);
   if (dc < 34) return false;
@@ -68,7 +76,7 @@ function waterAt(seed: number, x: number, y: number, biome: number): boolean {
 
 export interface Poi {
   key: string;
-  t: 'lair' | 'shrine' | 'village' | 'camp' | 'ruin' | 'graves' | 'grove' | 'vein';
+  t: 'lair' | 'shrine' | 'village' | 'camp' | 'ruin' | 'graves' | 'grove' | 'vein' | 'omen';
   x: number;
   y: number;
   b: number;
@@ -122,6 +130,11 @@ function makeFixed(seed: number): Poi[] {
     out.push({ key: `lair${b}`, t: 'lair', x: lx, y: ly, b });
     const [sx, sy] = at(0.4, 2.3);
     out.push({ key: `shrine${b}`, t: 'shrine', x: sx, y: sy, b });
+    // two Omen Stones: touching one shows where this land's boss sleeps
+    for (const [i, off] of [[0, 1.15], [1, 3.1]] as const) {
+      const [ox, oy] = at(0.5, off);
+      out.push({ key: `omen${b}_${i}`, t: 'omen', x: ox, y: oy, b });
+    }
     const offs = b === 0 ? [3.9, 5.2] : [4.4];
     for (const o of offs) {
       const [vx, vy] = at(b === 0 ? 0.5 : 0.35, o);
@@ -165,6 +178,10 @@ export function poisNear(seed: number, x: number, y: number, r: number): Poi[] {
   const d1 = Math.floor((y + r) / CELL);
   for (let cy = d0; cy <= d1; cy++) for (let cx = c0; cx <= c1; cx++) for (const p of cellPois(seed, cx, cy)) if (Math.abs(p.x - x) <= r && Math.abs(p.y - y) <= r) out.push(p);
   return out;
+}
+/** the Omen Stones (two per land), for the map */
+export function omenPois(seed: number): Poi[] {
+  return fixedPois(seed).filter((p) => p.t === 'omen');
 }
 export function fixedPois(seed: number): Poi[] {
   useSeed(seed);
@@ -220,6 +237,10 @@ function stamp(seed: number, ch: Chunk, cx: number, cy: number, p: Poi): void {
       set(p.x + 1, p.y - 1, O.note, 3);
       break;
     }
+    case 'omen':
+      clear(3);
+      set(p.x, p.y, O.omen, p.b);
+      break;
     case 'camp':
       clear(5);
       set(p.x, p.y, O.chest);
@@ -277,7 +298,7 @@ function makeChunk(seed: number, cx: number, cy: number): Chunk {
       }
       const bd = BIOMES[b]!;
       const dc = Math.hypot(x - C, y - C);
-      if (dc < 9) continue;
+      if (dc < 9 || (dc < B.world.campRing + 8 && nearSite(x, y, 6))) continue;
       const open = dc < 30 ? (dc - 9) / 21 : 1;
       const h = hash2(seed + 7, x, y);
       ch.vr[i] = Math.floor(hash2(seed + 8, x, y) * 256);

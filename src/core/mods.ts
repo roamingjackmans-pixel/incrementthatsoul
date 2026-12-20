@@ -5,8 +5,10 @@ import { BIOMES } from '../data/biomes';
 import { DIFFS, ECHO, PACT, PATH, UPGRADE, type Eff } from '../data/economy';
 import { AFFIX, BASE, QUALITY, WEAPONS, type Stat, type WeaponDef } from '../data/items';
 import { PIECE } from '../data/pieces';
-import type { Item, PlayerState, Run } from './types';
-import { C, unkey } from './world';
+import { econOf, isSplit, ownerOf, stoneAt } from './camp';
+import { heldWeapon } from './pack';
+import type { Econ, Item, PlayerState, Run } from './types';
+import { unkey } from './world';
 
 export interface Mods {
   genMul: Record<string, number>;
@@ -69,36 +71,41 @@ function apply(m: Mods, e: Eff, times = 1): void {
 }
 
 /** Path ranks are stored in run.ups as `@might`, `@legion`, `@craft`, one entry per rank, in the order bought */
-export function pathRank(run: Run, id: string): number {
+export function pathRank(ec: Econ, id: string): number {
   let n = 0;
   const tag = '@' + id;
-  for (const u of run.ups) if (u === tag) n++;
+  for (const u of ec.ups) if (u === tag) n++;
   return n;
 }
 
-let comfortRev = -1;
-let comfortSeed = -1;
-let comfortVal = 0;
-/** distinct cosy things within 14 steps of the Soulstone */
-export function comfort(run: Run): number {
-  if (run.world.rev === comfortRev && run.world.seed === comfortSeed) return comfortVal;
+const comfortCache = new Map<string, number>();
+let comfortKey = '';
+/** distinct cosy things within 14 steps of a Soulstone (the host's, or the given camp's) */
+export function comfort(run: Run, ec: Econ = run): number {
+  const { x: C0, y: C1 } = stoneAt(run, ec);
+  const ck = `${run.world.seed}|${run.world.rev}`;
+  if (ck !== comfortKey) {
+    comfortKey = ck;
+    comfortCache.clear();
+  }
+  const hit = comfortCache.get(`${C0},${C1}`);
+  if (hit !== undefined) return hit;
   const seen = new Set<string>();
   for (const k in run.world.pieces) {
     const p = PIECE[run.world.pieces[k]!.id];
     if (!p?.comfort) continue;
     const [x, y] = unkey(k);
-    if (Math.abs(x - C) <= 14 && Math.abs(y - C) <= 14) seen.add(p.id);
+    if (Math.abs(x - C0) <= 14 && Math.abs(y - C1) <= 14) seen.add(p.id);
   }
   for (const k in run.world.floors) {
     const p = PIECE[run.world.floors[k]!];
     if (!p?.comfort) continue;
     const [x, y] = unkey(k);
-    if (Math.abs(x - C) <= 14 && Math.abs(y - C) <= 14) seen.add(p.id);
+    if (Math.abs(x - C0) <= 14 && Math.abs(y - C1) <= 14) seen.add(p.id);
   }
-  comfortRev = run.world.rev;
-  comfortSeed = run.world.seed;
-  comfortVal = Math.min(B.comfort.max, seen.size);
-  return comfortVal;
+  const v = Math.min(B.comfort.max, seen.size);
+  comfortCache.set(`${C0},${C1}`, v);
+  return v;
 }
 
 /** the Echo levels as a short string (two trees with the same total must not share a cache entry) */
@@ -108,25 +115,27 @@ function echoKey(echo: Record<string, number>): string {
   return s;
 }
 
-let cached: Mods | null = null;
-export function modsOf(run: Run): Mods {
-  const cf = comfort(run);
+const modsCache = new Map<string, Mods>();
+/** every modifier for one camp (the host's, or in a shared world everyone's, by default) */
+export function modsOf(run: Run, ec: Econ = run): Mods {
+  const cf = comfort(run, ec);
   // what was bought only ever grows within a universe, so its length and newest entry stand for all of it
-  const k = `${run.seed}|${run.ups.length}:${run.ups[run.ups.length - 1] ?? ''}|${run.pacts.join(',')}|${run.achN}|${Object.keys(run.bosses).length}|${Object.keys(run.shrines).length}|${run.freed}|${run.spirits}|${cf}|${run.diff}|${run.clean}|${echoKey(run.echo)}`;
-  if (cached && cached.key === k) return cached;
+  const k = `${run.seed}|${ownerOf(run, ec)}|${ec.ups.length}:${ec.ups[ec.ups.length - 1] ?? ''}|${ec.pacts.join(',')}|${run.achN}|${Object.keys(run.bosses).length}|${Object.keys(run.shrines).length}|${run.freed}|${run.spirits}|${cf}|${run.diff}|${ec.clean}|${echoKey(run.echo)}`;
+  const hit = modsCache.get(k);
+  if (hit) return hit;
   const m = blank();
   m.key = k;
-  for (const id of run.ups) {
+  for (const id of ec.ups) {
     if (id[0] === '@') continue;
     const u = UPGRADE[id];
     if (u) for (const e of u.eff) apply(m, e);
   }
   for (const pid of ['might', 'legion', 'craft']) {
-    const r = pathRank(run, pid);
+    const r = pathRank(ec, pid);
     const def = PATH[pid]!;
     for (let i = 0; i < r && i < def.ranks.length; i++) for (const e of def.ranks[i]!.eff) apply(m, e);
   }
-  for (const id of run.pacts) for (const e of PACT[id]?.eff ?? []) apply(m, e);
+  for (const id of ec.pacts) for (const e of PACT[id]?.eff ?? []) apply(m, e);
   for (const id in run.echo) {
     const def = ECHO[id];
     const lvl = run.echo[id]!;
@@ -142,8 +151,9 @@ export function modsOf(run: Run): Mods {
   m.soulAll *= 1 + cf * B.comfort.per * m.comfortMul;
   m.dmg *= Math.pow(1.1, Object.keys(run.shrines).length);
   m.hunt /= d.hunt;
-  if (run.clean) m.soulAll *= B.stone.cleanMul * m.cleanMul;
-  cached = m;
+  if (ec.clean) m.soulAll *= B.stone.cleanMul * m.cleanMul;
+  if (modsCache.size > 64) modsCache.clear();
+  modsCache.set(k, m);
   return m;
 }
 
@@ -207,22 +217,24 @@ export interface PStats {
 const statCache = new Map<string, { k: string; s: PStats }>();
 
 export function playerStats(run: Run, p: PlayerState): PStats {
-  const m = modsOf(run);
-  let k = m.key;
+  const m = modsOf(run, econOf(run, p.id));
+  // worn pieces always count; of the hand bar only the weapon in hand does
+  const hand = heldWeapon(p);
+  const worn: Item[] = [];
   for (const slot in p.eq) {
     const it = p.eq[slot as keyof typeof p.eq];
-    k += it ? `|${it.uid}.${it.l}.${it.q}.${it.r.join(',')}.${it.a.length}` : '|-';
+    if (it && slot !== 'weapon') worn.push(it);
   }
+  if (hand) worn.push(hand);
+  let k = m.key;
+  for (const it of worn) k += `|${it.uid}.${it.l}.${it.q}.${it.r.join(',')}.${it.a.length}`;
   for (const f of p.food) k += '|' + f[0];
   const hit = statCache.get(p.id);
   if (hit && hit.k === k) return hit.s;
   const sum: Partial<Record<Stat, number>> = {};
-  for (const slot in p.eq) {
-    const it = p.eq[slot as keyof typeof p.eq];
-    if (it) for (const [s, v] of itemStats(it)) sum[s] = (sum[s] ?? 0) + v;
-  }
+  for (const it of worn) for (const [s, v] of itemStats(it)) sum[s] = (sum[s] ?? 0) + v;
   const g = (s: Stat): number => sum[s] ?? 0;
-  const wb = p.eq.weapon ? BASE[p.eq.weapon.b] : null;
+  const wb = hand ? BASE[hand.b] : null;
   const weapon = WEAPONS[wb?.weapon ?? 'fist'];
   let foodHp = 1;
   let foodRegen = 0;
@@ -269,13 +281,15 @@ export function shrineWeak(run: Run, biome: number): number {
   return run.shrines[BIOMES[biome]?.id ?? ''] ? 0.8 : 1;
 }
 
-/** the best gen bonus from gear among players who are here (auto-breakers listen to whoever is home) */
-export function teamGear(run: Run): { gen: number; click: number } {
+/** the best gen bonus from gear among players who are here (auto-breakers listen to whoever is home). In an own-camps
+ *  world a camp listens only to its owner (pass the economy). */
+export function teamGear(run: Run, ec: Econ = run): { gen: number; click: number } {
   let gen = 0;
   let click = 0;
+  const own = isSplit(run) ? ownerOf(run, ec) : '';
   for (const id in run.players) {
     const p = run.players[id]!;
-    if (!p.on) continue;
+    if (!p.on || (own && id !== own)) continue;
     const s = playerStats(run, p);
     gen = Math.max(gen, s.gen);
     click = Math.max(click, s.click);

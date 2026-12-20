@@ -10,6 +10,8 @@ export const B = {
     rings: [150, 320, 500, 680, 850, 1000],
     /** no wild spawns this close to the Soulstone */
     sanctuary: 26,
+    /** own-camps worlds: guests' Soulstones stand on a ring this far from the host's (each in a clearing) */
+    campRing: 17,
     /** points of interest are placed one per cell of this many tiles */
     cell: 56,
     /** harvested trees and rocks come back after this many seconds */
@@ -126,18 +128,81 @@ export const B = {
     pockets: { v: 25, cost: 2, grow: 2.6, max: 12 },
   },
   path: {
+    /** the first Path rank's price, and how much dearer each further rank is. One ladder for all three Paths: the n-th
+     *  rank you own costs cost0 x grow^(n-1), whichever Path it is in. */
     cost0: 400,
-    grow: 100,
-    /** each rank in one Path makes the next rank of the other two this much dearer */
-    cross: 1.7,
+    grow: 10,
     /** what one rank of each Path gives */
     might: { dmg: 1.3, hp: 1.18, kill: 1.6, strike: 1.4 },
     legion: { gen: 1.5 },
     craft: { luck: 7, cost: 0.94, gather: 1.12, souls: 1.25 },
   },
+  /** a bigger team makes the world harder. Each factor is 1 + (value) x (players in the room - 1), so one player is
+   *  never changed. Per player a party must face at least what one player does: team damage grows about linearly
+   *  with players (and they split the enemies' attention and cover each other), so enemy health grows a little
+   *  faster than linearly, and incoming pressure per player (damage x numbers / players) never drops:
+   *  (1 + dmg(n-1)) x (1 + spawn(n-1)) >= n for n = 2..4. See docs/DESIGN.md "Co-op". */
+  party: {
+    /** enemy health, bosses and the King included (x2.1 with two, x4.3 with four); living enemies follow at once
+     *  when someone joins or leaves */
+    hp: 1.1,
+    /** damage of attacks aimed at one player (melee, shots, charges: x1.5 with two, x2.5 with four), whose attention is
+     *  split between more of you. Area attacks (slam, nova, leap) stay as they are: they already catch everyone who
+     *  stands together. */
+    dmg: 0.5,
+    /** how many wild creatures near a group (counting the players within `near` tiles), camp guards, graveyard ghosts
+     *  and boss helpers come. 0: the numbers stay, and each creature carries the party's health instead (more of them
+     *  on top made four players on Normal lose the late lands in the party check). */
+    spawn: 0,
+    near: 28,
+    /** hunters in each raid on a shared home (x1.35 with two, x2.05 with four; own camps each get a raid of their own) */
+    raid: 0.35,
+    /** the Hollow King's hunt fills faster (a team earns souls faster: x1.3 with four) */
+    hunt: 0.1,
+  },
+  /** everything bought outside the Soulstone shop (auto-breakers, upgrades, Paths, Pacts) and the Echo tree costs this
+   *  many times what src/data lists: every recipe (gear, tools, smelting, draughts, food, relics), every piece to build,
+   *  tempering, re-rolling and lighting a spirit home. Read through recipeCost / recipeSouls / pieceCost / temperCost /
+   *  rerollCost. Materials round up. */
+  cost: {
+    mats: 3,
+    souls: 2,
+    /** ...or at least this many minutes of the camp's income (auto-breakers' souls a second), by how far ahead of
+     *  the lands you have opened its land is: older lands, your own, the next, two ahead (src/core/price.ts) */
+    min: [1, 4, 20, 60],
+    /** and this many times more for each land further */
+    beyond: 3,
+    /** seconds the income behind prices takes to catch up (so shown prices drift instead of jumping) */
+    smooth: 60,
+    /** share of those minutes, by recipe group (gear of your own land: 4 minutes x 1) */
+    group: { Weapons: 1, Armour: 0.7, Trinkets: 0.7, Tools: 0.8, Relics: 1, Smelting: 0.01, Potions: 0.03, Food: 0.01 } as Record<string, number>,
+    /** the same for building pieces, by id first, then by category: walls and floors only ever cost their listed price */
+    piece: { Floors: 0, Walls: 0, Cosy: 0.02, Stations: 0.5, Useful: 0.05, tele: 0.5, ward: 0.5, rift: 1, cannon: 1, store: 0.4 } as Record<string, number>,
+    /** tempering (times 1.7 a level) and re-rolling a piece, as a share of crafting it */
+    temper: 0.3,
+    reroll: 0.5,
+  },
+  /** the backpack and storage chests (src/core/pack.ts) */
+  pack: {
+    /** backpack slots everyone starts with: a piece of gear takes one, a material one per stack */
+    base: 24,
+    /** slots one backpack upgrade (from a treasure chest) adds */
+    up: 4,
+    /** the first treasure chest you open in each land always holds an upgrade; later ones this often */
+    upChance: 0.2,
+    /** how near a storage chest must be to open it, and for crafting and building to draw from it (tiles) */
+    reach: 6,
+    /** how many of a material one slot holds, by the start of its id (anything else: def) */
+    stack: { wood: 50, stone: 50, ore: 50, bar: 30, herb: 40, drop: 30, shard: 99, potion: 10, food: 10, elixir: 10, relic: 5, trophy: 1, def: 30 },
+    /** slots in each land's storage chest (Oak Chest, then one per land) */
+    chest: [40, 60, 90, 130, 180, 250],
+    /** seconds between 'your backpack is full' reminders */
+    nag: 2.5,
+  },
   ach: { souls: 0.004 },
   comfort: { per: 0.02, max: 24 },
-  net: { hz: 12, guestHz: 15, maxPlayers: 4 },
+  /** sceneMax: the longest (seconds) one player's story scene may hold up everyone else in co-op */
+  net: { hz: 12, guestHz: 15, maxPlayers: 4, sceneMax: 150 },
 } as const;
 
 export const TIER_NAMES = ['Flint', 'Copper', 'Iron', 'Moonsilver', 'Frostite', 'Emberite', 'Voidsteel', 'Soulforged'] as const;

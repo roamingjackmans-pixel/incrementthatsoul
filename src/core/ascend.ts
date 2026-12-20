@@ -3,20 +3,22 @@ import { B } from '../data/balance';
 import { DIFFS, ECHO, ECHOES, GENS, type EchoDef } from '../data/economy';
 import { BASE } from '../data/items';
 import { itemPower, modsOf } from './mods';
+import { ensureCamp, isSplit } from './camp';
+import { giveTools, heldWeapon } from './pack';
 import { hash32 } from './rng';
 import { newPlayer } from './sim';
 import { SLOTS, type Item, type PlayerState, type Profile, type Run, type Settings } from './types';
 import { newWorld } from './world';
 
-export const PROFILE_VERSION = 1;
+export const PROFILE_VERSION = 2;
 export const RUN_VERSION = 1;
 
 export const DEFAULT_SETTINGS: Settings = { music: 0.5, sfx: 0.7, shake: true, motion: true, numbers: true, zoom: 0, light: true, assist: true, hints: true };
 
 export function newProfile(): Profile {
   return {
-    v: PROFILE_VERSION, updated: 0, name: 'Wanderer', look: 0, run: null, echoes: 0, echoTotal: 0, echo: {}, universes: 0, wins: {}, shattered: 0, ach: {}, life: {}, heir: [], seen: {},
-    settings: { ...DEFAULT_SETTINGS }, diff: 4, totals: { runs: 0, sec: 0 },
+    v: PROFILE_VERSION, updated: 0, salt: 0, name: 'Wanderer', look: 0, run: null, echoes: 0, echoTotal: 0, echo: {}, universes: 0, wins: {}, shattered: 0, ach: {}, life: {}, heir: [], seen: {},
+    settings: { ...DEFAULT_SETTINGS }, diff: 4, split: 0, totals: { runs: 0, sec: 0 },
   };
 }
 
@@ -33,7 +35,12 @@ export function newRun(o: { seed: number; universe: number; diff: number; echo: 
   for (const it of o.heir ?? []) {
     const slot = BASE[it.b]?.slot;
     const copy: Item = { ...it, uid: run.nextId++, r: [...it.r], a: it.a.map((x) => [x[0], x[1]] as [string, number]) };
-    if (slot && !p.eq[slot]) p.eq[slot] = copy;
+    // a weapon goes on the hand bar (in hand), other pieces are worn
+    if (slot === 'weapon' && p.bar.includes(null)) {
+      const i = p.bar.indexOf(null);
+      p.bar[i] = { k: 'item', it: copy };
+      if (!p.bar.some((h, j) => j < i && h?.k === 'item')) p.hand = i;
+    } else if (slot && slot !== 'weapon' && !p.eq[slot]) p.eq[slot] = copy;
     else p.bag.push(copy);
   }
   return run;
@@ -48,11 +55,28 @@ export function addPlayer(run: Run, id: string, name: string, look: number): Pla
     return old;
   }
   const p = newPlayer(id, name, look);
+  run.players[id] = p;
+  // the camp's axe and pickaxe go on the new player's hand bar
+  if (!isSplit(run)) giveTools(run, p);
+  // an own-camps world: a newcomer gets a camp of their own (a Soulstone on the next free site, with the same
+  // starting gifts the host's camp had) and starts beside it. Someone coming back keeps theirs.
+  const camp = ensureCamp(run, id);
+  if (camp) {
+    if (!camp.earned && !camp.ups.length) {
+      const m = modsOf(run, camp);
+      if (m.startSouls > 0) camp.souls = 500 * Math.pow(B.tree.pockets.v, m.startSouls - 1);
+      if (m.startGen > 0) for (const g of GENS.slice(0, 4)) camp.gens[g.id] = m.startGen;
+      if (m.startTool > 0) camp.axe = camp.pick = Math.min(6, m.startTool);
+    }
+    giveTools(run, p);
+    p.x = camp.x + 0.5;
+    p.y = camp.y + 4.5;
+    return p;
+  }
   // late joiners stand in a ring around the spawn point
-  const n = Object.keys(run.players).length;
+  const n = Object.keys(run.players).length - 1;
   p.x += Math.cos(n * 1.6) * (n ? 1.4 : 0);
   p.y += Math.sin(n * 1.6) * (n ? 1.4 : 0);
-  run.players[id] = p;
   return p;
 }
 
@@ -100,7 +124,11 @@ export function respecEcho(p: Profile): void {
 export function pickHeirlooms(run: Run, p: PlayerState): Item[] {
   const n = modsOf(run).heir;
   if (n <= 0) return [];
+  // what is worn, and the weapon in hand (or else the best one on the hand bar)
   const worn = SLOTS.map((s) => p.eq[s]).filter((x): x is Item => !!x);
+  const bar = (p.bar ?? []).map((h) => (h?.k === 'item' ? h.it : null)).filter((x): x is Item => !!x);
+  const hand = heldWeapon(p) ?? bar.sort((a, b) => itemPower(b) - itemPower(a))[0];
+  if (hand && !worn.includes(hand)) worn.push(hand);
   worn.sort((a, b) => (BASE[b.b]?.slot === 'weapon' ? 1e18 : 0) + itemPower(b) - ((BASE[a.b]?.slot === 'weapon' ? 1e18 : 0) + itemPower(a)));
   return worn.slice(0, n);
 }
@@ -126,8 +154,11 @@ export function flee(profile: Profile, hostId: string, how: FleeHow): number {
 }
 
 export function startUniverse(profile: Profile, hostId: string, universe: number, seed?: number): Run {
-  const s = seed ?? hash32(((profile.totals.runs + 1) * 2654435761 + universe * 97 + (profile.updated & 0xffff)) >>> 0);
+  // each save has its own salt, so two saves (or two players) never grow the same world
+  const s = seed ?? hash32((Math.imul(profile.salt >>> 0, 2246822519) ^ Math.imul(profile.totals.runs + 1, 2654435761) ^ Math.imul(universe, 97)) >>> 0);
   const run = newRun({ seed: s, universe, diff: profile.diff, echo: profile.echo, achN: Object.keys(profile.ach).length, hostId, name: profile.name, look: profile.look, heir: profile.heir });
+  // how friends share this world is chosen when it starts and never changes
+  run.split = profile.split ? 1 : 0;
   profile.heir = [];
   profile.run = run;
   return run;

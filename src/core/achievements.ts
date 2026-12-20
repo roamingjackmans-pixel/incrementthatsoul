@@ -3,8 +3,9 @@
 import { ACHIEVEMENTS, type AchDef, type Cond } from '../data/achievements';
 import { GENS } from '../data/economy';
 import { pieceIndex } from './build';
-import { sps, stonePct } from './economy';
+import { econOf, sps, stonePct } from './economy';
 import { comfort, pathRank } from './mods';
+import { matTotal } from './pack';
 import type { Profile, Run } from './types';
 
 /** counters where the best (highest) value is kept, rather than a running total */
@@ -29,36 +30,39 @@ export function absorb(life: Record<string, number>, prev: Record<string, number
   }
 }
 
-export function runValue(run: Run, k: string): number {
-  if (k.startsWith('gen:')) return run.gens[k.slice(4)] ?? 0;
-  if (k.startsWith('mat:')) return run.mats[k.slice(4)] ?? 0;
-  if (k.startsWith('path:')) return pathRank(run, k.slice(5));
+/** a number about the universe. Camp numbers (souls, auto-breakers, materials...) are the camp of player `who` (the
+ *  host's when left out, and everyone's in a shared world). */
+export function runValue(run: Run, k: string, who?: string | null): number {
+  const ec = econOf(run, who);
+  if (k.startsWith('gen:')) return ec.gens[k.slice(4)] ?? 0;
+  if (k.startsWith('mat:')) return matTotal(run, who, k.slice(4));
+  if (k.startsWith('path:')) return pathRank(ec, k.slice(5));
   if (k.startsWith('piece:')) return pieceIndex(run.world).counts[k.slice(6)] ?? 0;
   switch (k) {
-    case 'souls': return run.souls;
-    case 'earned': return run.earned;
-    case 'sps': return sps(run);
+    case 'souls': return ec.souls;
+    case 'earned': return ec.earned;
+    case 'sps': return sps(run, who);
     case 't': return run.t;
     case 'hunt': return run.hunt * 100;
     case 'universe': return run.universe;
     case 'diff': return run.diff;
-    case 'gens': return GENS.reduce((a, g) => a + (run.gens[g.id] ?? 0), 0);
-    case 'genKinds': return GENS.reduce((a, g) => a + ((run.gens[g.id] ?? 0) > 0 ? 1 : 0), 0);
-    case 'ups': return run.ups.filter((u) => u[0] !== '@').length;
-    case 'paths': return pathRank(run, 'might') + pathRank(run, 'legion') + pathRank(run, 'craft');
-    case 'pathMin': return Math.min(pathRank(run, 'might'), pathRank(run, 'legion'), pathRank(run, 'craft'));
-    case 'pacts': return run.pacts.length;
-    case 'comfort': return comfort(run);
+    case 'gens': return GENS.reduce((a, g) => a + (ec.gens[g.id] ?? 0), 0);
+    case 'genKinds': return GENS.reduce((a, g) => a + ((ec.gens[g.id] ?? 0) > 0 ? 1 : 0), 0);
+    case 'ups': return ec.ups.filter((u) => u[0] !== '@').length;
+    case 'paths': return pathRank(ec, 'might') + pathRank(ec, 'legion') + pathRank(ec, 'craft');
+    case 'pathMin': return Math.min(pathRank(ec, 'might'), pathRank(ec, 'legion'), pathRank(ec, 'craft'));
+    case 'pacts': return ec.pacts.length;
+    case 'comfort': return comfort(run, ec);
     case 'pieces': return pieceIndex(run.world).total;
-    case 'axe': return run.axe;
-    case 'pick': return run.pick;
-    case 'forge': return run.forge;
+    case 'axe': return ec.axe;
+    case 'pick': return ec.pick;
+    case 'forge': return ec.forge;
     case 'bosses': return Object.keys(run.bosses).length;
     case 'shrines': return Object.keys(run.shrines).length;
     case 'freed': return run.freed;
     case 'spirits': return run.spirits;
-    case 'stone': return stonePct(run) * 100;
-    case 'clean': return run.clean;
+    case 'stone': return stonePct(run, who) * 100;
+    case 'clean': return ec.clean;
     case 'king': return run.king;
     case 'won': return run.won ? 1 : 0;
     case 'players': return Object.values(run.players).filter((p) => p.on).length;
@@ -84,31 +88,31 @@ export function profileValue(p: Profile, k: string): number {
   }
 }
 
-export function met(c: Cond, p: Profile, run: Run | null): boolean {
-  if ('all' in c) return c.all.every((x) => met(x, p, run));
+export function met(c: Cond, p: Profile, run: Run | null, who?: string | null): boolean {
+  if ('all' in c) return c.all.every((x) => met(x, p, run, who));
   if ('s' in c) return (p.life[c.s] ?? 0) >= c.n;
   if ('lo' in c) return p.life[c.lo] !== undefined && p.life[c.lo]! <= c.n;
-  if ('r' in c) return !!run && runValue(run, c.r) >= c.n;
-  if ('rlo' in c) return !!run && runValue(run, c.rlo) <= c.n;
+  if ('r' in c) return !!run && runValue(run, c.r, who) >= c.n;
+  if ('rlo' in c) return !!run && runValue(run, c.rlo, who) <= c.n;
   return profileValue(p, c.p) >= c.n;
 }
 
 /** how far along a condition is, 0..1 (for the progress bars) */
-export function progress(c: Cond, p: Profile, run: Run | null): number {
-  if ('all' in c) return c.all.reduce((a, x) => a + progress(x, p, run), 0) / c.all.length;
-  if ('lo' in c || 'rlo' in c) return met(c, p, run) ? 1 : 0;
-  const v = 's' in c ? (p.life[c.s] ?? 0) : 'r' in c ? (run ? runValue(run, c.r) : 0) : profileValue(p, c.p);
+export function progress(c: Cond, p: Profile, run: Run | null, who?: string | null): number {
+  if ('all' in c) return c.all.reduce((a, x) => a + progress(x, p, run, who), 0) / c.all.length;
+  if ('lo' in c || 'rlo' in c) return met(c, p, run, who) ? 1 : 0;
+  const v = 's' in c ? (p.life[c.s] ?? 0) : 'r' in c ? (run ? runValue(run, c.r, who) : 0) : profileValue(p, c.p);
   if (c.n <= 0) return 1;
   // big targets fill on a log scale so the bar moves the whole way
   return Math.max(0, Math.min(1, c.n > 1e4 ? Math.log10(1 + v) / Math.log10(1 + c.n) : v / c.n));
 }
 
-/** award everything newly earned; returns the new ones */
-export function checkAchievements(p: Profile, run: Run | null, now: number): AchDef[] {
+/** award everything newly earned (camp numbers from player `who`'s camp: pass your own id); returns the new ones */
+export function checkAchievements(p: Profile, run: Run | null, now: number, who?: string | null): AchDef[] {
   const out: AchDef[] = [];
   for (const a of ACHIEVEMENTS) {
     if (p.ach[a.id]) continue;
-    if (met(a.c, p, run)) {
+    if (met(a.c, p, run, who)) {
       p.ach[a.id] = now;
       out.push(a);
     }

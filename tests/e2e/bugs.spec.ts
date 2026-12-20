@@ -28,7 +28,7 @@ test('erasing all progress really erases it', async ({ page }) => {
   await play(page);
   await page.keyboard.press('Escape');
   await page.getByRole('button', { name: 'Settings' }).click();
-  const wipe = page.getByRole('button', { name: /Erase all progress/ });
+  const wipe = page.getByRole('button', { name: /Erase every save/ });
   await wipe.click();
   await page.getByRole('button', { name: /Really erase/ }).click();
   await Promise.all([page.waitForEvent('load'), page.getByRole('button', { name: /Last chance/ }).click()]);

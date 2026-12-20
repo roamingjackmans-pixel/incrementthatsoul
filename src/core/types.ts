@@ -20,6 +20,17 @@ export interface Item {
   k?: 1;
 }
 
+/** one hand-bar slot: a weapon item, or a tool (which means "my camp's best axe / pickaxe": tools are tiers) */
+export type Hand = { k: 'item'; it: Item } | { k: 'tool'; tool: 'axe' | 'pick' };
+
+/** what a storage chest holds (Run.world.store, by the chest's tile key) */
+export interface Store {
+  mats: Record<string, number>;
+  items: Item[];
+  /** no slot limit (the chest older saves' materials were moved into) */
+  free?: 1;
+}
+
 export interface PlayerState {
   id: string;
   name: string;
@@ -49,7 +60,16 @@ export interface PlayerState {
   /** walking (render) */
   mv: number;
   eq: Record<Slot, Item | null>;
+  /** the backpack's gear (one slot each); worn armour and hand-bar items are not in it */
   bag: Item[];
+  /** the backpack's materials (potions and food too), in stacks: see stackOf in src/core/pack.ts. Older saves lack it. */
+  mats: Record<string, number>;
+  /** extra backpack slots from treasure chests */
+  packUp: number;
+  /** the hand bar: 8 slots (keys 1-8); only the one held counts. eq.weapon is no longer used (always null). */
+  bar: (Hand | null)[];
+  /** which bar slot is held, 0..7 */
+  hand: number;
   /** food buff: [id, seconds left] */
   food: [string, number][];
   /** bed position, if one was claimed */
@@ -62,6 +82,10 @@ export interface PlayerState {
   ht: number;
   /** in the room right now (co-op guests keep their character while away) */
   on: 0 | 1;
+  /** guild: '' for none, otherwise the founder's player id (own-camps worlds only; older saves lack it) */
+  guild: string;
+  /** guilds (founder ids) that have invited this player and wait for an answer */
+  ginv: string[];
 }
 
 export interface Enemy {
@@ -132,6 +156,8 @@ export interface Piece {
   hp: number;
   /** door open, teleporter name, cannon charge... */
   d?: number | string;
+  /** who built it (player id); pieces from before this was kept count as the host's ('me') */
+  o?: string;
 }
 
 export interface WorldState {
@@ -146,6 +172,8 @@ export interface WorldState {
   used: Record<string, 1>;
   /** bumps when floors or pieces change (renderers and guests watch it) */
   rev: number;
+  /** storage chests' contents, by the chest's tile key (older saves lack it) */
+  store?: Record<string, Store>;
 }
 
 /** things that happened this step, for sound, particles and pop-up numbers. Never saved. */
@@ -161,7 +189,9 @@ export type Fx =
   | { t: 'toast'; msg: string; p?: string; big?: 1 }
   | { t: 'item'; p: string; uid: number }
   | { t: 'cut'; id: string }
-  | { t: 'text'; x: number; y: number; s: string; c?: string };
+  | { t: 'text'; x: number; y: number; s: string; c?: string }
+  /** an Omen Stone showed player p where land b's boss sleeps (the map marks it) */
+  | { t: 'lair'; b: number; p: string };
 
 export interface Run {
   v: number;
@@ -172,7 +202,15 @@ export interface Run {
   diff: number;
   /** seconds played in this universe */
   t: number;
+  /** the host's camp (in a shared world, everyone's): see Econ */
   souls: number;
+  /** 0 = one camp, one Soulstone and one purse for everyone (missing in older saves); 1 = own camps: every player who
+   *  joins gets a Soulstone and camp of their own nearby (Run.camps), fixed for the world's life */
+  split?: 0 | 1;
+  /** own-camps worlds: every guest's camp, by player id (the host's camp is the Run's own economy fields) */
+  camps?: Record<string, Camp>;
+  /** the host's camp: every material ever held (older saves lack it; it starts from what is held) */
+  held?: Record<string, 1>;
   /** souls earned in this universe */
   earned: number;
   /** damage done to the Soulstone in this universe (its health starts over every universe) */
@@ -221,6 +259,31 @@ export interface Run {
   stats: Record<string, number>;
 }
 
+/** what one camp owns. A Run is the host's camp (in a shared world, everyone's); in an own-camps world each guest has a
+ *  Camp of their own. Run has every one of these fields, so code reads econOf(run, playerId).souls and so on. */
+export interface Econ {
+  souls: number;
+  earned: number;
+  stone: number;
+  clean: 0 | 1;
+  gens: Record<string, number>;
+  ups: string[];
+  pacts: string[];
+  mats: Record<string, number>;
+  axe: number;
+  pick: number;
+  forge: number;
+  /** every material ever held (recipes and pieces are shown once all of theirs were) */
+  held?: Record<string, 1>;
+}
+
+/** a guest's own camp in an own-camps world: its Soulstone stands at x, y */
+export interface Camp extends Econ {
+  owner: string;
+  x: number;
+  y: number;
+}
+
 export interface Settings {
   music: number;
   sfx: number;
@@ -238,6 +301,8 @@ export interface Profile {
   v: number;
   /** when it last changed (ms) */
   updated: number;
+  /** this save's own world key: every save grows different worlds (0 = not given one yet) */
+  salt: number;
   name: string;
   look: number;
   run: Run | null;
@@ -259,6 +324,9 @@ export interface Profile {
   seen: Record<string, 1>;
   settings: Settings;
   diff: number;
+  /** how the next world is shared with friends: 0 = one camp for everyone, 1 = everyone keeps their own camp (chosen
+   *  when a world starts, fixed for that world) */
+  split: 0 | 1;
   totals: { runs: number; sec: number };
 }
 
@@ -288,6 +356,16 @@ export type Intent =
   | { t: 'cannon'; x: number; y: number }
   | { t: 'ritual' }
   | { t: 'respawn' }
+  /** own-camps worlds: ask a player into your guild (founding one if needed), accept a guild's invite, or leave */
+  | { t: 'guild'; op: 'invite' | 'accept' | 'leave'; id?: string }
+  /** hold hand-bar slot i (0..7) */
+  | { t: 'hand'; i: number }
+  /** put a backpack weapon (uid) or a tool into hand-bar slot i; with neither, empty slot i into the backpack */
+  | { t: 'bar'; i: number; uid?: number; tool?: 'axe' | 'pick' }
+  /** put into the storage chest at x, y: n of material m (all of it without n), one item, or everything that fits */
+  | { t: 'store'; x: number; y: number; m?: string; n?: number; uid?: number; all?: 1 }
+  /** take from the storage chest at x, y: n of material m (all that fits without n), one item, or everything that fits */
+  | { t: 'take'; x: number; y: number; m?: string; n?: number; uid?: number }
   | { t: 'debug'; k: string; n?: number };
 
 /** live input for one player for one step */

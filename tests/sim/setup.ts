@@ -67,7 +67,7 @@ function report(rows: Row[], wall: number): string {
   out('earlier once Echoes per hour have fallen well below their best. Difficulty is Normal (4) unless stated.');
   out();
   out(`Key numbers: Soulstone health ${e1(B.stone.hp)}; hunt ${B.hunt.hours.join(' / ')} h; Echoes = ${B.echo.k} × (earned / ${e1(B.echo.base)})^${B.echo.pow};`);
-  out(`Paths cost ${B.path.cost0} × ${B.path.grow}^rank × ${B.path.cross}^(ranks in the other two); the Hollow King has ${e1(B.king.hp)} health and hits for ${e1(B.king.dmg)}.`);
+  out(`Paths share one price ladder: the n-th rank owned (in any Path) costs ${B.path.cost0} × ${B.path.grow}^(n-1); the Hollow King has ${e1(B.king.hp)} health and hits for ${e1(B.king.dmg)}.`);
   out();
 
   // ---------------------------------------------------------------- headline
@@ -137,7 +137,7 @@ function report(rows: Row[], wall: number): string {
   out('## How much order changes things');
   out();
   out(`**Path order.** "focus" buys the main Path first (the others only once it is well ahead); "spread" keeps the three in`);
-  out(`step, the main one a little ahead. A rank of the same Path is ×${B.path.grow} dearer, a rank in another ×${B.path.cross}.`);
+  out(`step, the main one a little ahead. Every rank, in whichever Path, makes the next one ×${B.path.grow} dearer.`);
   out();
   out('| lean | U1 souls, focus → spread | U1 hours to 1e20 stone damage, focus → spread | whole campaign, focus → spread |');
   out('|---|---|---|---|');
@@ -159,6 +159,31 @@ function report(rows: Row[], wall: number): string {
   out();
 
   // ---------------------------------------------------------------- other players and difficulties
+  out('## What gear costs, in minutes of income');
+  out();
+  out('A sword of each land at the moment that land first opens (its boss before it beaten; the first land two minutes in),');
+  out('in minutes of the auto-breakers\' income right then: that land / the next / two ahead. Median over every main campaign.');
+  out(`Prices are the larger of the listed price × ${B.cost.souls} and ${B.cost.min.join(' / ')} minutes of income (older land / own / next / two ahead, then ×${B.cost.beyond} a land).`);
+  out();
+  out('| universe | land 1 | land 2 | land 3 | land 4 | land 5 | land 6 |');
+  out('|---|---|---|---|---|---|---|');
+  for (let u = 0; u < Math.min(6, maxU); u++) {
+    const cells: string[] = [];
+    for (let b = 0; b < 6; b++) {
+      const vals = main.map((r) => r.result.universes[u]?.price?.[b]).filter((x): x is number[] => !!x);
+      if (!vals.length) {
+        cells.push('–');
+        continue;
+      }
+      const m = (i: number): string => {
+        const v = median(vals.map((x) => x[i]!));
+        return v >= 600 ? `${(v / 60).toFixed(0)} h` : v >= 10 ? v.toFixed(0) : v.toFixed(1);
+      };
+      cells.push(`${m(0)} / ${m(1)} / ${m(2)}`);
+    }
+    out(`| U${u + 1} | ${cells.join(' | ')} |`);
+  }
+  out();
   out('## Other players and difficulties');
   out();
   out('| run | total h | stone shatters | hours per universe |');

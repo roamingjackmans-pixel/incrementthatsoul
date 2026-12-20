@@ -8,6 +8,7 @@ import { ENEMY } from '../data/enemies';
 import { BASE, WEAPONS } from '../data/items';
 import { MAT } from '../data/biomes';
 import { UNIVERSE_NAMES } from '../data/story';
+import { econOf, heldOf, kingMortal, mayUse, stoneOf } from '../core/camp';
 import { pactReady, sps, stonePct, strikePower, upCost, upgradeUnlocked } from '../core/economy';
 import { playerStats } from '../core/mods';
 import { interactTarget, type Target } from '../core/sim';
@@ -18,7 +19,7 @@ import { iconUrl } from '../render/actors';
 import { fmt } from '../render/text';
 import { bar, clear, focusFirst, h, hideTip, img, navigate, pressFocused, resetLive, runLive, setLive } from './dom';
 import { drawMini } from './map';
-import { PANELS, buildBar } from './panels';
+import { PANELS, buildBar, stationAt } from './panels';
 import { MENUS } from './menus';
 
 export type PanelName = keyof typeof PANELS | keyof typeof MENUS;
@@ -46,6 +47,9 @@ export class UI {
   private acc = 0;
   private mapAcc = 0;
   private toasts: HTMLElement;
+  /** what you just picked up (top-left), one row per material that adds up while it keeps coming */
+  private gains: HTMLElement;
+  private gainRows = new Map<string, { el: HTMLElement; num: HTMLElement; n: number; timer: number }>();
   private achs: HTMLElement;
   private mini!: HTMLCanvasElement;
   target: Target | null = null;
@@ -56,6 +60,7 @@ export class UI {
     this.hud = this.root.appendChild(h('div', { id: 'hud' }));
     this.toasts = h('div', { id: 'h-toasts' });
     this.achs = h('div', { id: 'h-ach' });
+    this.gains = h('div', { id: 'h-gains', 'aria-live': 'polite' });
     this.scrim = this.root.appendChild(h('div', { id: 'scrim', style: 'display:none' }));
     this.scrim.addEventListener('mousedown', (e) => {
       if (e.target === this.scrim && this.panel && !MENUS_MODAL.has(this.panel)) this.back();
@@ -139,9 +144,17 @@ export class UI {
     const p = this.app.me;
     if (!run || !p) return '';
     switch (this.panel) {
-      case 'shop': return `${run.ups.length}|${run.pacts.length}|${pactReady(run)}|${UPGRADES.reduce((a, u) => a + (upgradeUnlocked(run, u) ? 1 : 0), 0)}|${Object.keys(run.gens).length}`;
+      case 'shop': {
+        const ec = econOf(run, p.id);
+        return `${ec.ups.length}|${ec.pacts.length}|${pactReady(run, p.id)}|${UPGRADES.reduce((a, u) => a + (upgradeUnlocked(run, u, p.id) ? 1 : 0), 0)}|${Object.keys(ec.gens).length}`;
+      }
       case 'gear': return `${p.bag.length}|${p.bag.map((i) => i.uid + (i.k ?? 0) + i.l * 7 + i.q).join()}|${Object.values(p.eq).map((i) => (i ? i.uid + i.l : 0)).join()}|${p.food.length}`;
-      case 'craft': return `${this.app.lastItem?.uid}|${run.axe}|${run.pick}|${Object.keys(run.bosses).length}|${run.world.rev}`;
+      case 'craft': {
+        const ec = econOf(run, p.id);
+        // a new material held can make a new recipe show
+        // ...and walking to another station shows that station's list
+        return `${this.app.lastItem?.uid}|${ec.axe}|${ec.pick}|${Object.keys(run.bosses).length}|${run.world.rev}|${Object.keys(heldOf(ec)).length}|${stationAt(run, p, (this.arg as { at?: [number, number] } | null)?.at)}`;
+      }
       case 'feats': return String(Object.keys(this.app.profile.ach).length);
       default: return '';
     }
@@ -178,6 +191,41 @@ export class UI {
     setTimeout(() => el.remove(), big ? 5200 : 3600);
   }
 
+  /** a pickup: +n of a material in the corner feed */
+  gained(m: string, n: number): void {
+    if (!(n > 0)) return;
+    let row = this.gainRows.get(m);
+    if (!row) {
+      while (this.gains.children.length >= 6) {
+        const old = this.gains.firstElementChild!;
+        for (const [k, r] of this.gainRows) if (r.el === old) {
+          clearTimeout(r.timer);
+          this.gainRows.delete(k);
+        }
+        old.remove();
+      }
+      const num = h('b');
+      const el = h('div', { class: 'gain' }, img(iconUrl(m), 16), num, h('span', { text: MAT[m]?.name ?? m }));
+      row = { el, num, n: 0, timer: 0 };
+      this.gainRows.set(m, row);
+    }
+    const r = row;
+    r.el.classList.remove('out', 'pop');
+    this.gains.appendChild(r.el); // the newest at the bottom
+    void r.el.offsetWidth;
+    r.el.classList.add('pop');
+    r.n += n;
+    r.num.textContent = `+${fmt(r.n)}`;
+    clearTimeout(r.timer);
+    r.timer = setTimeout(() => {
+      r.el.classList.add('out');
+      r.timer = setTimeout(() => {
+        r.el.remove();
+        this.gainRows.delete(m);
+      }, 450) as unknown as number;
+    }, 3500) as unknown as number;
+  }
+
   achievement(a: AchDef): void {
     while (this.achs.children.length >= 3) this.achs.firstChild!.remove();
     const el = this.achs.appendChild(h('div', { class: 'achpop' }, h('b', { text: `★ ${a.name}` }), h('span', { text: a.desc })));
@@ -205,11 +253,14 @@ export class UI {
     };
     // souls
     this.hud.appendChild(h('div', { id: 'h-souls', class: 'box' },
-      h('div', { class: 'row' }, img(iconUrl('souls'), 28), T(h('span', { class: 'n' }), () => fmt(run()?.souls ?? 0))),
+      h('div', { class: 'row' }, img(iconUrl('souls'), 28), T(h('span', { class: 'n' }), () => {
+        const r = run();
+        return fmt(r ? econOf(r, app.me?.id).souls : 0);
+      })),
       T(h('div', { class: 's' }), () => {
         const r = run();
         const p = app.me;
-        return r && p ? `+${fmt(sps(r))} a second · ${fmt(strikePower(r, p))} a strike` : '';
+        return r && p ? `+${fmt(sps(r, p.id))} a second · ${fmt(strikePower(r, p))} a strike` : '';
       })));
     // health and stamina
     const [hp, setHp] = bar('hp');
@@ -267,14 +318,26 @@ export class UI {
       T(h('div'), () => {
         const r = run();
         if (!r) return '';
-        return r.clean ? 'The Clean Stone: every soul is free. It gives without end.' : `The Cursed Soulstone: ${(stonePct(r) * 100).toFixed(2)}% broken`;
+        const ec = econOf(r, app.me?.id);
+        const own = r.split === 1 ? 'Your ' : 'The ';
+        return ec.clean ? `${own}Clean Stone: every soul is free. It gives without end.` : `${own}Cursed Soulstone: ${(stonePct(r, app.me?.id) * 100).toFixed(2)}% broken`;
       }), stone));
     L(() => {
       const r = run();
       const p = app.me;
-      const near = !!r && !!p && Math.hypot(p.x - C, p.y - C) < 9 && !this.panel;
+      const at = r && p ? stoneOf(r, p.id) : null;
+      const near = !!at && !!p && Math.hypot(p.x - at.x, p.y - at.y) < 9 && !this.panel;
       stoneBox.style.display = near ? '' : 'none';
-      if (r) setStone(stonePct(r));
+      if (r && near) setStone(stonePct(r, p!.id));
+    });
+    // co-op: the world waits while someone finishes a story scene
+    const waitBox = this.hud.appendChild(h('div', { id: 'h-wait', class: 'box', style: 'display:none', role: 'status' }));
+    L(() => {
+      const s = app.session;
+      const names = s && s.mode !== 'solo' && !app.cut.playing ? s.waiting() : [];
+      const t = names.length ? `Waiting for ${names.join(' and ')} to finish the story scene…` : '';
+      if (waitBox.textContent !== t) waitBox.textContent = t;
+      waitBox.style.display = t ? '' : 'none';
     });
     // right: minimap and menu buttons
     this.mini = h('canvas', { id: 'h-map', width: 132, height: 132, title: 'Map', click: () => this.toggle('map') });
@@ -294,9 +357,11 @@ export class UI {
       h('div', { id: 'h-btns' }, shopB, btn('craft', 'Craft', 'craft'), buildB, gearB, btn('feats', 'Feats', 'feats'), btn('menu', 'Menu', 'menu'))));
     L(() => {
       const r = run();
-      if (!r) return;
-      let can = pactReady(r) >= 0;
-      if (!can) for (const u of UPGRADES) if (!r.ups.includes(u.id) && upgradeUnlocked(r, u) && upCost(r, u) <= r.souls) {
+      const me = app.me;
+      if (!r || !me) return;
+      const ec = econOf(r, me.id);
+      let can = pactReady(r, me.id) >= 0;
+      if (!can) for (const u of UPGRADES) if (!ec.ups.includes(u.id) && upgradeUnlocked(r, u, me.id) && upCost(r, u, me.id) <= ec.souls) {
         can = true;
         break;
       }
@@ -345,8 +410,9 @@ export class UI {
       const r = run();
       const p = app.me;
       this.target = r && p && p.dead <= 0 && !this.panel && !app.build ? interactTarget(r, p) : null;
-      const near = !!r && !!p && !this.panel && !app.build && Math.hypot(p.x - C, p.y - C) <= B.stone.range && p.dead <= 0;
-      const rite = !!r && !this.target && r.king === 1 && !!r.clean && !r.ritual && !r.won && Object.keys(r.shrines).length >= 6 && !!p && Math.hypot(p.x - C, p.y - C) < 6;
+      const at = r && p ? stoneOf(r, p.id) : { x: C, y: C };
+      const near = !!r && !!p && !this.panel && !app.build && Math.hypot(p.x - at.x, p.y - at.y) <= B.stone.range && p.dead <= 0;
+      const rite = !!r && !this.target && r.king === 1 && kingMortal(r) && !r.ritual && !r.won && Object.keys(r.shrines).length >= 6 && !!p && Math.hypot(p.x - at.x, p.y - at.y) < 6;
       const s = this.target ? `${app.controls.label('interact')}|${this.target.label}` : rite ? `${app.controls.label('interact')}|Begin the banishing` : near ? `${app.controls.device === 'pad' ? 'RT' : 'Click'}|Strike the Soulstone` : '';
       if (s === prSig) return;
       prSig = s;
@@ -407,7 +473,7 @@ export class UI {
       if (net.textContent !== t) net.textContent = t;
       net.style.display = t ? '' : 'none';
     });
-    this.hud.append(this.toasts, this.achs);
+    this.hud.append(this.toasts, this.achs, this.gains);
   }
 
   private hintText(): string {
@@ -416,14 +482,15 @@ export class UI {
     const c = this.app.controls;
     if (!run || !p || run.universe > 1 || this.app.profile.universes > 0) return '';
     const pad = c.device === 'pad';
-    const has = (id: string): boolean => Object.values(run.world.pieces).some((x) => x.id === id);
-    if (run.earned < 15) return pad ? 'Walk up to the Cursed Soulstone with the left stick and press RT to strike it. Every strike frees souls.' : 'Walk up to the Cursed Soulstone (W A S D) and click it. Every strike frees souls.';
-    if (!(run.gens.sprite ?? 0) && run.earned < 400) return `Open the Soulstone shop (${c.label('shop')}) and buy a Chisel Sprite: it keeps breaking the stone for you.`;
-    if ((run.mats.wood0 ?? 0) + (run.mats.stone ?? 0) < 4 && !has('bench')) return 'Punch trees and rocks to gather wood and stone. Bushes give berries.';
+    const has = (id: string): boolean => Object.values(run.world.pieces).some((x) => x.id === id && mayUse(run, p.id, x));
+    const ec = econOf(run, p.id);
+    if (ec.earned < 15) return pad ? 'Walk up to the Cursed Soulstone with the left stick and press RT to strike it. Every strike frees souls.' : 'Walk up to the Cursed Soulstone (W A S D) and click it. Every strike frees souls.';
+    if (!(ec.gens.sprite ?? 0) && ec.earned < 400) return `Open the Soulstone shop (${c.label('shop')}) and buy a Chisel Sprite: it keeps breaking the stone for you.`;
+    if ((ec.mats.wood0 ?? 0) + (ec.mats.stone ?? 0) < 4 && !has('bench')) return 'Punch trees and rocks to gather wood and stone. Bushes give berries.';
     if (!has('bench')) return `Press ${c.label('build')} to build. Put a Workbench near the Soulstone.`;
     if (!p.eq.weapon && !p.bag.length) return `Stand by the Workbench and press ${c.label('craft')} to craft your first weapon. Every piece rolls its own stats.`;
     if (!p.eq.weapon) return `Press ${c.label('gear')} and put on what you made.`;
-    if (!run.axe) return 'Craft an axe and a pickaxe at the Workbench: better tools open up better trees and ore.';
+    if (!ec.axe) return 'Craft an axe and a pickaxe at the Workbench: better tools open up better trees and ore.';
     if (!has('bed') && run.t < 1500) return 'Build a Bed so you wake up at home, and a Campfire to heal and keep the dark back.';
     if (run.hunt < 0.03 && run.t > 240 && run.t < 420) return 'The bar at the top is the Hollow King hunting you. When he arrives, you cannot hurt him. Not yet.';
     return '';
