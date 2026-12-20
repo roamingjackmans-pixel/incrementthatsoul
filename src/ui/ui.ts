@@ -1,0 +1,478 @@
+// The screen furniture: the always-on HUD, and one menu window at a time over the world.
+import type { App } from '../app';
+import { B } from '../data/balance';
+import { BIOMES } from '../data/biomes';
+import type { AchDef } from '../data/achievements';
+import { DIFFS, PACTS, UPGRADES } from '../data/economy';
+import { ENEMY } from '../data/enemies';
+import { BASE, WEAPONS } from '../data/items';
+import { MAT } from '../data/biomes';
+import { UNIVERSE_NAMES } from '../data/story';
+import { pactReady, sps, stonePct, strikePower, upCost, upgradeUnlocked } from '../core/economy';
+import { playerStats } from '../core/mods';
+import { interactTarget, type Target } from '../core/sim';
+import type { Run } from '../core/types';
+import { C, biomeAt, clock } from '../core/world';
+import type { Press } from '../game/input';
+import { iconUrl } from '../render/actors';
+import { fmt } from '../render/text';
+import { bar, clear, focusFirst, h, hideTip, img, navigate, pressFocused, resetLive, runLive, setLive } from './dom';
+import { drawMini } from './map';
+import { PANELS, buildBar } from './panels';
+import { MENUS } from './menus';
+
+export type PanelName = keyof typeof PANELS | keyof typeof MENUS;
+
+export function win(ui: UI, title: string, cls: string, body: (Node | null | false)[], opts: { noClose?: boolean; head?: Node[] } = {}): HTMLElement {
+  return h('div', { class: `win panel ${cls}`, role: 'dialog', 'aria-label': title },
+    h('header', null, h('h2', { text: title }), ...(opts.head ?? []), opts.noClose ? null : h('button', { class: 'x small', text: '✕', 'aria-label': 'Close', click: () => ui.back() })),
+    h('div', { class: 'body' }, ...body.filter((x): x is Node => !!x)));
+}
+
+export class UI {
+  root: HTMLElement;
+  private hud: HTMLElement;
+  private scrim: HTMLElement;
+  private bbar: HTMLElement | null = null;
+  panel: PanelName | '' = '';
+  arg: unknown = null;
+  /** what each menu remembers between openings (tabs, filters) */
+  state: Record<string, unknown> = {};
+  private lives: (() => void)[] = [];
+  private hudLives: (() => void)[] = [];
+  private acc = 0;
+  private mapAcc = 0;
+  private toasts: HTMLElement;
+  private achs: HTMLElement;
+  private mini!: HTMLCanvasElement;
+  target: Target | null = null;
+  private sig = '';
+
+  constructor(private app: App, parent: HTMLElement) {
+    this.root = parent.appendChild(h('div', { id: 'ui' }));
+    this.hud = this.root.appendChild(h('div', { id: 'hud' }));
+    this.toasts = h('div', { id: 'h-toasts' });
+    this.achs = h('div', { id: 'h-ach' });
+    this.scrim = this.root.appendChild(h('div', { id: 'scrim', style: 'display:none' }));
+    this.scrim.addEventListener('mousedown', (e) => {
+      if (e.target === this.scrim && this.panel && !MENUS_MODAL.has(this.panel)) this.back();
+    });
+    this.buildHud();
+  }
+
+  // ---------------------------------------------------------------- windows
+
+  open(name: PanelName, arg: unknown = null): void {
+    hideTip();
+    this.panel = name;
+    this.arg = arg;
+    this.render();
+    this.app.controls.uiOpen = true;
+    this.app.onPanel();
+    focusFirst(this.scrim);
+  }
+
+  /** leave a window: back to the world, or to the title when there is no world */
+  back(): void {
+    if (this.app.session) this.close();
+    else this.open('title');
+  }
+
+  toggle(name: PanelName): void {
+    if (this.panel === name) this.close();
+    else this.open(name);
+  }
+
+  close(): void {
+    if (!this.panel) return;
+    hideTip();
+    this.panel = '';
+    this.lives = [];
+    clear(this.scrim);
+    this.scrim.style.display = 'none';
+    this.app.controls.uiOpen = false;
+    this.app.onPanel();
+    (document.activeElement as HTMLElement | null)?.blur();
+  }
+
+  /** build the open window again (after something in it changed), keeping the scroll and the focused button */
+  refresh(): void {
+    if (!this.panel) return;
+    const body = this.scrim.querySelector('.body');
+    const top = body?.scrollTop ?? 0;
+    const foc = document.activeElement as HTMLElement | null;
+    const fk = foc?.dataset.k;
+    const fi = foc && this.scrim.contains(foc) ? [...this.scrim.querySelectorAll('button,input,select')].indexOf(foc) : -1;
+    this.render();
+    const nb = this.scrim.querySelector('.body');
+    if (nb) nb.scrollTop = top;
+    const again = fk ? this.scrim.querySelector<HTMLElement>(`[data-k="${fk}"]`) : null;
+    const byIndex = fi >= 0 ? (this.scrim.querySelectorAll<HTMLElement>('button,input,select')[fi] ?? null) : null;
+    const el = again ?? byIndex;
+    if (el && !(el as HTMLButtonElement).disabled) el.focus({ preventScroll: true });
+    else if (fi >= 0) focusFirst(this.scrim);
+  }
+
+  private render(): void {
+    const name = this.panel;
+    if (!name) return;
+    const make = (PANELS as Record<string, PanelFn>)[name] ?? (MENUS as Record<string, PanelFn>)[name];
+    const keep = resetLive();
+    clear(this.scrim);
+    this.scrim.className = MENUS_SOLID.has(name) ? 'solid' : '';
+    this.scrim.style.display = 'flex';
+    this.scrim.appendChild(make!(this, this.app, this.arg));
+    this.lives = resetLive();
+    setLive(keep);
+    this.sig = this.signature();
+  }
+
+  /** when this changes, the open window is rebuilt (something was bought, crafted, placed...) */
+  private signature(): string {
+    const run = this.app.run;
+    const p = this.app.me;
+    if (!run || !p) return '';
+    switch (this.panel) {
+      case 'shop': return `${run.ups.length}|${run.pacts.length}|${pactReady(run)}|${UPGRADES.reduce((a, u) => a + (upgradeUnlocked(run, u) ? 1 : 0), 0)}|${Object.keys(run.gens).length}`;
+      case 'gear': return `${p.bag.length}|${p.bag.map((i) => i.uid + (i.k ?? 0) + i.l * 7 + i.q).join()}|${Object.values(p.eq).map((i) => (i ? i.uid + i.l : 0)).join()}|${p.food.length}`;
+      case 'craft': return `${this.app.lastItem?.uid}|${run.axe}|${run.pick}|${Object.keys(run.bosses).length}|${run.world.rev}`;
+      case 'feats': return String(Object.keys(this.app.profile.ach).length);
+      default: return '';
+    }
+  }
+
+  // ---------------------------------------------------------------- controller / keys in menus
+
+  /** returns true when the press was used by a menu */
+  press(p: Press): boolean {
+    if (!this.panel) return false;
+    const dir = p === 'ui:up' ? 'up' : p === 'ui:down' ? 'down' : p === 'ui:left' ? 'left' : p === 'ui:right' ? 'right' : null;
+    if (dir) navigate(this.scrim, dir);
+    else if (p === 'ui:ok') pressFocused();
+    else if (p === 'ui:tabL' || p === 'ui:tabR') {
+      const tabs = [...this.scrim.querySelectorAll<HTMLButtonElement>('.tabs button')];
+      const i = tabs.findIndex((t) => t.classList.contains('on'));
+      const n = tabs[(i + (p === 'ui:tabR' ? 1 : tabs.length - 1)) % Math.max(1, tabs.length)];
+      n?.click();
+    } else if (p === 'back' || p === 'menu') {
+      if (!MENUS_MODAL.has(this.panel)) this.back();
+      else this.scrim.querySelector<HTMLElement>('[data-back]')?.click();
+    } else if (p === this.panel) this.back();
+    else if (p === 'shop' || p === 'craft' || p === 'gear' || p === 'map' || p === 'feats') {
+      if (!MENUS_MODAL.has(this.panel) && this.app.run) this.open(p);
+    }
+    return true;
+  }
+
+  // ---------------------------------------------------------------- pop-ups
+
+  toast(msg: string, big = false): void {
+    while (this.toasts.children.length >= 4) this.toasts.firstChild!.remove();
+    const el = this.toasts.appendChild(h('div', { class: big ? 'toast big' : 'toast', text: msg, role: 'status' }));
+    setTimeout(() => el.remove(), big ? 5200 : 3600);
+  }
+
+  achievement(a: AchDef): void {
+    while (this.achs.children.length >= 3) this.achs.firstChild!.remove();
+    const el = this.achs.appendChild(h('div', { class: 'achpop' }, h('b', { text: `★ ${a.name}` }), h('span', { text: a.desc })));
+    setTimeout(() => el.remove(), 5200);
+  }
+
+  // ---------------------------------------------------------------- the HUD
+
+  private buildHud(): void {
+    const app = this.app;
+    const run = (): Run | null => app.run;
+    const L = (fn: () => void): void => {
+      this.hudLives.push(fn);
+    };
+    const T = (el: HTMLElement, fn: () => string): HTMLElement => {
+      let last = '';
+      L(() => {
+        const s = fn();
+        if (s !== last) {
+          last = s;
+          el.textContent = s;
+        }
+      });
+      return el;
+    };
+    // souls
+    this.hud.appendChild(h('div', { id: 'h-souls', class: 'box' },
+      h('div', { class: 'row' }, img(iconUrl('souls'), 28), T(h('span', { class: 'n' }), () => fmt(run()?.souls ?? 0))),
+      T(h('div', { class: 's' }), () => {
+        const r = run();
+        const p = app.me;
+        return r && p ? `+${fmt(sps(r))} a second · ${fmt(strikePower(r, p))} a strike` : '';
+      })));
+    // health and stamina
+    const [hp, setHp] = bar('hp');
+    const [st, setSt] = bar('st');
+    const hpT = h('span');
+    this.hud.appendChild(h('div', { id: 'h-vitals', class: 'box' }, h('div', { class: 'lab' }, h('span', { text: 'Health' }), hpT), hp, st));
+    L(() => {
+      const r = run();
+      const p = app.me;
+      if (!r || !p) return;
+      const s = playerStats(r, p);
+      setHp(p.hp / s.maxHp);
+      setSt(p.st / s.maxSt);
+      const t = `${fmt(Math.max(0, Math.ceil(p.hp)))} / ${fmt(Math.round(s.maxHp))}`;
+      if (hpT.textContent !== t) hpT.textContent = t;
+    });
+    const buffs = this.hud.appendChild(h('div', { id: 'h-buffs' }));
+    let buffSig = '';
+    L(() => {
+      const p = app.me;
+      const s = p ? p.food.map((f) => `${f[0]}:${Math.ceil(f[1] / 10)}`).join() : '';
+      if (s === buffSig) return;
+      buffSig = s;
+      clear(buffs);
+      for (const f of p?.food ?? []) buffs.appendChild(h('span', null, img(iconUrl(f[0]), 16), ` ${MAT[f[0]]?.name ?? f[0]} ${Math.ceil(f[1] / 60)}m`));
+    });
+    // the hunt
+    const [hunt, setHunt] = bar('hunt');
+    this.hud.appendChild(h('div', { id: 'h-top', class: 'box' },
+      h('div', { class: 't' },
+        T(h('span'), () => {
+          const r = run();
+          return r ? `${UNIVERSE_NAMES[Math.min(UNIVERSE_NAMES.length - 1, r.universe - 1)] ?? 'Universe ' + r.universe} · ${DIFFS[r.diff]?.name ?? ''}` : '';
+        }),
+        T(h('span'), () => {
+          const r = run();
+          if (!r) return '';
+          const c = clock(r.t, r.dayOff);
+          const day = Math.floor((r.t + r.dayOff) / B.day.len) + 1;
+          return `Day ${day} · ${c < 0.08 ? 'Dawn' : c < 0.5 ? 'Day' : c < B.day.nightFrom ? 'Dusk' : c < B.day.nightTo ? 'Night' : 'Dawn'}`;
+        })),
+      hunt,
+      T(h('div', { class: 't', style: 'justify-content:center;margin-top:3px' }), () => {
+        const r = run();
+        if (!r) return '';
+        if (r.won) return 'The Hollow King is gone.';
+        if (r.king === 1) return r.clean ? 'HE IS HERE, AND HE CAN BLEED.' : 'HE IS HERE. HE CANNOT BE HURT. RUN.';
+        return `The Hollow King is ${(r.hunt * 100).toFixed(1)}% of the way to finding you`;
+      })));
+    L(() => setHunt(run()?.won ? 0 : (run()?.hunt ?? 0)));
+    // the Soulstone, when you stand by it
+    const [stone, setStone] = bar('stone');
+    const stoneBox = this.hud.appendChild(h('div', { id: 'h-stone', class: 'box' },
+      T(h('div'), () => {
+        const r = run();
+        if (!r) return '';
+        return r.clean ? 'The Clean Stone: every soul is free. It gives without end.' : `The Cursed Soulstone: ${(stonePct(r) * 100).toFixed(2)}% broken`;
+      }), stone));
+    L(() => {
+      const r = run();
+      const p = app.me;
+      const near = !!r && !!p && Math.hypot(p.x - C, p.y - C) < 9 && !this.panel;
+      stoneBox.style.display = near ? '' : 'none';
+      if (r) setStone(stonePct(r));
+    });
+    // right: minimap and menu buttons
+    this.mini = h('canvas', { id: 'h-map', width: 132, height: 132, title: 'Map', click: () => this.toggle('map') });
+    const btn = (name: PanelName, label: string, press: Press): HTMLButtonElement => {
+      const k = h('span', { class: 'k' });
+      const b = h('button', { click: () => this.toggle(name), 'aria-label': label }, label, k);
+      L(() => {
+        const s = app.controls.label(press);
+        if (k.textContent !== s) k.textContent = s;
+      });
+      return b;
+    };
+    const shopB = btn('shop', 'Soulstone', 'shop');
+    const gearB = btn('gear', 'Gear', 'gear');
+    const buildB = h('button', { click: () => app.toggleBuild(), 'aria-label': 'Build' }, 'Build', h('span', { class: 'k', text: 'B' }));
+    this.hud.appendChild(h('div', { id: 'h-right' }, this.mini,
+      h('div', { id: 'h-btns' }, shopB, btn('craft', 'Craft', 'craft'), buildB, gearB, btn('feats', 'Feats', 'feats'), btn('menu', 'Menu', 'menu'))));
+    L(() => {
+      const r = run();
+      if (!r) return;
+      let can = pactReady(r) >= 0;
+      if (!can) for (const u of UPGRADES) if (!r.ups.includes(u.id) && upgradeUnlocked(r, u) && upCost(r, u) <= r.souls) {
+        can = true;
+        break;
+      }
+      shopB.classList.toggle('ping', can);
+      gearB.classList.toggle('ping', app.newItems > 0);
+    });
+    // bottom: skill, potion, roll
+    const [cdS, setCdS] = bar('cd');
+    const [cdP, setCdP] = bar('cd');
+    const skIcon = img(iconUrl('souls'), 32);
+    const skName = h('div');
+    const potN = h('div');
+    const potIcon = img(iconUrl('potion0'), 32);
+    this.hud.appendChild(h('div', { id: 'h-bottom' },
+      h('div', { class: 'slot box' }, skIcon, skName, cdS, T(h('div', { class: 'dim' }), () => app.controls.label('skill') || 'F')),
+      h('div', { class: 'slot box' }, potIcon, potN, cdP, T(h('div', { class: 'dim' }), () => app.controls.label('potion'))),
+      h('div', { class: 'slot box' }, h('div', { style: 'font-size:1.4rem;line-height:32px', text: '↯' }), h('div', { text: 'Roll' }), h('div', { style: 'height:5px' }), T(h('div', { class: 'dim' }), () => app.controls.label('dodge')))));
+    let skSig = '';
+    L(() => {
+      const r = run();
+      const p = app.me;
+      if (!r || !p) return;
+      const s = playerStats(r, p);
+      setCdS(1 - p.scd / Math.max(0.1, s.weapon.skill.cd));
+      setCdP(1 - p.pcd / B.player.potionCd);
+      const wid = p.eq.weapon?.b ?? 'fist';
+      let pt = -1;
+      let pn = 0;
+      for (let t = 5; t >= 0; t--) if ((r.mats[`potion${t}`] ?? 0) > 0) {
+        if (pt < 0) pt = t;
+        pn += r.mats[`potion${t}`]!;
+      }
+      const sig = `${wid}|${pt}|${pn}`;
+      if (sig === skSig) return;
+      skSig = sig;
+      skIcon.src = p.eq.weapon ? iconUrl(wid) : iconUrl('souls');
+      skName.textContent = WEAPONS[s.weapon.kind].skill.name;
+      potIcon.src = iconUrl(`potion${Math.max(0, pt)}`);
+      potIcon.style.opacity = pn ? '1' : '0.35';
+      potN.textContent = pn ? `Potion ×${pn}` : 'No potions';
+    });
+    // interact prompt
+    const prompt = this.hud.appendChild(h('div', { id: 'h-prompt', class: 'box', style: 'display:none' }));
+    let prSig = '';
+    L(() => {
+      const r = run();
+      const p = app.me;
+      this.target = r && p && p.dead <= 0 && !this.panel && !app.build ? interactTarget(r, p) : null;
+      const near = !!r && !!p && !this.panel && !app.build && Math.hypot(p.x - C, p.y - C) <= B.stone.range && p.dead <= 0;
+      const s = this.target ? `${app.controls.label('interact')}|${this.target.label}` : near ? `${app.controls.device === 'pad' ? 'RT' : 'Click'}|Strike the Soulstone` : '';
+      if (s === prSig) return;
+      prSig = s;
+      clear(prompt);
+      prompt.style.display = s ? '' : 'none';
+      if (s) {
+        const [k, label] = s.split('|');
+        prompt.append(h('kbd', { text: k! }), label!);
+      }
+    });
+    // boss bar
+    const [boss, setBoss] = bar('boss');
+    const bossName = h('div');
+    const bossBox = this.hud.appendChild(h('div', { id: 'h-boss', class: 'box' }, bossName, boss));
+    L(() => {
+      const r = run();
+      const p = app.me;
+      let best = null;
+      if (r && p) for (const e of r.enemies) if (e.boss && e.s !== 0 && e.hp > 0 && Math.hypot(e.x - p.x, e.y - p.y) < 34) best = e;
+      bossBox.style.display = best ? '' : 'none';
+      if (best) {
+        setBoss(best.hp / best.mhp);
+        const n = ENEMY[best.k]?.name ?? '';
+        if (bossName.textContent !== n) bossName.textContent = n;
+      }
+    });
+    // party
+    const party = this.hud.appendChild(h('div', { id: 'h-party' }));
+    let partySig = '';
+    L(() => {
+      const r = run();
+      if (!r) return;
+      const others = Object.values(r.players).filter((q) => q.on && q.id !== app.meId);
+      const sig = others.map((q) => `${q.id}:${Math.round(q.hp)}:${q.dead > 0 ? 1 : 0}`).join();
+      if (sig === partySig) return;
+      partySig = sig;
+      clear(party);
+      for (const q of others) {
+        const [b, set] = bar('hp');
+        set(q.hp / playerStats(r, q).maxHp);
+        party.appendChild(h('div', { class: 'box row' }, h('span', { text: q.dead > 0 ? `${q.name} (down)` : q.name }), b));
+      }
+    });
+    // hints for new players
+    const hint = this.hud.appendChild(h('div', { id: 'h-hint', class: 'box' }));
+    let hintSig = '';
+    L(() => {
+      const s = !this.panel && !app.build && app.profile.settings.hints ? this.hintText() : '';
+      if (s === hintSig) return;
+      hintSig = s;
+      hint.textContent = s;
+      hint.style.display = s ? '' : 'none';
+    });
+    const net = this.hud.appendChild(h('div', { id: 'h-net', class: 'box' }));
+    L(() => {
+      const s = app.session;
+      const t = !s ? '' : s.closed ? s.closed : !s.ready ? 'Stepping into your friend’s world…' : s.hostAway ? 'The host’s connection dropped. Waiting for them to come back…' : app.me && app.me.dead > 0 ? `You fell. Waking in ${Math.ceil(app.me.dead)}…` : '';
+      if (net.textContent !== t) net.textContent = t;
+      net.style.display = t ? '' : 'none';
+    });
+    this.hud.append(this.toasts, this.achs);
+  }
+
+  private hintText(): string {
+    const run = this.app.run;
+    const p = this.app.me;
+    const c = this.app.controls;
+    if (!run || !p || run.universe > 1 || this.app.profile.universes > 0) return '';
+    const pad = c.device === 'pad';
+    const has = (id: string): boolean => Object.values(run.world.pieces).some((x) => x.id === id);
+    if (run.earned < 15) return pad ? 'Walk up to the Cursed Soulstone with the left stick and press RT to strike it. Every strike frees souls.' : 'Walk up to the Cursed Soulstone (W A S D) and click it. Every strike frees souls.';
+    if (!(run.gens.sprite ?? 0) && run.earned < 400) return `Open the Soulstone shop (${c.label('shop')}) and buy a Chisel Sprite: it keeps breaking the stone for you.`;
+    if ((run.mats.wood0 ?? 0) + (run.mats.stone ?? 0) < 4 && !has('bench')) return 'Punch trees and rocks to gather wood and stone. Bushes give berries.';
+    if (!has('bench')) return `Press ${c.label('build')} to build. Put a Workbench near the Soulstone.`;
+    if (!p.eq.weapon && !p.bag.length) return `Stand by the Workbench and press ${c.label('craft')} to craft your first weapon. Every piece rolls its own stats.`;
+    if (!p.eq.weapon) return `Press ${c.label('gear')} and put on what you made.`;
+    if (!run.axe) return 'Craft an axe and a pickaxe at the Workbench: better tools open up better trees and ore.';
+    if (!has('bed') && run.t < 1500) return 'Build a Bed so you wake up at home, and a Campfire to heal and keep the dark back.';
+    if (run.hunt < 0.03 && run.t > 240 && run.t < 420) return 'The bar at the top is the Hollow King hunting you. When he arrives, you cannot hurt him. Not yet.';
+    return '';
+  }
+
+  // ---------------------------------------------------------------- per frame
+
+  frame(dt: number, time: number): void {
+    const app = this.app;
+    const playing = !!app.run && !!app.session;
+    this.hud.style.display = playing && !MENUS_SOLID.has(this.panel) ? '' : 'none';
+    if (!playing) {
+      if (this.bbar) {
+        this.bbar.remove();
+        this.bbar = null;
+      }
+    } else runLive(this.hudLives);
+    this.acc += dt;
+    if (this.acc >= 0.2) {
+      this.acc = 0;
+      if (this.panel) {
+        if (this.signature() !== this.sig) this.refresh();
+        else runLive(this.lives);
+      }
+      // the build bar shows while build mode is on
+      if (playing && app.build && !this.panel) {
+        if (!this.bbar || this.bbar.dataset.sig !== app.buildSig()) {
+          this.bbar?.remove();
+          this.bbar = this.root.appendChild(buildBar(this, app));
+          this.bbar.dataset.sig = app.buildSig();
+        }
+      } else if (this.bbar) {
+        this.bbar.remove();
+        this.bbar = null;
+      }
+    }
+    this.mapAcc += dt;
+    if (playing && this.mapAcc > 0.25 && app.run && app.me) {
+      this.mapAcc = 0;
+      drawMini(this.mini, app.run, app.meId, time, app.me.x, app.me.y);
+    }
+  }
+
+  /** where you are standing, for the music and the land name */
+  biome(): number {
+    const r = this.app.run;
+    const p = this.app.me;
+    return r && p ? Math.min(5, biomeAt(r.world.seed, Math.floor(p.x), Math.floor(p.y))) : 0;
+  }
+  biomeName(): string {
+    return BIOMES[this.biome()]!.name;
+  }
+}
+
+export type PanelFn = (ui: UI, app: App, arg: unknown) => HTMLElement;
+/** windows that must be answered (no click-away, no closing with the menu key) */
+const MENUS_MODAL = new Set<string>(['title', 'newgame', 'ascend', 'win', 'choose', 'caught']);
+/** windows that hide the world behind them */
+const MENUS_SOLID = new Set<string>(['ascend']);
+export { BASE, PACTS };

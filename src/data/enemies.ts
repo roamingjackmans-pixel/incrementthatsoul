@@ -1,0 +1,156 @@
+// Enemies are data: a body shape, colours, stats relative to their land, and a list of telegraphed attacks.
+// The simulation (src/core/sim.ts) only knows attack kinds, never an enemy id.
+
+export type Arch = 'blob' | 'quad' | 'biped' | 'bat' | 'plant' | 'ghost' | 'spider' | 'golem' | 'serpent' | 'caster' | 'king';
+
+export interface Atk {
+  /** melee: hit in front · slam: circle at the target · shot: projectiles · nova: ring of projectiles ·
+   *  charge: dash through · summon: call helpers · leap: jump to the target and slam */
+  k: 'melee' | 'slam' | 'shot' | 'nova' | 'charge' | 'summon' | 'leap';
+  /** seconds between uses */
+  cd: number;
+  /** used when the target is within this many tiles */
+  range: number;
+  /** wind-up (the telegraph) and recovery, seconds */
+  wind: number;
+  rec: number;
+  /** hit radius, tiles */
+  r: number;
+  /** damage multiplier */
+  dm: number;
+  n?: number;
+  spread?: number;
+  spd?: number;
+  sum?: string;
+  /** only below this share of health (boss phases) */
+  below?: number;
+}
+
+export interface EnemyDef {
+  id: string;
+  name: string;
+  arch: Arch;
+  /** main, dark, light, accent (eyes / glow) */
+  pal: [string, string, string, string];
+  /** sprite size multiplier */
+  size: number;
+  hp: number;
+  dmg: number;
+  spd: number;
+  souls: number;
+  aggro: number;
+  atks: Atk[];
+  /** [material, chance, most] */
+  drops: [string, number, number][];
+  fly?: 1;
+  /** glows in the dark */
+  glow?: string;
+  /** keeps its distance */
+  kite?: 1;
+  boss?: 1;
+  /** a person, not a monster: never attacks and cannot be hurt */
+  npc?: 1;
+  /** hit radius in tiles */
+  rad?: number;
+  /** land tier it belongs to (set below) */
+  tier: number;
+}
+
+const melee = (dm = 1, cd = 1.2, wind = 0.45, r = 1.1): Atk => ({ k: 'melee', cd, range: 1.4, wind, rec: 0.35, r, dm });
+const slam = (dm = 1.4, cd = 4, wind = 0.9, r = 2.2, range = 5): Atk => ({ k: 'slam', cd, range, wind, rec: 0.6, r, dm });
+const shot = (dm = 0.8, cd = 2.2, n = 1, spread = 0, spd = 9, range = 9): Atk => ({ k: 'shot', cd, range, wind: 0.5, rec: 0.3, r: 0.3, dm, n, spread, spd });
+const nova = (dm = 0.7, cd = 6, n = 10, spd = 7): Atk => ({ k: 'nova', cd, range: 7, wind: 0.8, rec: 0.5, r: 0.3, dm, n, spd });
+const charge = (dm = 1.3, cd = 5, spd = 15): Atk => ({ k: 'charge', cd, range: 8, wind: 0.7, rec: 0.7, r: 0.9, dm, spd });
+const summon = (sum: string, n = 2, cd = 12): Atk => ({ k: 'summon', cd, range: 12, wind: 1, rec: 0.6, r: 0, dm: 0, n, sum });
+const leap = (dm = 1.5, cd = 6, r = 2.4): Atk => ({ k: 'leap', cd, range: 9, wind: 0.8, rec: 0.7, r, dm });
+const phase = (a: Atk, below: number): Atk => ({ ...a, below });
+
+type Row = Omit<EnemyDef, 'tier'>;
+const land = (tier: number, rows: Row[]): EnemyDef[] => rows.map((r) => ({ ...r, tier }));
+const a = (t: number): string => `dropA${t}`;
+const b = (t: number): string => `dropB${t}`;
+
+export const ENEMIES: EnemyDef[] = [
+  ...land(0, [
+    { id: 'slime', name: 'Dew Slime', arch: 'blob', pal: ['#63d06a', '#38a252', '#b4f59a', '#ffffff'], size: 1, hp: 1, dmg: 0.8, spd: 2.4, souls: 1, aggro: 7, atks: [melee(1, 1.4, 0.5)], drops: [[a(0), 0.7, 2]] },
+    { id: 'boar', name: 'Thistle Boar', arch: 'quad', pal: ['#9a6a45', '#6b452b', '#c9966a', '#fff3d0'], size: 1.1, hp: 1.5, dmg: 1.1, spd: 3.4, souls: 1.5, aggro: 8, atks: [charge(1.3, 4.5, 13), melee(0.9)], drops: [[b(0), 0.8, 2]] },
+    { id: 'sprout', name: 'Spitting Sprout', arch: 'plant', pal: ['#4aa54a', '#2f7a3c', '#9ad765', '#ff5a7a'], size: 1, hp: 0.8, dmg: 0.9, spd: 0, souls: 1.2, aggro: 9, atks: [shot(0.9, 2.2, 1, 0, 8)], drops: [['herb0', 0.8, 2]] },
+    { id: 'crow', name: 'Graveyard Crow', arch: 'bat', pal: ['#3a3550', '#1f1b30', '#5d5880', '#ffd84a'], size: 0.9, hp: 0.6, dmg: 0.8, spd: 4.6, souls: 1, aggro: 9, fly: 1, atks: [melee(0.8, 1.1, 0.35)], drops: [[b(0), 0.4, 1]] },
+    { id: 'wisp', name: 'Lost Wisp', arch: 'ghost', pal: ['#bfe9ff', '#7fb6d9', '#ffffff', '#3a6f8a'], size: 0.9, hp: 0.9, dmg: 1, spd: 3, souls: 2.2, aggro: 9, fly: 1, glow: '170,230,255', atks: [shot(1, 2.6, 1, 0, 7)], drops: [['shard', 0.25, 1]] },
+    { id: 'bramblehide', name: 'Old Bramblehide', arch: 'quad', pal: ['#6b5a3a', '#40351f', '#9c8a5a', '#ff3a4a'], size: 2.4, hp: 1, dmg: 1, spd: 3, souls: 1, aggro: 14, boss: 1, rad: 1.1,
+      atks: [charge(1.3, 5, 14), slam(1.2, 6, 1, 2.6), phase(summon('boar', 2, 14), 0.6), phase(nova(0.7, 7, 12, 7), 0.4), melee(1, 1.4, 0.5, 1.6)], drops: [['trophy0', 1, 1]] },
+  ]),
+  ...land(1, [
+    { id: 'wolf', name: 'Whisper Wolf', arch: 'quad', pal: ['#77808c', '#4a525e', '#aab3c0', '#ffe27a'], size: 1.1, hp: 1, dmg: 1.1, spd: 4.4, souls: 1.2, aggro: 10, atks: [leap(1.1, 4, 1.4), melee(1, 1)], drops: [[a(1), 0.7, 2]] },
+    { id: 'spider', name: 'Hush Spider', arch: 'spider', pal: ['#3d3347', '#221b2a', '#6a5a7a', '#ff4a5a'], size: 1, hp: 0.9, dmg: 0.9, spd: 3.6, souls: 1.2, aggro: 9, atks: [shot(0.8, 2.4, 1, 0, 9), melee(1)], drops: [[b(1), 0.8, 2]] },
+    { id: 'treant', name: 'Rootbound', arch: 'golem', pal: ['#5b4a30', '#3a2e1c', '#8a7448', '#9ad765'], size: 1.5, hp: 2.4, dmg: 1.5, spd: 1.8, souls: 2.4, aggro: 7, atks: [slam(1.4, 3.5, 1, 2.2, 3)], drops: [['wood1', 1, 4], ['herb1', 0.5, 2]] },
+    { id: 'bandit', name: 'Hollow-eyed Woodsman', arch: 'biped', pal: ['#6d7a4a', '#3f4a33', '#b9a9a4', '#ff2a3a'], size: 1, hp: 1.2, dmg: 1.2, spd: 3.4, souls: 1.5, aggro: 9, atks: [melee(1.1, 1.1), shot(0.8, 4, 1, 0, 11, 7)], drops: [[a(1), 0.3, 1], [b(1), 0.3, 1], ['ore1', 0.3, 2]] },
+    { id: 'shade', name: 'Whispering Shade', arch: 'ghost', pal: ['#4a3f6a', '#2a2344', '#7d70a8', '#e6a6ff'], size: 1, hp: 1, dmg: 1.2, spd: 3.6, souls: 2.4, aggro: 10, fly: 1, glow: '200,150,255', atks: [shot(1, 2.4, 3, 0.5, 7)], drops: [['shard', 0.35, 1]] },
+    { id: 'weaver', name: 'Mother Weaver', arch: 'spider', pal: ['#2e2438', '#17111e', '#5a4a6e', '#ff2a4a'], size: 2.6, hp: 1, dmg: 1, spd: 3.2, souls: 1, aggro: 14, boss: 1, rad: 1.2,
+      atks: [shot(0.8, 2.4, 5, 0.9, 9), leap(1.3, 6, 2.6), summon('spider', 3, 12), phase(nova(0.7, 6, 16, 8), 0.5), melee(1.1, 1.2, 0.45, 1.7)], drops: [['trophy1', 1, 1]] },
+  ]),
+  ...land(2, [
+    { id: 'ooze', name: 'Sorrow Ooze', arch: 'blob', pal: ['#5a6f4a', '#3a4a30', '#8aa070', '#d7ff9a'], size: 1.4, hp: 1.6, dmg: 1, spd: 2.2, souls: 1.4, aggro: 7, atks: [slam(1.1, 3.4, 0.8, 1.8, 2.5), melee(1)], drops: [[a(2), 0.8, 2]] },
+    { id: 'drowned', name: 'The Drowned', arch: 'biped', pal: ['#5f7f78', '#3a524c', '#9fbfb6', '#bff3ff'], size: 1, hp: 1.2, dmg: 1.2, spd: 3, souls: 1.3, aggro: 9, atks: [melee(1.2, 1.2, 0.5)], drops: [[b(2), 0.8, 2]] },
+    { id: 'leech', name: 'Mire Leech', arch: 'serpent', pal: ['#6a3a4a', '#40202c', '#a8607a', '#ffd0d8'], size: 1, hp: 0.8, dmg: 1.3, spd: 4.4, souls: 1.1, aggro: 8, atks: [melee(1, 0.9, 0.35), charge(1.2, 5, 14)], drops: [[a(2), 0.4, 1], ['herb2', 0.4, 1]] },
+    { id: 'witch', name: 'Bell Witch', arch: 'caster', pal: ['#4a3a5a', '#2a2036', '#7d6a96', '#9bffb0'], size: 1.05, hp: 1, dmg: 1.2, spd: 2.8, souls: 2, aggro: 10, kite: 1, atks: [nova(0.8, 5, 8, 6), shot(1, 2.2, 1, 0, 9)], drops: [['herb2', 0.8, 3], ['shard', 0.3, 1]] },
+    { id: 'bogwraith', name: 'Bog Wraith', arch: 'ghost', pal: ['#5f8a70', '#34503f', '#a6d6b6', '#eaffd0'], size: 1.1, hp: 1.1, dmg: 1.3, spd: 3.8, souls: 2.5, aggro: 10, fly: 1, glow: '150,255,190', atks: [charge(1.2, 4, 12), shot(0.9, 3, 2, 0.4, 8)], drops: [['shard', 0.4, 1]] },
+    { id: 'bellkeeper', name: 'The Bellkeeper', arch: 'caster', pal: ['#3d4a48', '#1f2a28', '#7f9a94', '#9bffb0'], size: 2.5, hp: 1, dmg: 1, spd: 2.6, souls: 1, aggro: 15, boss: 1, rad: 1.1,
+      atks: [nova(0.8, 5, 18, 7), slam(1.4, 4, 1.1, 3, 8), summon('drowned', 3, 13), shot(0.9, 2, 3, 0.4, 10), phase(slam(1.6, 3, 0.9, 3.6, 10), 0.4)], drops: [['trophy2', 1, 1]] },
+  ]),
+  ...land(3, [
+    { id: 'frostwolf', name: 'Rime Wolf', arch: 'quad', pal: ['#c9dbe8', '#8ea6b8', '#ffffff', '#6fd6ff'], size: 1.15, hp: 1, dmg: 1.1, spd: 4.8, souls: 1.2, aggro: 11, atks: [leap(1.1, 3.6, 1.5), melee(1, 0.9)], drops: [[a(3), 0.8, 2]] },
+    { id: 'icegolem', name: 'Glacier Warden', arch: 'golem', pal: ['#8ec8e6', '#5a94b4', '#d6f6ff', '#ffffff'], size: 1.7, hp: 2.8, dmg: 1.6, spd: 1.8, souls: 2.6, aggro: 8, atks: [slam(1.5, 3.4, 1, 2.6, 3.5), nova(0.7, 8, 8, 6)], drops: [[b(3), 1, 3], ['ore3', 0.5, 2]] },
+    { id: 'snowimp', name: 'Snow Imp', arch: 'biped', pal: ['#e6f0f6', '#a9bccc', '#ffffff', '#ff6a8a'], size: 0.85, hp: 0.7, dmg: 0.9, spd: 4, souls: 1, aggro: 10, kite: 1, atks: [shot(0.9, 1.8, 1, 0, 11)], drops: [[b(3), 0.5, 1], ['herb3', 0.4, 1]] },
+    { id: 'yeti', name: 'Hungry Yeti', arch: 'golem', pal: ['#f0f4f8', '#b8c6d4', '#ffffff', '#ff3a4a'], size: 1.8, hp: 2.6, dmg: 1.7, spd: 3, souls: 2.8, aggro: 10, atks: [charge(1.5, 5, 15), slam(1.3, 4, 0.9, 2.4, 3)], drops: [[a(3), 1, 3]] },
+    { id: 'wendling', name: 'Wendling', arch: 'ghost', pal: ['#a8d6ee', '#6a9cc0', '#eafaff', '#ff2a3a'], size: 1.15, hp: 1.2, dmg: 1.4, spd: 4.2, souls: 2.6, aggro: 11, fly: 1, glow: '160,220,255', atks: [charge(1.3, 3.6, 14), shot(1, 3, 3, 0.5, 9)], drops: [['shard', 0.45, 2]] },
+    { id: 'hoarfather', name: 'The Hoarfather', arch: 'golem', pal: ['#b8d8ec', '#6a94b4', '#f2fbff', '#6ff0ff'], size: 3, hp: 1, dmg: 1, spd: 2.6, souls: 1, aggro: 15, boss: 1, rad: 1.4,
+      atks: [slam(1.5, 3.6, 1, 3.4, 8), charge(1.5, 6, 16), nova(0.8, 5, 20, 8), summon('snowimp', 4, 14), phase(leap(1.8, 5, 3.8), 0.5)], drops: [['trophy3', 1, 1]] },
+  ]),
+  ...land(4, [
+    { id: 'emberhound', name: 'Ember Hound', arch: 'quad', pal: ['#5a2a20', '#331511', '#ff7a1a', '#ffd26a'], size: 1.15, hp: 1, dmg: 1.2, spd: 5, souls: 1.2, aggro: 11, glow: '255,140,60', atks: [leap(1.2, 3.4, 1.6), melee(1, 0.9), shot(0.7, 5, 3, 0.4, 10, 6)], drops: [[a(4), 0.8, 2]] },
+    { id: 'shambler', name: 'Ash Shambler', arch: 'biped', pal: ['#6a6260', '#3d3836', '#9a908c', '#ff7a1a'], size: 1.1, hp: 1.6, dmg: 1.3, spd: 2.8, souls: 1.4, aggro: 9, atks: [melee(1.3, 1.2, 0.5, 1.3), slam(1.2, 5, 0.9, 2, 3)], drops: [[b(4), 0.6, 1], ['herb4', 0.4, 2]] },
+    { id: 'magmaslime', name: 'Magma Slime', arch: 'blob', pal: ['#ff7a1a', '#c23a12', '#ffd26a', '#ffffff'], size: 1.3, hp: 1.4, dmg: 1.2, spd: 2.6, souls: 1.4, aggro: 8, glow: '255,130,40', atks: [slam(1.2, 3, 0.8, 2, 2.6), nova(0.6, 7, 8, 6)], drops: [[b(4), 0.8, 2]] },
+    { id: 'cindermage', name: 'Cinder Acolyte', arch: 'caster', pal: ['#5a1f1a', '#2f0f0c', '#a8483a', '#ffd26a'], size: 1.05, hp: 1, dmg: 1.3, spd: 3, souls: 2.2, aggro: 11, kite: 1, atks: [shot(1, 1.8, 3, 0.35, 11), slam(1.4, 5, 1, 2.6, 9)], drops: [['herb4', 0.6, 2], ['shard', 0.4, 2]] },
+    { id: 'charwraith', name: 'Char Wraith', arch: 'ghost', pal: ['#3a2a28', '#1c1211', '#7a4a3a', '#ff7a1a'], size: 1.2, hp: 1.3, dmg: 1.5, spd: 4.4, souls: 2.8, aggro: 11, fly: 1, glow: '255,110,50', atks: [charge(1.3, 3.4, 15), nova(0.8, 5, 10, 8)], drops: [['shard', 0.5, 2]] },
+    { id: 'matron', name: 'The Cinder Matron', arch: 'caster', pal: ['#4a1512', '#220806', '#c2513f', '#ffd26a'], size: 2.8, hp: 1, dmg: 1, spd: 3, souls: 1, aggro: 16, boss: 1, rad: 1.2,
+      atks: [shot(0.9, 1.6, 7, 0.9, 11), slam(1.5, 3, 1, 3.2, 10), nova(0.8, 4.5, 24, 8), summon('emberhound', 3, 13), phase(charge(1.7, 4, 18), 0.5), phase(slam(1.8, 2.4, 0.8, 4, 12), 0.25)], drops: [['trophy4', 1, 1]] },
+  ]),
+  ...land(5, [
+    { id: 'thrallknight', name: 'Thrall Knight', arch: 'biped', pal: ['#55526a', '#2e2c3d', '#8f8da6', '#ff2a3a'], size: 1.15, hp: 1.6, dmg: 1.3, spd: 3.6, souls: 1.5, aggro: 11, atks: [melee(1.3, 1, 0.42, 1.4), charge(1.4, 5, 15)], drops: [[a(5), 0.6, 2], ['ore5', 0.3, 2]] },
+    { id: 'mourner', name: 'Mourner', arch: 'ghost', pal: ['#8f8799', '#55505f', '#d0cade', '#ff9aa5'], size: 1.15, hp: 1.1, dmg: 1.4, spd: 4, souls: 2.4, aggro: 12, fly: 1, glow: '230,190,255', atks: [nova(0.8, 4.4, 12, 8), shot(1, 2, 3, 0.4, 10)], drops: [[b(5), 0.8, 2], ['shard', 0.5, 2]] },
+    { id: 'stitcher', name: 'Stitcher', arch: 'spider', pal: ['#4a3a55', '#261c2e', '#7d6a8c', '#ffd84a'], size: 1.3, hp: 1.3, dmg: 1.3, spd: 4.2, souls: 1.6, aggro: 11, atks: [leap(1.3, 3.6, 1.8), shot(0.9, 2.6, 2, 0.3, 11)], drops: [[a(5), 0.6, 2], ['herb5', 0.4, 2]] },
+    { id: 'husk', name: 'Hollow Husk', arch: 'golem', pal: ['#3a3246', '#1c1824', '#5d5870', '#a24cf0'], size: 1.9, hp: 3, dmg: 1.8, spd: 2.2, souls: 3, aggro: 9, glow: '170,90,255', atks: [slam(1.6, 3, 1, 3, 4), nova(0.8, 7, 14, 7)], drops: [[b(5), 1, 3], ['wood5', 1, 3]] },
+    { id: 'dreadhound', name: 'Dread Hound', arch: 'quad', pal: ['#2a2433', '#120e18', '#4d4360', '#ff2a3a'], size: 1.25, hp: 1.1, dmg: 1.4, spd: 5.4, souls: 1.4, aggro: 13, atks: [leap(1.3, 3, 1.6), melee(1.1, 0.8, 0.35)], drops: [[a(5), 0.9, 2]] },
+    { id: 'cradle', name: 'The Cradle', arch: 'golem', pal: ['#2e2638', '#141018', '#6a5a80', '#ffb0d0'], size: 3.2, hp: 1, dmg: 1, spd: 2.6, souls: 1, aggro: 16, boss: 1, rad: 1.5,
+      atks: [slam(1.6, 3, 1, 3.6, 9), nova(0.8, 4, 26, 8), summon('mourner', 3, 12), charge(1.6, 5, 17), phase(leap(2, 4, 4), 0.5), phase(shot(1, 1.2, 9, 1.2, 12), 0.3)], drops: [['trophy5', 1, 1]] },
+  ]),
+  // people the Hollow King has taken: they scale to the land they are found in, and are freed, not killed
+  { id: 'thrall', name: 'Taken Villager', arch: 'biped', pal: ['#5d6b4a', '#3f4a33', '#b9a9a4', '#ff2a3a'], size: 1, hp: 1.3, dmg: 1.1, spd: 3.6, souls: 1.6, aggro: 11, atks: [melee(1.1, 1.1, 0.45)], drops: [], tier: -1 },
+  { id: 'villager', name: 'Villager', arch: 'biped', pal: ['#c98a4a', '#8a5a2e', '#f6cda6', '#2a1d2e'], size: 1, hp: 1, dmg: 0, spd: 1.6, souls: 0, aggro: 0, atks: [], drops: [], npc: 1, tier: -1 },
+  { id: 'kingshade', name: "King's Shadow", arch: 'ghost', pal: ['#1a1020', '#07040b', '#3a2a4a', '#ff2a3a'], size: 1.3, hp: 2, dmg: 1.2, spd: 4.6, souls: 2, aggro: 30, fly: 1, glow: '255,40,60', atks: [charge(1.2, 3, 15), shot(1, 2.4, 3, 0.4, 10)], drops: [], tier: -1 },
+  {
+    id: 'king', name: 'The Hollow King', arch: 'king', pal: ['#150d1c', '#07040b', '#22162e', '#ff2a3a'], size: 3.4, hp: 1, dmg: 1, spd: 3.4, souls: 1, aggro: 60, boss: 1, rad: 1.5, glow: '255,40,60', tier: -1,
+    atks: [slam(1, 2.6, 1.1, 3.6, 12), charge(1.2, 5, 19), nova(0.6, 4, 28, 9), shot(0.7, 1.4, 7, 0.8, 12, 14), summon('kingshade', 3, 11), phase(leap(1.5, 4, 4.4), 0.6), phase(nova(0.7, 2.6, 36, 10), 0.3)],
+    drops: [],
+  },
+];
+
+export const ENEMY: Record<string, EnemyDef> = Object.fromEntries(ENEMIES.map((e) => [e.id, e]));
+
+export interface EliteDef {
+  id: string;
+  name: string;
+  hp: number;
+  dmg: number;
+  spd: number;
+  souls: number;
+  tint: string;
+}
+
+export const ELITES: EliteDef[] = [
+  { id: 'big', name: 'Hulking', hp: 3, dmg: 1.3, spd: 0.9, souls: 4, tint: '#ffd84a' },
+  { id: 'fast', name: 'Frenzied', hp: 1.6, dmg: 1.2, spd: 1.45, souls: 4, tint: '#ff7a1a' },
+  { id: 'cursed', name: 'Cursed', hp: 2.2, dmg: 1.7, spd: 1.1, souls: 6, tint: '#c35cff' },
+];
+export const ELITE: Record<string, EliteDef> = Object.fromEntries(ELITES.map((e) => [e.id, e]));

@@ -1,0 +1,179 @@
+import { describe, expect, it } from 'vitest';
+import { newRun } from '../../src/core/ascend';
+import { craft, qualityCap, reroll, rerollCost, rollItem, rollQuality, salvage, salvageAll, temper, temperCost } from '../../src/core/craft';
+import { buyPath } from '../../src/core/economy';
+import { itemStats } from '../../src/core/mods';
+import type { Fx, Run } from '../../src/core/types';
+import { C, key } from '../../src/core/world';
+import { B, tierSouls } from '../../src/data/balance';
+import { BASE, QUALITY } from '../../src/data/items';
+import { RECIPE } from '../../src/data/recipes';
+
+let seed = 5000;
+const fresh = (s = seed++): Run => newRun({ seed: s, universe: 1, diff: 4, echo: {}, achN: 0, hostId: 'me', name: 'T', look: 0 });
+/** put a station next to the player */
+const station = (run: Run, id: string, dx = 2): void => {
+  const p = run.players.me!;
+  run.world.pieces[key(Math.floor(p.x) + dx, Math.floor(p.y))] = { id, hp: 100 };
+  run.world.rev++;
+};
+const stock = (run: Run, mats: Record<string, number>): void => {
+  for (const m in mats) run.mats[m] = (run.mats[m] ?? 0) + mats[m]!;
+};
+
+describe('rolls', () => {
+  it('are the same for the same universe seed, and differ between seeds', () => {
+    const roll = (s: number): unknown[] => {
+      const run = fresh(s);
+      return Array.from({ length: 8 }, () => {
+        const it = rollItem(run, 'sword3', 40);
+        return [it.q, it.r, it.a];
+      });
+    };
+    expect(roll(77)).toEqual(roll(77));
+    expect(roll(77)).not.toEqual(roll(78));
+  });
+
+  it('the roll stream is saved in the universe, so a reloaded universe gives the same next roll', () => {
+    const a = fresh(91);
+    rollItem(a, 'ring2', 0);
+    const saved = JSON.parse(JSON.stringify(a)) as Run;
+    expect(rollItem(saved, 'ring2', 0)).toEqual({ ...rollItem(a, 'ring2', 0), uid: saved.nextId - 1 });
+  });
+
+  it('never goes above the quality cap, however lucky', () => {
+    const run = fresh();
+    expect(qualityCap(run)).toBe(3);
+    for (let i = 0; i < 300; i++) expect(rollItem(run, 'helm1', 5000).q).toBeLessThanOrEqual(3);
+    for (let r = 0; r < 1; r += 0.01) expect(rollQuality(run, 5000, r)).toBeLessThanOrEqual(3);
+    // three ranks of the Path of Craft raise the cap by one
+    run.souls = 1e30;
+    for (let i = 0; i < 3; i++) buyPath(run, 'craft');
+    expect(qualityCap(run)).toBe(4);
+    expect(rollQuality(run, 5000, 0.999999)).toBe(4);
+  });
+
+  it('luck makes fine quality likelier', () => {
+    const run = fresh();
+    const mean = (luck: number): number => {
+      let s = 0;
+      for (let i = 0; i < 1000; i++) s += rollQuality(run, luck, (i + 0.5) / 1000);
+      return s / 1000;
+    };
+    expect(mean(80)).toBeGreaterThan(mean(0));
+  });
+
+  it('stats land inside their range for the quality', () => {
+    const run = fresh();
+    for (let i = 0; i < 50; i++) {
+      const it = rollItem(run, 'chest4', 30);
+      const base = BASE.chest4!;
+      const q = QUALITY[it.q]!;
+      const st = itemStats(it);
+      base.stats.forEach(([s, v], j) => {
+        expect(st[j]![0]).toBe(s);
+        expect(st[j]![1]).toBeGreaterThanOrEqual(v * q.mul * B.gear.rollLo - 1e-9);
+        expect(st[j]![1]).toBeLessThanOrEqual(v * q.mul * B.gear.rollHi + 1e-9);
+      });
+      expect(it.a.length).toBe(q.aff);
+    }
+  });
+});
+
+describe('crafting', () => {
+  it('needs the right station, then takes materials and souls and gives a rolled piece', () => {
+    const run = fresh();
+    const p = run.players.me!;
+    const fx: Fx[] = [];
+    const r = RECIPE.sword0!;
+    stock(run, r.cost);
+    run.souls = 1000;
+    expect(craft(run, p, 'sword0', 1, fx)).toBe(false);
+    expect(fx.some((f) => f.t === 'toast')).toBe(true);
+    station(run, 'bench');
+    expect(craft(run, p, 'sword0', 1, fx)).toBe(true);
+    expect(run.souls).toBe(1000 - r.souls);
+    for (const m in r.cost) expect(run.mats[m]).toBe(0);
+    expect(p.bag).toHaveLength(1);
+    expect(p.bag[0]!.b).toBe('sword0');
+  });
+
+  it('refuses without the materials or souls', () => {
+    const run = fresh();
+    const p = run.players.me!;
+    station(run, 'bench');
+    run.souls = 1000;
+    expect(craft(run, p, 'sword0', 1, [])).toBe(false);
+    stock(run, RECIPE.sword0!.cost);
+    run.souls = 1;
+    expect(craft(run, p, 'sword0', 1, [])).toBe(false);
+    expect(p.bag).toHaveLength(0);
+  });
+
+  it('salvage gives Soul Shards and some souls, and leaves locked pieces alone', () => {
+    const run = fresh();
+    const p = run.players.me!;
+    const it = rollItem(run, 'sword4', 0);
+    it.l = 2;
+    p.bag.push(it);
+    expect(salvage(run, p, it.uid)).toBe(true);
+    expect(run.mats.shard).toBe(1 + Math.floor(4 / 2) + it.q + 2);
+    expect(run.souls).toBe(Math.round(tierSouls(4) * 0.2 * (1 + it.q * 0.25)));
+    const kept = rollItem(run, 'ring1', 0);
+    kept.k = 1;
+    const loose = rollItem(run, 'ring1', 0);
+    p.bag.push(kept, loose);
+    expect(salvage(run, p, kept.uid)).toBe(false);
+    expect(salvageAll(run, p, 7)).toBe(1);
+    expect(p.bag).toEqual([kept]);
+  });
+
+  it('tempering costs more each level, needs the Soul Anvil and stops at the most', () => {
+    const run = fresh();
+    const p = run.players.me!;
+    const it = rollItem(run, 'sword2', 0);
+    p.bag.push(it);
+    const c0 = temperCost(run, it);
+    expect(c0).toEqual({ souls: Math.round(tierSouls(2) * B.gear.temperCost), shards: 2 + 2 });
+    run.souls = 1e15;
+    run.mats.shard = 1e6;
+    expect(temper(run, p, it.uid, [])).toBe(false);
+    station(run, 'anvil');
+    expect(temper(run, p, it.uid, [])).toBe(true);
+    expect(it.l).toBe(1);
+    const c1 = temperCost(run, it);
+    expect(c1.souls).toBe(Math.round(tierSouls(2) * B.gear.temperCost * 1.7));
+    expect(c1.shards).toBe(2 + 2 + 2);
+    while (temper(run, p, it.uid, []));
+    expect(it.l).toBe(B.gear.temperMax);
+  });
+
+  it('a re-roll keeps the base and temper, costs souls and shards, and rolls from the seeded stream', () => {
+    const run = fresh(321);
+    const p = run.players.me!;
+    station(run, 'anvil');
+    const it = rollItem(run, 'charm3', 0);
+    it.l = 3;
+    p.bag.push(it);
+    const cost = rerollCost(run, it);
+    expect(cost).toEqual({ souls: Math.round(tierSouls(3) * B.gear.rerollCost), shards: 3 + 6 });
+    run.souls = cost.souls;
+    run.mats.shard = cost.shards;
+    expect(reroll(run, p, it.uid, [])).toBe(true);
+    expect(run.souls).toBe(0);
+    expect(run.mats.shard).toBe(0);
+    expect(it.b).toBe('charm3');
+    expect(it.l).toBe(3);
+    expect(reroll(run, p, it.uid, [])).toBe(false);
+  });
+
+  it('places stations near the player only (by hand needs none)', () => {
+    const run = fresh();
+    const p = run.players.me!;
+    expect(Math.hypot(p.x - C, p.y - C)).toBeLessThan(10);
+    stock(run, RECIPE.axe_1!.cost);
+    expect(craft(run, p, 'axe_1', 1, [])).toBe(true);
+    expect(run.axe).toBe(1);
+    expect(craft(run, p, 'axe_1', 1, [])).toBe(false);
+  });
+});
