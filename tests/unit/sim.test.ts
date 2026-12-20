@@ -202,3 +202,14 @@ describe('universes', () => {
     expect(profile.life.wins).toBe(2);
   });
 });
+
+describe('crowds', () => {
+  it('a full crowd never keeps the King or a boss away', () => {
+    const run = fresh(77);
+    for (let i = 0; run.enemies.length < 90 && i < 200; i++) spawnEnemy(run, 'slime', C + 30 + (i % 10), C + 30 + Math.floor(i / 10), 1);
+    expect(run.enemies.length).toBe(90);
+    expect(spawnEnemy(run, 'slime', C + 40, C + 40, 1)).toBeNull();
+    expect(spawnEnemy(run, 'king', C + 20, C - 6, 5, { raid: true })).not.toBeNull();
+    expect(spawnEnemy(run, 'bramblehide', C + 25, C - 6, 1)).not.toBeNull();
+  });
+});

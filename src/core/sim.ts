@@ -70,7 +70,8 @@ export function enemySouls(run: Run, e: Enemy): number {
 
 export function spawnEnemy(run: Run, k: string, x: number, y: number, lvl: number, o: { el?: string; raid?: boolean } = {}): Enemy | null {
   const def = ENEMY[k];
-  if (!def || run.enemies.length >= 90) return null;
+  // the crowd cap never keeps a boss or the King away
+  if (!def || (run.enemies.length >= 90 && !def.boss)) return null;
   const biome = Math.min(5, biomeAt(run.world.seed, Math.floor(x), Math.floor(y)));
   const hp = enemyHp(run, def, lvl, o.el ?? '', biome);
   const e: Enemy = {
