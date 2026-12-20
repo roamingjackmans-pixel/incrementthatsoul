@@ -246,8 +246,8 @@ test('each station shows only what it makes', async ({ page }, info) => {
   const forge = await visit(1060);
   expect(forge.title).toBe('Forge');
   expect(forge.crafts.length).toBeGreaterThan(0);
-  expect(forge.groups).toContain('Smelting');
-  expect(forge.crafts.some((id) => id.startsWith('potion') || id.startsWith('food'))).toBe(false);
+  // the Forge only smelts
+  expect(forge.crafts.every((id) => id.startsWith('bar'))).toBe(true);
   const pot = await visit(1080);
   expect(pot.title).toBe('Alchemy Pot');
   expect(pot.groups.every((g) => g === 'Potions' || g === 'Food')).toBe(true);
@@ -256,6 +256,8 @@ test('each station shows only what it makes', async ({ page }, info) => {
   expect(bench.title).toBe('Workbench');
   expect(bench.groups).not.toContain('Smelting');
   expect(bench.groups).not.toContain('Potions');
+  // every piece of gear is made at the Workbench
+  expect(bench.crafts.some((id) => id.startsWith('bar') || id.startsWith('potion'))).toBe(false);
   const hand = await visit(1120);
   expect(hand.title).toBe('Crafting by hand');
 });

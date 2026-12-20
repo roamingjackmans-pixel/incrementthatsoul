@@ -71,3 +71,13 @@ Each one is what was chosen and why. Newest at the bottom.
 **D34. Prices are something you work for.** Materials cost three times what they did. Gear, tools and buildings cost the larger of twice their old price and minutes of your recent income: 4 minutes for your current land, 20 for the next, 60 for two ahead, three times more for each land after that. Soulstone upgrades, breakers and Pacts are left alone. Owner: "it should be like minutes of time at least when i am not even in that zone yet".
 
 **D35. One price ladder for all Paths.** Every Path rank costs the next step of one shared ladder (each 10 times the last), so a fourth rank anywhere costs the same whichever Path it is in. Owner: "path of the might would cost tier 4 level cost for just the first rank".
+
+**D36. Levels.** Every piece of gear, every player and every enemy has a level, about ten per land. Your level is the average of what is in your hand and your helm, chest and legs. Each level you stand below an enemy costs you: at 5 below you deal a tenth of your damage and take two and a half times as much. Each enemy's level shows by its health bar: yellow when it is 3–4 above you, red at 5 or more. Bosses show theirs on the bar at the top of the screen, which moved up there so it no longer covers tips. Owner: "if you are more than 5 levels below the enemy you will deal almost no damage and take way more".
+
+**D37. Bosses drop the cores the next land needs.** Each boss gives every player nearby 3–5 of its core. Gear of the next tier, better tools and the Alchemy Pot need them. Owner: "have the boss drop materials that are needed to really enter the next zone".
+
+**D38. Mini-boss dens, and summoning the boss.** Every land has three or four dens, each guarded by a mini-boss that comes back a day after it falls. Its sigil goes to everyone nearby. A land's boss now sleeps until you offer 3 of its sigils at the lair's altar. Dens show on the map (orange) once seen. Owner: "you have to beat a few of them to get the materials needed to summon the main boss of the area like in Valheim".
+
+**D39. A slower start.** The Workbench comes in a few minutes, the Forge about 20–25 minutes later (it needs a Briar Heart from a den), and the Alchemy Pot about 45 minutes in (it needs the first boss's core). docs/balance/stations.md tracks this. Owner: "after i get the workbench, it should be a bit before the forge, then a bit before the alchemy lab".
+
+**D40. One job per station.** The Workbench makes all gear and tools, the Forge only smelts, the Alchemy Pot only brews, and the Soul Anvil makes relics and tempers. Owner: "if i was at the alchemy pot, i would only see the potions, not any smelting or crafting."

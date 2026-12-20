@@ -4,6 +4,9 @@ import { pieceIndex } from '../core/build';
 import { lairKnown, mayUse, onMap } from '../core/camp';
 import { stones } from '../core/economy';
 import type { Run } from '../core/types';
+import { B } from '../data/balance';
+import { ENEMY } from '../data/enemies';
+import { miniOf } from '../core/sim';
 import { C, CH, O, W, blightEdge, chunkAt, fixedPois, key, mapAt } from '../core/world';
 import { makeCanvas } from '../render/pixel';
 
@@ -39,7 +42,7 @@ function baseMap(seed: number): HTMLCanvasElement {
 export interface MapMark {
   x: number;
   y: number;
-  kind: 'stone' | 'me' | 'friend' | 'tele' | 'lair' | 'shrine' | 'village' | 'king' | 'bed';
+  kind: 'stone' | 'me' | 'friend' | 'tele' | 'lair' | 'den' | 'shrine' | 'village' | 'king' | 'bed';
   label: string;
   done?: boolean;
 }
@@ -63,6 +66,13 @@ export function mapMarks(run: Run, me: string): MapMark[] {
     if (p.t === 'lair') out.push({ x: p.x, y: p.y, kind: 'lair', label: `Lair of the ${b.name} boss`, done: !!run.bosses[b.boss] });
     else if (p.t === 'shrine') out.push({ x: p.x, y: p.y, kind: 'shrine', label: `Shrine of ${b.name}`, done: !!run.shrines[b.id] });
     else if (p.t === 'village') out.push({ x: p.x, y: p.y, kind: 'village', label: 'Village' });
+    else if (p.t === 'den') {
+      // a mini-boss den: grey while its keeper is away (it comes back a day after it falls)
+      const last = run.flags[`den_${p.key}`];
+      const away = last !== undefined && run.t - last < B.mini.respawn;
+      const mini = ENEMY[miniOf(Math.min(5, p.b)) ?? '']?.name ?? 'Mini-boss';
+      out.push({ x: p.x, y: p.y, kind: 'den', label: away ? `${mini} den (back in ${Math.ceil((B.mini.respawn - (run.t - last!)) / 60)} min)` : `${mini} den`, done: away });
+    }
   }
   for (const [x, y] of pieceIndex(run.world).teles) {
     const pc = run.world.pieces[key(x, y)];
@@ -79,7 +89,7 @@ export function mapMarks(run: Run, me: string): MapMark[] {
   return out;
 }
 
-const COL: Record<MapMark['kind'], string> = { stone: '#e6a6ff', me: '#ffffff', friend: '#7fe0ff', tele: '#7ff0ff', lair: '#ff5a5a', shrine: '#bff3ff', village: '#ffd84a', king: '#ff2a3a', bed: '#ff9ac1' };
+const COL: Record<MapMark['kind'], string> = { stone: '#e6a6ff', me: '#ffffff', friend: '#7fe0ff', tele: '#7ff0ff', lair: '#ff5a5a', den: '#ff9a3a', shrine: '#bff3ff', village: '#ffd84a', king: '#ff2a3a', bed: '#ff9ac1' };
 
 /** draw the map into a canvas. `view` = [centre x, centre y, tiles across]; the whole world when omitted */
 export function drawMap(cv: HTMLCanvasElement, run: Run, me: string, time: number, view?: [number, number, number], only?: (m: MapMark) => boolean): void {

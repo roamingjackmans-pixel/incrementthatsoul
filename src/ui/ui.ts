@@ -12,6 +12,7 @@ import { econOf, heldOf, kingMortal, mayUse, stoneOf } from '../core/camp';
 import { pactReady, sps, stonePct, strikePower, upCost, upgradeUnlocked } from '../core/economy';
 import { itemName, playerStats } from '../core/mods';
 import { heldWeapon, packCap, packUsed } from '../core/pack';
+import { enemyLevel, playerLevel } from '../core/level';
 import { QUALITY } from '../data/items';
 import { interactTarget, type Target } from '../core/sim';
 import type { Run } from '../core/types';
@@ -273,7 +274,8 @@ export class UI {
     const [hp, setHp] = bar('hp');
     const [st, setSt] = bar('st');
     const hpT = h('span');
-    this.hud.appendChild(h('div', { id: 'h-vitals', class: 'box' }, h('div', { class: 'lab' }, h('span', { text: 'Health' }), hpT), hp, st));
+    const lvT = h('b', { class: 'lv', title: 'Your level: the average of what is in your hand and your helm, chest and legs. Five levels under an enemy you barely hurt it.' });
+    this.hud.appendChild(h('div', { id: 'h-vitals', class: 'box' }, h('div', { class: 'lab' }, h('span', null, lvT, ' Health'), hpT), hp, st));
     L(() => {
       const r = run();
       const p = app.me;
@@ -283,6 +285,8 @@ export class UI {
       setSt(p.st / s.maxSt);
       const t = `${fmt(Math.max(0, Math.ceil(p.hp)))} / ${fmt(Math.round(s.maxHp))}`;
       if (hpT.textContent !== t) hpT.textContent = t;
+      const lt = `Lv ${playerLevel(r, p)}`;
+      if (lvT.textContent !== lt) lvT.textContent = lt;
     });
     const buffs = this.hud.appendChild(h('div', { id: 'h-buffs' }));
     let buffSig = '';
@@ -466,8 +470,9 @@ export class UI {
     });
     // boss bar
     const [boss, setBoss] = bar('boss');
-    const bossName = h('div');
-    const bossBox = this.hud.appendChild(h('div', { id: 'h-boss', class: 'box' }, bossName, boss));
+    const bossName = h('span');
+    const bossLv = h('b');
+    const bossBox = this.hud.appendChild(h('div', { id: 'h-boss', class: 'box' }, h('div', null, bossName, ' ', bossLv), boss));
     L(() => {
       const r = run();
       const p = app.me;
@@ -478,6 +483,11 @@ export class UI {
         setBoss(best.hp / best.mhp);
         const n = ENEMY[best.k]?.name ?? '';
         if (bossName.textContent !== n) bossName.textContent = n;
+        const lv = enemyLevel(r!, best);
+        const gap = lv - playerLevel(r!, p!);
+        const lt = `Level ${lv}`;
+        if (bossLv.textContent !== lt) bossLv.textContent = lt;
+        bossLv.className = gap >= B.level.red ? 'bad' : gap >= B.level.yellow ? 'warnc' : 'dim';
       }
     });
     // party
@@ -533,7 +543,11 @@ export class UI {
     if (!onBar && !p.bag.length) return `Stand by the Workbench and press ${c.label('craft')} to craft your first weapon. Every piece rolls its own stats.`;
     if (!onBar) return `Press ${c.label('gear')} and put what you made in your hand.`;
     if (!heldWeapon(p) && run.t < 1800) return pad ? 'Press D-pad ← or → to take a weapon or tool in hand. Only what you hold counts.' : 'Press 1 to 8 to take a weapon or tool in hand. Only what you hold counts.';
+    // something far above you close by
+    const pl = playerLevel(run, p);
+    if (run.enemies.some((e) => e.hp > 0 && !e.boss && Math.hypot(e.x - p.x, e.y - p.y) < 9 && enemyLevel(run, e) - pl >= B.level.red)) return 'A red level means it is 5 or more levels above you: you will barely scratch it, and it hits far harder. Come back in better gear.';
     if (!ec.axe) return 'Craft an axe and a pickaxe at the Workbench: better tools open up better trees and ore.';
+    if (!has('forge') && run.t > 420) return 'The Forge needs a Briar Heart. Mini-bosses guard dens around this land (orange on your map once seen); their hearts also wake the land’s boss.';
     if (!has('bed') && run.t < 1500) return 'Build a Bed so you wake up at home, and a Campfire to heal and keep the dark back.';
     if (run.hunt < 0.03 && run.t > 240 && run.t < 420) return 'The bar at the top is the Hollow King hunting you. When he arrives, you cannot hurt him. Not yet.';
     return '';

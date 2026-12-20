@@ -8,6 +8,7 @@ import { BASE } from '../data/items';
 import { PIECE } from '../data/pieces';
 import { pieceIndex, rooms } from '../core/build';
 import { econOf, lairKnown } from '../core/camp';
+import { enemyLevel, playerLevel } from '../core/level';
 import { held } from '../core/pack';
 import { stones } from '../core/economy';
 import type { Fx, Run, Settings } from '../core/types';
@@ -18,9 +19,25 @@ import { makeCanvas } from './pixel';
 import {
   altarSprite, bonesSprite, bushSprite, chestSprite, crateSprite, flameSprite, floorSprite, graveSprite, hutSprite, noteSprite, pieceSprite, rockSprite, roofSprite, ruinSprite, shrineSprite,
   stoneSprite, swingSprite, treeSprite, wellSprite,
-  omenSprite,
+  denSprite, omenSprite,
 } from './sprites';
 import { fmt, text, textC, textW } from './text';
+
+/** an enemy's level as a little pre-drawn label: plain, yellow (3-4 above you) or red (5+) */
+const TAGS = new Map<number, HTMLCanvasElement>();
+const TAG_COL = ['#e8e0d0', '#ffd84a', '#ff4a4a'];
+function levelTag(lv: number, warn: 0 | 1 | 2): HTMLCanvasElement {
+  const k = lv * 4 + warn;
+  let cv = TAGS.get(k);
+  if (cv) return cv;
+  const str = String(lv);
+  cv = document.createElement('canvas');
+  cv.width = textW(str) + 2;
+  cv.height = 7;
+  text(cv.getContext('2d')!, str, 1, 1, TAG_COL[warn]!);
+  TAGS.set(k, cv);
+  return cv;
+}
 
 const T = 16;
 
@@ -510,6 +527,8 @@ export class Renderer {
           case O.altar: s = altarSprite(b); break;
           // dull once its land's lair is known to you
           case O.omen: s = omenSprite(b, lairKnown(run, v.me, b)); break;
+          // a mini-boss den glows while its keeper is home
+          case O.den: s = denSprite(b, this.denHome(run, x, y)); break;
           case O.hut: s = hutSprite(vr); break;
           case O.well: s = wellSprite(); break;
           case O.bones: s = bonesSprite(vr); break;
@@ -584,7 +603,9 @@ export class Renderer {
       });
     }
     this.stoneHit = Math.max(0, this.stoneHit - v.dt);
-    // enemies
+    // enemies: each shows its level, yellow 3-4 levels above you and red at 5 or more
+    const meP = run.players[v.me];
+    const myLv = meP ? playerLevel(run, meP) : 0;
     for (const e of run.enemies) {
       if (e.hp <= 0 || e.x < x0 - 4 || e.x > x1 + 4 || e.y < y0 - 2 || e.y > y1 + 6) continue;
       const def = ENEMY[e.k]!;
@@ -597,7 +618,12 @@ export class Renderer {
       const lift = def.fly ? 7 + Math.round(Math.sin(time * 4 + e.id) * 2) : 0;
       const sw = Math.round(12 * def.size);
       const hp = e.hp / e.mhp;
-      const showBar = hp < 1 && !def.boss;
+      // mini-bosses always show their bar; others once hurt. Bosses have the bar at the top of the screen.
+      const showBar = (hp < 1 || !!def.mini) && !def.boss;
+      const foe = !def.npc && e.k !== 'thrall' && !def.boss;
+      const lv = foe ? enemyLevel(run, e) : 0;
+      const gap = lv - myLv;
+      const tag = foe ? levelTag(lv, gap >= B.level.red ? 2 : gap >= B.level.yellow ? 1 : 0) : null;
       const barW = Math.round(14 * Math.sqrt(def.size));
       const top = py - Math.round(17 * def.size) - lift;
       const el = e.el ? ELITE[e.el]?.name : '';
@@ -613,6 +639,10 @@ export class Renderer {
             g.fillRect(px - barW / 2 - 1, top - 3, barW + 2, 3);
             g.fillStyle = e.k === 'thrall' ? '#7fe0ff' : '#ff4a5a';
             g.fillRect(px - barW / 2, top - 2, Math.max(1, Math.round(barW * hp)), 1);
+          }
+          if (tag) {
+            if (showBar) g.drawImage(tag, px - barW / 2 - tag.width - 1, top - 5);
+            else g.drawImage(tag, px - (tag.width >> 1), top - 6);
           }
           if (el && showBar) textC(g, el, px, top - 10, '#ffd84a');
           if (e.stun > 0) text(g, '**', px - 3, top - 8, '#fff3b0');
@@ -825,6 +855,15 @@ export class Renderer {
       text(c, f.s, fx, fy, f.c);
       c.globalAlpha = 1;
     }
+  }
+
+  /** is a den's mini-boss home? (it comes back a day after it falls) */
+  private denHome(run: Run, x: number, y: number): boolean {
+    for (const p of poisNear(run.world.seed, x, y, 1)) if (p.t === 'den' && p.x === x && p.y === y) {
+      const last = run.flags[`den_${p.key}`];
+      return last === undefined || run.t - last >= B.mini.respawn;
+    }
+    return true;
   }
 
   private isUsed(used: Record<string, 1>, seed: number, x: number, y: number, what: string): boolean {

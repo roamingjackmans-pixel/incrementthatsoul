@@ -16,6 +16,7 @@ import { econOf, knowsPiece, knowsRecipe, mayUse } from '../core/camp';
 import { key, unkey } from '../core/world';
 import { SLOTS, type Item, type PlayerState, type Run, type Slot, type Store } from '../core/types';
 import { haveMat, heldWeapon, packCap, packUsed, stackOf, storeCap, storeUsed } from '../core/pack';
+import { itemLevel, playerLevel } from '../core/level';
 import { iconUrl, spriteUrl } from '../render/actors';
 import { floorSprite, pieceSprite } from '../render/sprites';
 import { fmt } from '../render/text';
@@ -204,7 +205,7 @@ export function itemCard(it: Item, vs?: Item | null): HTMLElement {
   const base = BASE[it.b]!;
   const q = QUALITY[it.q]!;
   const el = h('div', { class: 'itemcard' }, h('h4', { style: `color:${q.c}`, text: itemName(it) }),
-    h('div', { class: 'dim', style: 'font-size:.8rem;margin-bottom:4px', text: `${TIER_NAMES[base.tier]} · ${base.slot}${base.weapon ? ` · ${WEAPONS[base.weapon].name}` : ''} · power ${fmt(itemPower(it))}` }));
+    h('div', { class: 'dim', style: 'font-size:.8rem;margin-bottom:4px' }, h('b', { class: 'lvtag', text: `Level ${itemLevel(it)}` }), ` · ${TIER_NAMES[base.tier]} · ${base.slot}${base.weapon ? ` · ${WEAPONS[base.weapon].name}` : ''} · power ${fmt(itemPower(it))}`));
   const mine = itemStats(it);
   const other = new Map<string, number>();
   if (vs) for (const [s, v] of itemStats(vs)) other.set(s, (other.get(s) ?? 0) + v);
@@ -276,7 +277,7 @@ const gear: PanelFn = (ui, app) => {
   }));
   const st = playerStats(run, p);
   const stats = h('div', { class: 'stats card' },
-    ...([['Damage', fmt(Math.round(st.dmg))], ['Attacks a second', st.rate.toFixed(2)], ['Health', fmt(Math.round(st.maxHp))], ['Armour', fmt(Math.round(st.armor))], ['Crit', `${Math.round(st.crit)}% for +${Math.round(st.critd)}%`],
+    ...([['Your level', `${playerLevel(run, p)} (hand + helm, chest, legs)`], ['Damage', fmt(Math.round(st.dmg))], ['Attacks a second', st.rate.toFixed(2)], ['Health', fmt(Math.round(st.maxHp))], ['Armour', fmt(Math.round(st.armor))], ['Crit', `${Math.round(st.crit)}% for +${Math.round(st.critd)}%`],
       ['Move speed', st.speed.toFixed(1)], ['Crafting luck', String(Math.round(st.luck))], ['Strike bonus', `+${Math.round(st.click)}%`], ['Gathering', `×${st.gather.toFixed(2)}`], ['Comfort', `${comfort(run, ec)} (+${Math.round(comfort(run, ec) * 2)}% souls)`]] as const)
       .flatMap(([a, b]) => [h('span', { class: 'dim', text: a }), h('b', { text: b })]));
   const sorted = [...p.bag].sort((a, b) => itemPower(b) - itemPower(a));
@@ -448,8 +449,10 @@ const craft: PanelFn = (ui, app) => {
       if (why.textContent !== t) why.textContent = t;
     });
     const base = r.out.gear ? BASE[r.out.gear] : null;
+    // the level it will come out at: its tier, plus its quality (Crude up to the best you can make)
+    const lvLo = (tier: number): number => B.level.perLand * tier + B.level.item.base;
     list.appendChild(h('div', { class: 'card col', style: 'gap:4px' },
-      h('div', { class: 'row' }, img(iconUrl(recipeIcon(r)), 32), h('div', { class: 'grow' }, h('b', { text: r.name }), h('div', { class: 'dim', style: 'font-size:.78rem', text: `${STATION_NAME[r.station]}${base ? ` · ${base.stats.map((s) => STAT_NAME[s[0]]).join(', ')}` : r.out.mat ? ` · ${MAT[r.out.mat]?.desc ?? ''}` : ''}` })), b5, b),
+      h('div', { class: 'row' }, img(iconUrl(recipeIcon(r)), 32), h('div', { class: 'grow' }, h('b', { text: r.name }), h('div', { class: 'dim', style: 'font-size:.78rem', text: `${base ? `Level ${lvLo(base.tier)}–${lvLo(base.tier) + qualityCap(run, p.id)} · ` : ''}${STATION_NAME[r.station]}${base ? ` · ${base.stats.map((s) => STAT_NAME[s[0]]).join(', ')}` : r.out.mat ? ` · ${MAT[r.out.mat]?.desc ?? ''}` : ''}` })), b5, b),
       costChips(run, p, recipeCost(run, r, p.id), () => recipeSouls(run, r, p.id)), why));
   }
   const odds = h('div', { class: 'dim', style: 'font-size:.82rem;margin-top:6px', text: `Every piece of gear rolls its quality and each of its stats. Your crafting luck is ${Math.round(st.luck)}; the finest you can make in this universe is ${QUALITY[qualityCap(run, p.id)]!.name}.` });
