@@ -32,7 +32,7 @@ import { PIECES } from './pieces';
 /** every lifetime counter an `s` or `lo` condition may read (the per-enemy, per-boss, per-piece and per-quality families are spelled out from the data) */
 export const KNOWN_STATS: string[] = [
   'strikes', 'strikeSouls', 'bestStrike', 'cps', 'strikes10', 'strikes60', 'midnight',
-  'kills', 'killSouls', 'eliteKills', 'raidKills', 'nightKills', 'kills60', 'kills10', 'clutchKills', 'fistKills', 'bossKills', 'noHitBoss', 'fistBoss', 'noHitKing',
+  'kills', 'killSouls', 'eliteKills', 'raidKills', 'nightKills', 'kills60', 'kills10', 'clutchKills', 'fistKills', 'bossKills', 'noHitBoss', 'fistBoss', 'noHitKing', 'miniKills', 'summons',
   'kingDeaths', 'wardHits', 'deaths', 'soulsLost', 'dmgDealt', 'dmgTaken', 'maxHit', 'crits', 'dodges', 'dodges10', 'rolls', 'skills',
   'steps', 'gathered', 'trees', 'rocks', 'ores', 'herbs', 'harvests',
   'crafts', 'bestQ', 'bestTier', 'perfect', 'worst', 'firstEpic', 'brews', 'salvaged', 'tempers', 'bestTemper', 'rerolls',
@@ -191,6 +191,12 @@ BIOMES.forEach((b, t) => {
   add(`boss_${b.boss}_10`, BOSS_TEN[t]!, `Defeat ${boss} 10 times.`, 'Combat', { s: `k_${b.boss}`, n: 10 }, t < 3 ? 3 : 4);
 });
 ladder('bosskills', 'Combat', 's', 'bossKills', (n) => `Defeat the masters of the lands ${times(n)} in total.`, [[25, 'Giant Slayer', 3], [100, 'Master of Masters', 4]]);
+ladder('minikills', 'Combat', 's', 'miniKills', (n) => (n === 1 ? 'Defeat a mini-boss in its den.' : `Defeat ${achNum(n)} mini-bosses in their dens.`), [
+  [1, 'Den Raider', 1], [25, 'Den Mother’s Nightmare', 2], [150, 'Nobody Sleeps Safe', 3],
+]);
+ladder('summons', 'Combat', 's', 'summons', (n) => (n === 1 ? 'Wake a master of the lands at its altar.' : `Wake the masters of the lands ${times(n)} at their altars.`), [
+  [1, 'Ring the Dinner Bell', 1], [20, 'Repeat Customer', 3],
+]);
 ladder('k_kingshade', 'Combat', 's', 'k_kingshade', (n) => `Defeat ${n} of the King’s Shadows.`, [[25, 'Shadow Boxing', 3], [250, 'Even His Shadow Flinches', 4]]);
 ladder('elites', 'Combat', 's', 'eliteKills', (n) => (n === 1 ? 'Defeat an elite enemy (Hulking, Frenzied or Cursed).' : `Defeat ${achNum(n)} elite enemies.`), [
   [1, 'The Bigger They Are', 1], [50, 'Elite Company', 2], [500, 'Champion Culler', 3],
@@ -452,7 +458,7 @@ add('lands_6_2h', 'Whirlwind Tour', 'Defeat the masters of all six lands within 
 add('lands_6_1h', 'Six Before the Hour', 'Defeat the masters of all six lands within 1 hour of arriving in a universe.', 'Timing', within(H, allSix), 5);
 add('gens_100_10m', 'Instant Workforce', 'Own 100 auto-breakers within 10 minutes of arriving in a universe.', 'Timing', within(600, { r: 'gens', n: 100 }), 2);
 add('comfort_12_30m', 'Speed Decorator', 'Make a home with 12 Comfort within 30 minutes of arriving in a universe.', 'Timing', within(1800, { r: 'comfort', n: 12 }), 3);
-add('forge_3_30m', 'Rushed to Moonsilver', 'Craft Moonsilver gear within 30 minutes of arriving in a universe.', 'Timing', within(1800, { r: 'forge', n: 3 }), 3);
+add('forge_3_30m', 'Rushed to Moonsilver', 'Craft Moonsilver gear within 90 minutes of arriving in a universe.', 'Timing', within(5400, { r: 'forge', n: 3 }), 3);
 add('shrines_6_3h', 'Lamplighter’s Dash', 'Light all six shrines within 3 hours of arriving in a universe.', 'Timing', within(3 * H, { r: 'shrines', n: 6 }), 4);
 add('stone_50_1h', 'Cracking Pace', 'Get the Cursed Soulstone halfway to breaking within 1 hour of arriving in a universe.', 'Timing', within(H, { r: 'stone', n: 50 }), 3);
 add('paths_12_1h', 'Fast Learner', 'Reach 12 Path ranks in total within 1 hour of arriving in a universe.', 'Timing', within(H, { r: 'paths', n: 12 }), 3);
@@ -504,7 +510,7 @@ const none = (k: string): Cond => ({ rlo: k, n: 0 });
 add('nogens_1e12', 'Knuckles Only', 'Free 1 trillion souls in a universe without owning a single auto-breaker.', 'Mastery', { all: [{ r: 'earned', n: 1e12 }, none('gens')] }, 3);
 add('nogens_lands', 'By Hand Alone', 'Defeat the masters of all six lands in one universe without owning a single auto-breaker.', 'Mastery', { all: [allSix, none('gens')] }, 4);
 add('noups_lands', 'No Upgrades Needed', 'Defeat the masters of all six lands in one universe without buying a single Soulstone upgrade.', 'Mastery', { all: [allSix, none('ups')] }, 4);
-add('flint_3', 'Flint and Stubbornness', 'Defeat three masters of the lands in one universe without crafting anything better than Flint gear.', 'Mastery', { all: [{ r: 'bosses', n: 3 }, none('forge')] }, 4);
+add('flint_3', 'Flint and Stubbornness', 'Defeat two masters of the lands in one universe without crafting anything better than Flint gear.', 'Mastery', { all: [{ r: 'bosses', n: 2 }, none('forge')] }, 4);
 add('hoard_noups', 'Saving for a Rainy Apocalypse', 'Hold 1 quadrillion unspent souls without having bought a single Soulstone upgrade.', 'Mastery', { all: [{ r: 'souls', n: 1e15 }, none('ups')] }, 3, 1);
 add('win_nopacts', 'No Deals', 'Defeat the Hollow King without making a single Pact.', 'Mastery', { all: [won, none('pacts')] }, 4);
 add('win_nopaths', 'Pathless', 'Defeat the Hollow King without a single Path rank.', 'Mastery', { all: [won, none('paths')] }, 5);

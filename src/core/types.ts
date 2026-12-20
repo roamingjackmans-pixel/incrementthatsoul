@@ -148,6 +148,8 @@ export interface Shot {
   crit: 0 | 1;
   /** ids already hit (piercing shots hit each enemy once) */
   h: number[];
+  /** an enemy's shot: the level of who fired it (src/core/level.ts) */
+  lv?: number;
 }
 
 export interface Piece {
@@ -191,7 +193,9 @@ export type Fx =
   | { t: 'cut'; id: string }
   | { t: 'text'; x: number; y: number; s: string; c?: string }
   /** an Omen Stone showed player p where land b's boss sleeps (the map marks it) */
-  | { t: 'lair'; b: number; p: string };
+  | { t: 'lair'; b: number; p: string }
+  /** a boss summoned at its lair's altar (b: its land; p: who offered the sigils) */
+  | { t: 'summon'; x: number; y: number; b: number; p: string };
 
 export interface Run {
   v: number;

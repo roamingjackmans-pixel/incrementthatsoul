@@ -64,9 +64,10 @@ export const B = {
     quietEcho: 1.03,
   },
   enemy: {
-    hp0: 26,
+    /** (a land's creatures are fought with that land's gear: the gear made from the last boss's core) */
+    hp0: 11.3,
     hpGrow: 2.75,
-    dmg0: 7,
+    dmg0: 3,
     dmgGrow: 2.2,
     souls0: 4,
     soulsGrow: 34,
@@ -76,8 +77,8 @@ export const B = {
     spawnFar: 22,
     despawn: 44,
     eliteChance: 0.07,
-    bossHp: 26,
-    bossDmg: 1.7,
+    bossHp: 22,
+    bossDmg: 1.6,
     bossSouls: 600,
     /** extra levels per universe */
     perUniverse: 0.6,
@@ -143,9 +144,9 @@ export const B = {
    *  faster than linearly, and incoming pressure per player (damage x numbers / players) never drops:
    *  (1 + dmg(n-1)) x (1 + spawn(n-1)) >= n for n = 2..4. See docs/DESIGN.md "Co-op". */
   party: {
-    /** enemy health, bosses and the King included (x2.1 with two, x4.3 with four); living enemies follow at once
+    /** enemy health, bosses and the King included (x2 with two, x4 with four); living enemies follow at once
      *  when someone joins or leaves */
-    hp: 1.1,
+    hp: 1,
     /** damage of attacks aimed at one player (melee, shots, charges: x1.5 with two, x2.5 with four), whose attention is
      *  split between more of you. Area attacks (slam, nova, leap) stay as they are: they already catch everyone who
      *  stands together. */
@@ -182,6 +183,43 @@ export const B = {
     temper: 0.3,
     reroll: 0.5,
   },
+  /** levels (src/core/level.ts): every piece of gear, every player and every enemy has one, about 10 a land */
+  level: {
+    perLand: 10,
+    /** a piece of gear: perLand x tier + base + its quality step (Crude 0 .. Ascendant 7) + temper x this */
+    item: { base: 3, temper: 0.5 },
+    /** a tool of tier k is the gear of land k-1 at Common */
+    tool: 4,
+    /** enemies of a land: perLand x land + 1 to 5 by how tough the kind is, elites + 2, the land's mini-boss + 6, its
+     *  boss + 7 (blighted ground counts 1.2 lands further); the Hollow King stands alone */
+    enemy: { min: 1, spread: 4, elite: 2, mini: 6, boss: 7, king: 68 },
+    /** levels below an enemy (0, 1, 2 ... 5): what you deal and what you take; past 5 each level x dealFar / x takeFar */
+    deal: [1, 1, 0.9, 0.7, 0.45, 0.1],
+    take: [1, 1, 1.1, 1.3, 1.7, 2.5],
+    dealFar: 0.6,
+    takeFar: 1.2,
+    /** levels above an enemy: each deals this much more and takes this much less, up to `overMax` levels */
+    over: 0.03,
+    overMax: 5,
+    /** the HUD: an enemy's level shows yellow this many levels above you, red from `red` */
+    yellow: 3,
+    red: 5,
+  },
+  /** mini-bosses: a few dens in each land; their trophies summon the land's boss at its lair */
+  mini: {
+    /** health and damage against a land's ordinary creature, Souls */
+    hp: 14,
+    dmg: 1.5,
+    souls: 12,
+    /** seconds before a den's mini-boss comes back (one day) */
+    respawn: 720,
+    /** trophies offered at the lair to summon its boss */
+    summon: 3,
+    /** players within this many tiles of a fallen mini-boss or boss each get its trophy / its materials */
+    share: 24,
+    /** boss materials each player near a fallen boss gets */
+    cores: [3, 5],
+  },
   /** the backpack and storage chests (src/core/pack.ts) */
   pack: {
     /** backpack slots everyone starts with: a piece of gear takes one, a material one per stack */
@@ -193,7 +231,7 @@ export const B = {
     /** how near a storage chest must be to open it, and for crafting and building to draw from it (tiles) */
     reach: 6,
     /** how many of a material one slot holds, by the start of its id (anything else: def) */
-    stack: { wood: 50, stone: 50, ore: 50, bar: 30, herb: 40, drop: 30, shard: 99, potion: 10, food: 10, elixir: 10, relic: 5, trophy: 1, def: 30 },
+    stack: { wood: 50, stone: 50, ore: 50, bar: 30, herb: 40, drop: 30, shard: 99, potion: 10, food: 10, elixir: 10, relic: 5, trophy: 1, sigil: 10, core: 20, def: 30 },
     /** slots in each land's storage chest (Oak Chest, then one per land) */
     chest: [40, 60, 90, 130, 180, 250],
     /** seconds between 'your backpack is full' reminders */

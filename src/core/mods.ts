@@ -227,7 +227,8 @@ export function playerStats(run: Run, p: PlayerState): PStats {
   }
   if (hand) worn.push(hand);
   let k = m.key;
-  for (const it of worn) k += `|${it.uid}.${it.l}.${it.q}.${it.r.join(',')}.${it.a.length}`;
+  // the base id too: a new universe numbers its items from 1 again, so a uid alone can name a different piece
+  for (const it of worn) k += `|${it.b}.${it.uid}.${it.l}.${it.q}.${it.r.join(',')}.${it.a.map((a) => a.join(':')).join(',')}`;
   for (const f of p.food) k += '|' + f[0];
   const hit = statCache.get(p.id);
   if (hit && hit.k === k) return hit.s;

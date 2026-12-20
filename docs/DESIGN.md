@@ -192,16 +192,42 @@ your map (M). In a shared-camp world it is marked for everyone; in an own-camps 
 | Cinderlands | Ember Hound, Ash Shambler, Magma Slime, Cinder Acolyte, *Char Wraith* | The Cinder Matron | Ember Brand |
 | The Hollow | Thrall Knight, Mourner, Stitcher, Hollow Husk, Dread Hound | The Cradle | Cradle Key |
 
-- **Level** = land tier (0-5), +1.2 in blight, +0.6 per universe after the first.
-- **Health** 26 x 2.75^level, **damage** 7 x 2.2^level, **Souls** 4 x 34^level, each times the enemy's own factor and
-  the difficulty. Bosses: health x26, damage x1.7, Souls x600. A lit shrine makes its land's creatures 20% weaker.
+- **Strength** (inside the rules) = land tier (0-5), +1.2 in blight, +0.6 per universe after the first.
+- **Health** 11.3 x 2.75^strength, **damage** 3 x 2.2^strength, **Souls** 4 x 34^strength, each times the enemy's own
+  factor and the difficulty. Bosses: health x22, damage x1.6, Souls x600. Mini-bosses: health x14, damage x1.5,
+  Souls x12. A lit shrine makes its land's creatures 20% weaker. (A land's creatures are fought with that land's gear,
+  the gear made with the last boss's core.)
+
+**Mini-bosses and summoning.** Each land has a mini-boss kind (Briar Sow, Gloom Stag, Mire Hag, Rimehorn, Slag Wyrm,
+Shroud Knight) living at three or four dens (`O.den`, placed by seed on dry ground away from the lair, the camps and
+other places). It is home when you come near, and comes back one day (12 minutes) after it falls. Each one that falls
+gives every player within 24 tiles its land's sigil (Briar Heart, Gloom Antler, Hag's Lantern, Rime Horn, Slag Fang,
+Shroud Seal), never lost to a full backpack. A land's boss sleeps until 3 sigils are offered at its lair's altar
+("Summon <boss> (3 <sigil>)"); it can be woken again after it falls. Each time it falls, every player within 24 tiles
+gets 3-5 of its core (Bramble Heartwood, Queen Silk, Bell Bronze, Hoarfrost Core, Matron Cinder, Cradle Ash).
+
+**Levels** (`B.level`, src/core/level.ts). About ten a land:
+
+| | Level |
+|---|---|
+| A piece of gear of tier t | 10t + 3 + quality step (Crude 0 .. Ascendant 7) + half its temper |
+| A tool of tier k | 10(k-1) + 4 |
+| You | the average of what is in hand and your helm, chest and legs (an empty slot counts 0) |
+| A land's creatures | 10 x land + 1-5 by how tough the kind is; elites +2; blight counts 1.2 lands further |
+| Its mini-boss / its boss | 10 x land + 6 / + 7 |
+| The Hollow King | 68 |
+
+The universe does not raise levels (it raises strength). Levels under an enemy (0 / 1 / 2 / 3 / 4 / 5): you deal x1 /
+x1 / x0.9 / x0.7 / x0.45 / x0.1 and take x1 / x1 / x1.1 / x1.3 / x1.7 / x2.5, and each further level x0.6 dealt and
+x1.2 taken. Each level above it (up to 5): +3% dealt, -3% taken. Each player in co-op has their own level. An enemy's
+level shows yellow when it is 3-4 above you, red at 5 or more.
 - **Elites** (7%): Hulking (health x3), Frenzied (x1.45 speed), Cursed (damage x1.7, Souls x6).
 - **Numbers:** per player, 5 nearby by day and 9 by night, raised by up to 50% as the hunt fills. Spawned 15-22 tiles
   away; despawned past 44.
 - **Attacks** are telegraphed: melee, slam, shot, nova, charge, summon, leap. Bosses add attacks at health thresholds.
 - **A beaten boss** stays beaten for the universe: x1.5 Souls, its trophy, and a rolled piece of gear one tier up
   (at least Fine, +30 luck). It also unlocks recipes and pieces (smelting the next ore, relics, Soul Anvil, Rift Gate,
-  Soul Cannon). A boss that loses you heals fully.
+  Soul Cannon). Its core is what the next land's gear, tools and the Alchemy Pot need. A boss that loses you heals fully.
 
 ## Gathering and tools
 
@@ -218,14 +244,22 @@ picked up and a toast says so.
 | Bush | Nothing | One hit | 1-2 herbs, 30% a hide-type drop |
 
 Tool power per hit is 1.2 x 2.4^tier (a Battleaxe in hand chops 1.5x). Yields are multiplied by gathering. Nodes regrow
-after 10 minutes, except under a floor or a piece, or inside a room: there they never grow back. Tools: Flint (by hand: wood and stone), then Copper, Iron, Moonsilver, Frostite, Emberite at a Forge
-(6 bars and 6 wood of the tier below, plus Souls). Planters grow their land's herb: one per 75 s, up to 8.
+after 10 minutes, except under a floor or a piece, or inside a room: there they never grow back. Tools: Flint (by hand:
+wood and stone), then Copper, Iron, Moonsilver, Frostite, Emberite at the Workbench (6 bars and 6 wood of the tier
+below, a core of the boss before that, plus Souls). Planters grow their land's herb: one per 75 s, up to 8.
 
 ## Crafting and rolled gear
 
-Stations must be within 5 tiles: Workbench (Flint gear), Forge (metal gear, tools, smelting 3 ore into a bar), Alchemy
-Pot (draughts, stews, elixirs), Soul Anvil (temper, reroll, relics, Soul Ingots). Smelting a land's ore needs the
-previous land's boss beaten.
+Stations must be within 5 tiles, and each does one job: the Workbench makes every weapon, armour, trinket and tool;
+the Forge only smelts (3 ore into a bar); the Alchemy Pot only brews (draughts, stews, elixirs); the Soul Anvil
+tempers, re-rolls and makes relics and Soul Ingots. Smelting a land's ore needs the previous land's boss beaten. Gear
+of tier t (from Copper on) also needs 1-2 cores of the boss of land t-1, so a land's gear waits on the boss before it.
+
+**The opening** (V Rising style): the Workbench is 10 wood; the Forge needs ore (a pickaxe) and a Briar Heart from the
+meadow's mini-boss; the Alchemy Pot needs Copper bars, herbs, hides and Bramble Heartwood (the meadow's boss).
+Flint gear takes 30% fewer creature drops than the rule. By the timeline in tests/sim/stations.ts
+(docs/balance/stations.md) a first universe builds them at about 0.5 / 23 / 47 minutes, and a later one with some of
+the Echo tree at about 0.1 / 18 / 39.
 
 - **Slots:** weapon, off-hand, helm, chest, legs, trinket, charm. Per tier: 7 weapons, Shield, Lantern, Helm,
   Cuirass, Greaves, Ring, Soul Charm.
@@ -409,12 +443,12 @@ Chosen when a world starts, and fixed for its life (`Run.split`).
 
 Each factor is 1 + k x (players in the room - 1) (`B.party`); one player is never changed. Players away don't count.
 
-| Players | Enemy health (k 1.1) | Damage of aimed attacks (k 0.5) | Crowds, camp guards, ghosts, boss helpers (k 0) | Raid hunters (k 0.35) | Hunt speed (k 0.1) |
+| Players | Enemy health (k 1) | Damage of aimed attacks (k 0.5) | Crowds, camp guards, ghosts, boss helpers (k 0) | Raid hunters (k 0.35) | Hunt speed (k 0.1) |
 |---|---|---|---|---|---|
 | 1 | x1 | x1 | x1 | x1 | x1 |
-| 2 | x2.1 | x1.5 | x1 | x1.35 | x1.1 |
-| 3 | x3.2 | x2 | x1 | x1.7 | x1.2 |
-| 4 | x4.3 | x2.5 | x1 | x2.05 | x1.3 |
+| 2 | x2 | x1.5 | x1 | x1.35 | x1.1 |
+| 3 | x3 | x2 | x1 | x1.7 | x1.2 |
+| 4 | x4 | x2.5 | x1 | x2.05 | x1.3 |
 
 - Health covers bosses and the King. When someone joins or leaves, every living enemy's health follows at once (a boss
   at half health stays at half).
@@ -422,14 +456,15 @@ Each factor is 1 + k x (players in the room - 1) (`B.party`); one player is neve
   draw their own.
 - Damage grows only for attacks aimed at one player (melee, shots, charges); area attacks (slams, novas, leaps) already
   catch everyone standing together. Crowds keep their numbers and each creature carries the party's health.
-- Why these numbers: a team's damage grows about linearly with players, so enemy health grows a little faster. More
-  creatures on top made four players on Normal lose the late lands in the check below, so numbers stay as for one.
+- Why these numbers: a team's damage grows about linearly with players, and so does enemy health. More creatures on
+  top, or health growing faster, made four players on Normal lose the late lands in the check below.
 - Checked in the real rules by `npm run balance` (tests/sim/party.ts): bots that dodge telegraphs after 0.25 s, with
-  that land's era gear (sword, spear, hammer, axe), fight a lair boss, its escort and the director's crowds; like
-  people, they spread to their own sides of what they fight and go for the boss once it is in sight. In every land
-  (two seeds each): one player on Normal wins in 16-53 s, four on Normal win in 22-136 s, and four on Impossible lose
-  every fight but one (land 1, seed 1: won in 138 s with 1 fall; the others end with the boss at 79-100% after 10
-  minutes and 24-97 falls).
+  that land's gear (sword, spear, hammer, axe), summon a lair boss and fight it, its escort and the director's crowds;
+  like people, they come from the side toward home, spread to their own sides of what they fight and go for the boss
+  once it is in sight. In every land (two seeds each): one player on Normal wins in 12-57 s, four on Normal win (18-76 s,
+  once 567 s in the Hollow), four on Impossible lose every fight but one in the meadow (297 s, 5 falls; the others end
+  with the boss at 1-100% after 10 minutes), and one player still in the last land's gear (about ten levels under the
+  boss) never scratches it.
 
 ## Saves
 

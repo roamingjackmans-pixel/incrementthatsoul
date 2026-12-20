@@ -48,6 +48,9 @@ export interface EnemyDef {
   /** keeps its distance */
   kite?: 1;
   boss?: 1;
+  /** a land's mini-boss: lives in a den (src/core/world.ts), comes back a day after it falls, and leaves a sigil (three
+   *  of them summon the land's boss) to everyone near */
+  mini?: 1;
   /** a person, not a monster: never attacks and cannot be hurt */
   npc?: 1;
   /** hit radius in tiles */
@@ -79,6 +82,7 @@ export const ENEMIES: EnemyDef[] = [
     { id: 'wisp', name: 'Lost Wisp', arch: 'ghost', pal: ['#bfe9ff', '#7fb6d9', '#ffffff', '#3a6f8a'], size: 0.9, hp: 0.9, dmg: 1, spd: 3, souls: 2.2, aggro: 9, fly: 1, glow: '170,230,255', atks: [shot(1, 2.6, 1, 0, 7)], drops: [['shard', 0.25, 1]] },
     { id: 'bramblehide', name: 'Old Bramblehide', arch: 'quad', pal: ['#6b5a3a', '#40351f', '#9c8a5a', '#ff3a4a'], size: 2.4, hp: 1, dmg: 1, spd: 3, souls: 1, aggro: 14, boss: 1, rad: 1.1,
       atks: [charge(1.3, 5, 14), slam(1.2, 6, 1, 2.6), phase(summon('boar', 2, 14), 0.6), phase(nova(0.7, 7, 12, 7), 0.4), melee(1, 1.4, 0.5, 1.6)], drops: [['trophy0', 1, 1]] },
+    { id: 'briarsow', name: 'Briar Sow', arch: 'quad', pal: ['#7a4a2e', '#4a2a18', '#b07a4a', '#9ad765'], size: 1.8, hp: 1, dmg: 1, spd: 3.2, souls: 1, aggro: 11, mini: 1, rad: 0.8, atks: [charge(1.4, 5, 14), slam(1.2, 5, 0.9, 2.2, 3), melee(1, 1.3, 0.5, 1.4)], drops: [[b(0), 1, 4], ['herb0', 0.6, 3]] },
   ]),
   ...land(1, [
     { id: 'wolf', name: 'Whisper Wolf', arch: 'quad', pal: ['#77808c', '#4a525e', '#aab3c0', '#ffe27a'], size: 1.1, hp: 1, dmg: 1.1, spd: 4.4, souls: 1.2, aggro: 10, atks: [leap(1.1, 4, 1.4), melee(1, 1)], drops: [[a(1), 0.7, 2]] },
@@ -88,6 +92,7 @@ export const ENEMIES: EnemyDef[] = [
     { id: 'shade', name: 'Whispering Shade', arch: 'ghost', pal: ['#4a3f6a', '#2a2344', '#7d70a8', '#e6a6ff'], size: 1, hp: 1, dmg: 1.2, spd: 3.6, souls: 2.4, aggro: 10, fly: 1, glow: '200,150,255', atks: [shot(1, 2.4, 3, 0.5, 7)], drops: [['shard', 0.35, 1]] },
     { id: 'weaver', name: 'Mother Weaver', arch: 'spider', pal: ['#2e2438', '#17111e', '#5a4a6e', '#ff2a4a'], size: 2.6, hp: 1, dmg: 1, spd: 3.2, souls: 1, aggro: 14, boss: 1, rad: 1.2,
       atks: [shot(0.8, 2.4, 5, 0.9, 9), leap(1.3, 6, 2.6), summon('spider', 3, 12), phase(nova(0.7, 6, 16, 8), 0.5), melee(1.1, 1.2, 0.45, 1.7)], drops: [['trophy1', 1, 1]] },
+    { id: 'gloomstag', name: 'Gloom Stag', arch: 'quad', pal: ['#4a4038', '#2a2420', '#8a7a68', '#b0ffd0'], size: 1.9, hp: 1, dmg: 1, spd: 4, souls: 1, aggro: 12, mini: 1, rad: 0.85, glow: '170,255,210', atks: [charge(1.4, 4.5, 15), leap(1.3, 6, 2.2), melee(1.1, 1.1, 0.45, 1.5)], drops: [[a(1), 1, 4], ['wood1', 0.8, 4]] },
   ]),
   ...land(2, [
     { id: 'ooze', name: 'Sorrow Ooze', arch: 'blob', pal: ['#5a6f4a', '#3a4a30', '#8aa070', '#d7ff9a'], size: 1.4, hp: 1.6, dmg: 1, spd: 2.2, souls: 1.4, aggro: 7, atks: [slam(1.1, 3.4, 0.8, 1.8, 2.5), melee(1)], drops: [[a(2), 0.8, 2]] },
@@ -97,6 +102,7 @@ export const ENEMIES: EnemyDef[] = [
     { id: 'bogwraith', name: 'Bog Wraith', arch: 'ghost', pal: ['#5f8a70', '#34503f', '#a6d6b6', '#eaffd0'], size: 1.1, hp: 1.1, dmg: 1.3, spd: 3.8, souls: 2.5, aggro: 10, fly: 1, glow: '150,255,190', atks: [charge(1.2, 4, 12), shot(0.9, 3, 2, 0.4, 8)], drops: [['shard', 0.4, 1]] },
     { id: 'bellkeeper', name: 'The Bellkeeper', arch: 'caster', pal: ['#3d4a48', '#1f2a28', '#7f9a94', '#9bffb0'], size: 2.5, hp: 1, dmg: 1, spd: 2.6, souls: 1, aggro: 15, boss: 1, rad: 1.1,
       atks: [nova(0.8, 5, 18, 7), slam(1.4, 4, 1.1, 3, 8), summon('drowned', 3, 13), shot(0.9, 2, 3, 0.4, 10), phase(slam(1.6, 3, 0.9, 3.6, 10), 0.4)], drops: [['trophy2', 1, 1]] },
+    { id: 'mirehag', name: 'Mire Hag', arch: 'caster', pal: ['#4a5a3a', '#2a3420', '#8aa070', '#ffd84a'], size: 1.7, hp: 1, dmg: 1, spd: 2.8, souls: 1, aggro: 12, mini: 1, rad: 0.8, glow: '255,220,120', atks: [shot(0.8, 2.4, 3, 0.5, 9), nova(0.7, 7, 10, 7), summon('leech', 1, 18), melee(1.1, 1.2, 0.5, 1.4)], drops: [['herb2', 1, 4], [b(2), 0.8, 3]] },
   ]),
   ...land(3, [
     { id: 'frostwolf', name: 'Rime Wolf', arch: 'quad', pal: ['#c9dbe8', '#8ea6b8', '#ffffff', '#6fd6ff'], size: 1.15, hp: 1, dmg: 1.1, spd: 4.8, souls: 1.2, aggro: 11, atks: [leap(1.1, 3.6, 1.5), melee(1, 0.9)], drops: [[a(3), 0.8, 2]] },
@@ -106,6 +112,7 @@ export const ENEMIES: EnemyDef[] = [
     { id: 'wendling', name: 'Wendling', arch: 'ghost', pal: ['#a8d6ee', '#6a9cc0', '#eafaff', '#ff2a3a'], size: 1.15, hp: 1.2, dmg: 1.4, spd: 4.2, souls: 2.6, aggro: 11, fly: 1, glow: '160,220,255', atks: [charge(1.3, 3.6, 14), shot(1, 3, 3, 0.5, 9)], drops: [['shard', 0.45, 2]] },
     { id: 'hoarfather', name: 'The Hoarfather', arch: 'golem', pal: ['#b8d8ec', '#6a94b4', '#f2fbff', '#6ff0ff'], size: 3, hp: 1, dmg: 1, spd: 2.6, souls: 1, aggro: 15, boss: 1, rad: 1.4,
       atks: [slam(1.5, 3.6, 1, 3.4, 8), charge(1.5, 6, 16), nova(0.8, 5, 20, 8), summon('snowimp', 4, 14), phase(leap(1.8, 5, 3.8), 0.5)], drops: [['trophy3', 1, 1]] },
+    { id: 'rimehorn', name: 'Rimehorn', arch: 'golem', pal: ['#a8c8dc', '#6a8aa8', '#eaf6ff', '#3ab0ff'], size: 2.1, hp: 1, dmg: 1, spd: 2.6, souls: 1, aggro: 11, mini: 1, rad: 0.95, atks: [slam(1.4, 4, 1, 2.8, 4), charge(1.4, 5, 15), nova(0.7, 7, 10, 7)], drops: [[a(3), 1, 4], ['ore3', 0.8, 4]] },
   ]),
   ...land(4, [
     { id: 'emberhound', name: 'Ember Hound', arch: 'quad', pal: ['#5a2a20', '#331511', '#ff7a1a', '#ffd26a'], size: 1.15, hp: 1, dmg: 1.2, spd: 5, souls: 1.2, aggro: 11, glow: '255,140,60', atks: [leap(1.2, 3.4, 1.6), melee(1, 0.9), shot(0.7, 5, 3, 0.4, 10, 6)], drops: [[a(4), 0.8, 2]] },
@@ -115,6 +122,7 @@ export const ENEMIES: EnemyDef[] = [
     { id: 'charwraith', name: 'Char Wraith', arch: 'ghost', pal: ['#3a2a28', '#1c1211', '#7a4a3a', '#ff7a1a'], size: 1.2, hp: 1.3, dmg: 1.5, spd: 4.4, souls: 2.8, aggro: 11, fly: 1, glow: '255,110,50', atks: [charge(1.3, 3.4, 15), nova(0.8, 5, 10, 8)], drops: [['shard', 0.5, 2]] },
     { id: 'matron', name: 'The Cinder Matron', arch: 'caster', pal: ['#4a1512', '#220806', '#c2513f', '#ffd26a'], size: 2.8, hp: 1, dmg: 1, spd: 3, souls: 1, aggro: 16, boss: 1, rad: 1.2,
       atks: [shot(0.9, 1.6, 7, 0.9, 11), slam(1.5, 3, 1, 3.2, 10), nova(0.8, 4.5, 24, 8), summon('emberhound', 3, 13), phase(charge(1.7, 4, 18), 0.5), phase(slam(1.8, 2.4, 0.8, 4, 12), 0.25)], drops: [['trophy4', 1, 1]] },
+    { id: 'slagwyrm', name: 'Slag Wyrm', arch: 'serpent', pal: ['#3a2a28', '#1c1211', '#ff7a1a', '#ffd26a'], size: 2, hp: 1, dmg: 1, spd: 3.6, souls: 1, aggro: 12, mini: 1, rad: 0.9, glow: '255,130,40', atks: [charge(1.4, 4.5, 16), shot(0.9, 2.4, 5, 0.7, 10), slam(1.3, 5, 0.9, 2.4, 3)], drops: [[b(4), 1, 4], ['ore4', 0.8, 4]] },
   ]),
   ...land(5, [
     { id: 'thrallknight', name: 'Thrall Knight', arch: 'biped', pal: ['#55526a', '#2e2c3d', '#8f8da6', '#ff2a3a'], size: 1.15, hp: 1.6, dmg: 1.3, spd: 3.6, souls: 1.5, aggro: 11, atks: [melee(1.3, 1, 0.42, 1.4), charge(1.4, 5, 15)], drops: [[a(5), 0.6, 2], ['ore5', 0.3, 2]] },
@@ -124,6 +132,7 @@ export const ENEMIES: EnemyDef[] = [
     { id: 'dreadhound', name: 'Dread Hound', arch: 'quad', pal: ['#2a2433', '#120e18', '#4d4360', '#ff2a3a'], size: 1.25, hp: 1.1, dmg: 1.4, spd: 5.4, souls: 1.4, aggro: 13, atks: [leap(1.3, 3, 1.6), melee(1.1, 0.8, 0.35)], drops: [[a(5), 0.9, 2]] },
     { id: 'cradle', name: 'The Cradle', arch: 'golem', pal: ['#2e2638', '#141018', '#6a5a80', '#ffb0d0'], size: 3.2, hp: 1, dmg: 1, spd: 2.6, souls: 1, aggro: 16, boss: 1, rad: 1.5,
       atks: [slam(1.6, 3, 1, 3.6, 9), nova(0.8, 4, 26, 8), summon('mourner', 3, 12), charge(1.6, 5, 17), phase(leap(2, 4, 4), 0.5), phase(shot(1, 1.2, 9, 1.2, 12), 0.3)], drops: [['trophy5', 1, 1]] },
+    { id: 'shroudknight', name: 'Shroud Knight', arch: 'biped', pal: ['#3a3446', '#1c1824', '#8f8da6', '#d0b0ff'], size: 1.8, hp: 1, dmg: 1, spd: 3.4, souls: 1, aggro: 13, mini: 1, rad: 0.85, glow: '210,170,255', atks: [melee(1.3, 1, 0.45, 1.6), leap(1.4, 5, 2.4), nova(0.8, 6, 12, 8)], drops: [[a(5), 1, 4], ['wood5', 0.8, 4]] },
   ]),
   // people the Hollow King has taken: they scale to the land they are found in, and are freed, not killed
   { id: 'thrall', name: 'Taken Villager', arch: 'biped', pal: ['#5d6b4a', '#3f4a33', '#b9a9a4', '#ff2a3a'], size: 1, hp: 1.3, dmg: 1.1, spd: 3.6, souls: 1.6, aggro: 11, atks: [melee(1.1, 1.1, 0.45)], drops: [], tier: -1 },

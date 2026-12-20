@@ -19,8 +19,18 @@ export interface Recipe {
 }
 
 const bossOf = (biome: number): string | undefined => (biome >= 0 ? BIOMES[biome]?.boss : undefined);
+/** gear of tier t (t >= 1) also takes n of what the boss of land t-1 leaves (its core) */
+function withCore(cost: Record<string, number>, t: number, n: number): Record<string, number> {
+  return t >= 1 ? { ...cost, [`core${Math.min(5, t - 1)}`]: n } : cost;
+}
 
 function gearCost(b: BaseDef): Record<string, number> {
+  const c = gearCostRaw(b);
+  // Flint gear asks for fewer creature drops: it is the first thing anyone makes
+  if (b.tier === 0) for (const k in c) if (k.startsWith('drop')) c[k] = Math.max(1, Math.round(c[k]! * 0.7));
+  return c;
+}
+function gearCostRaw(b: BaseDef): Record<string, number> {
   const t = b.tier;
   const m = Math.max(0, Math.min(5, t - 1));
   const bar = t === 0 ? 'stone' : t === 7 ? 'bar6' : `bar${t - 1}`;
@@ -45,17 +55,19 @@ const SOUL_MUL: Record<string, number> = { chest: 1.2, helm: 0.7, legs: 0.7, shi
 export const RECIPES: Recipe[] = [];
 for (const b of BASES) {
   RECIPES.push({
-    id: b.id, name: b.name, station: b.tier === 0 ? 'bench' : 'forge', tier: b.tier,
+    // every piece of gear is made at the Workbench; from the second tier on it needs what the last land's boss left
+    id: b.id, name: b.name, station: 'bench', tier: b.tier,
     group: b.slot === 'weapon' ? 'Weapons' : b.slot === 'trinket' || b.slot === 'charm' ? 'Trinkets' : 'Armour',
-    cost: gearCost(b), souls: Math.round(tierSouls(b.tier) * (SOUL_MUL[b.kind] ?? 1)), out: { gear: b.id },
+    cost: withCore(gearCost(b), b.tier, b.slot === 'weapon' || b.kind === 'chest' ? 2 : 1), souls: Math.round(tierSouls(b.tier) * (SOUL_MUL[b.kind] ?? 1)), out: { gear: b.id },
   });
 }
 const TOOL = ['', 'Flint', 'Copper', 'Iron', 'Moonsilver', 'Frostite', 'Emberite'];
 for (let k = 1; k <= 6; k++) {
-  const cost: Record<string, number> = k === 1 ? { wood0: 8, stone: 6 } : { [`bar${k - 2}`]: 6, [`wood${k - 2}`]: 6 };
+  // a tool of tier k opens land k-1's trees and ore: past the first it needs the boss of the land before that
+  const cost: Record<string, number> = k === 1 ? { wood0: 8, stone: 6 } : withCore({ [`bar${k - 2}`]: 6, [`wood${k - 2}`]: 6 }, k - 1, 1);
   const souls = k === 1 ? 0 : Math.round(tierSouls(k - 1) * 0.5);
-  RECIPES.push({ id: `axe_${k}`, name: `${TOOL[k]} Wood Axe`, station: k === 1 ? 'hand' : 'forge', group: 'Tools', tier: k, cost, souls, out: { axe: k } });
-  RECIPES.push({ id: `pick_${k}`, name: `${TOOL[k]} Pickaxe`, station: k === 1 ? 'hand' : 'forge', group: 'Tools', tier: k, cost: k === 1 ? { wood0: 6, stone: 8 } : cost, souls, out: { pick: k } });
+  RECIPES.push({ id: `axe_${k}`, name: `${TOOL[k]} Wood Axe`, station: k === 1 ? 'hand' : 'bench', group: 'Tools', tier: k, cost, souls, out: { axe: k } });
+  RECIPES.push({ id: `pick_${k}`, name: `${TOOL[k]} Pickaxe`, station: k === 1 ? 'hand' : 'bench', group: 'Tools', tier: k, cost: k === 1 ? { wood0: 6, stone: 8 } : cost, souls, out: { pick: k } });
 }
 for (let t = 0; t < 6; t++) {
   RECIPES.push({ id: `bar${t}`, name: `${BIOMES[t]!.name} smelt`, station: 'forge', group: 'Smelting', tier: t, cost: { [`ore${t}`]: 3 }, souls: Math.round(tierSouls(t + 1) * 0.02), boss: bossOf(t - 1), out: { mat: `bar${t}`, n: 1 } });
