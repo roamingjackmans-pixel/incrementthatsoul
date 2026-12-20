@@ -39,3 +39,7 @@ Each one is what was chosen and why. Newest at the bottom.
 **D18. Not in FlashGames.** Owner: "no need to add to flashgames".
 
 **D19. Template use.** Scaredy Loafs was used only for setup plumbing (accounts client, sync, workflow, Vite config), per the build skill. No gameplay, art or tone came from it.
+
+**D20. Balance as calibrated (bot campaigns, `npm run balance`, about 20 s).** A median of 48 hours to a win-capable state on Normal (range 46–58), every lean within ±13%. The Cursed Soulstone (1e45 health) shatters 4–9 hours into universe 6, never before universe 5. The King can't be beaten in universe 1 (and takes no damage while the stone stands). Path order swings first-universe souls by 1–2 orders of magnitude and time to milestones by 16–45%, but the Echo tree pulls every build to a similar finish, so over a whole campaign order moves the total by about −12% to +2%. Making order matter more across universes would need Path costs that grow per universe; left as is for now. Harder difficulties finish in fewer hours (shorter hunts) but hit far harder.
+
+**D21. Striking.** Each click on the stone is one strike (up to 30 a second count). Holding the button on the stone keeps striking at 4 a second, so clicking fast always pays more; a controller strikes by attacking while facing the stone.

@@ -250,6 +250,7 @@ export class UI {
         const r = run();
         if (!r) return '';
         if (r.won) return 'The Hollow King is gone.';
+        if (r.ritual > 0) return `Hold the stone! The banishing ends in ${Math.ceil(r.ritual)} s`;
         if (r.king === 1) return r.clean ? 'HE IS HERE, AND HE CAN BLEED.' : 'HE IS HERE. HE CANNOT BE HURT. RUN.';
         return `The Hollow King is ${(r.hunt * 100).toFixed(1)}% of the way to finding you`;
       })));
@@ -339,7 +340,8 @@ export class UI {
       const p = app.me;
       this.target = r && p && p.dead <= 0 && !this.panel && !app.build ? interactTarget(r, p) : null;
       const near = !!r && !!p && !this.panel && !app.build && Math.hypot(p.x - C, p.y - C) <= B.stone.range && p.dead <= 0;
-      const s = this.target ? `${app.controls.label('interact')}|${this.target.label}` : near ? `${app.controls.device === 'pad' ? 'RT' : 'Click'}|Strike the Soulstone` : '';
+      const rite = !!r && !this.target && r.king === 1 && !!r.clean && !r.ritual && !r.won && Object.keys(r.shrines).length >= 6 && !!p && Math.hypot(p.x - C, p.y - C) < 6;
+      const s = this.target ? `${app.controls.label('interact')}|${this.target.label}` : rite ? `${app.controls.label('interact')}|Begin the banishing` : near ? `${app.controls.device === 'pad' ? 'RT' : 'Click'}|Strike the Soulstone` : '';
       if (s === prSig) return;
       prSig = s;
       clear(prompt);

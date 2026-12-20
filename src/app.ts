@@ -55,6 +55,9 @@ export class App {
   private guestLook = new Map<string, [string, number]>();
   /** hosting when we left a universe: friends come along into the next */
   private carryGuests = false;
+  /** seconds the mouse has been held on the Soulstone (first held strike comes after a short wait) */
+  private holdAt = -0.15;
+  private frameDt = 0;
 
   constructor(root: HTMLElement) {
     this.profile = loadProfile();
@@ -372,6 +375,7 @@ export class App {
     const real = Math.max(0, (now - this.last) / 1000);
     this.last = now;
     const dt = Math.min(real, 0.1);
+    this.frameDt = dt;
     this.time += dt;
     this.controls.poll(dt);
     const presses = this.controls.take();
@@ -499,8 +503,16 @@ export class App {
     }
     if (p && c.mouseDown && c.device === 'kbm' && !this.build) {
       const [wx, wy] = this.renderer.toWorld(c.mouseX, c.mouseY);
-      if (Math.abs(wx - C) < 1.6 && wy > C - 3.2 && wy < C + 0.8 && Math.hypot(p.x - C, p.y - C) <= B.stone.range) atk = false;
-    }
+      if (Math.abs(wx - C) < 1.6 && wy > C - 3.2 && wy < C + 0.8 && Math.hypot(p.x - C, p.y - C) <= B.stone.range) {
+        atk = false;
+        // holding the button on the stone keeps striking, slower than clicking
+        this.holdAt += this.frameDt;
+        if (this.holdAt >= 0.25) {
+          this.holdAt = 0;
+          s.intent({ t: 'strike' });
+        }
+      } else this.holdAt = -0.15;
+    } else this.holdAt = -0.15;
     if (this.ui.panel || this.cut.playing) atk = false;
     s.input = { mx, my, ax, ay, atk, sprint: c.sprint() };
   }

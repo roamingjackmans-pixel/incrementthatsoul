@@ -40,6 +40,12 @@ test('a first session: strike, buy, craft, build, save', async ({ page }) => {
   }
   const r1 = await its(page);
   expect(r1!.earned).toBeGreaterThanOrEqual(20);
+  // holding the button on the stone keeps striking
+  await page.mouse.move(sx, sy);
+  await page.mouse.down();
+  await page.waitForTimeout(1300);
+  await page.mouse.up();
+  expect((await its(page))!.earned).toBeGreaterThanOrEqual(r1!.earned + 6);
 
   // buy an auto-breaker from the shop
   await page.keyboard.press('KeyU');
