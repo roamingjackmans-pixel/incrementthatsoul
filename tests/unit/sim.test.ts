@@ -60,7 +60,7 @@ describe('the rules step', () => {
   });
 });
 
-describe('the Hollow King', () => {
+describe('Mister Hush', () => {
   it('takes no damage while the cursed stone stands, and can be killed once it is clean', () => {
     const run = fresh(777);
     run.flags.debug = 1;
@@ -86,7 +86,7 @@ describe('the Hollow King', () => {
     const run = fresh(2468);
     addPlayer(run, 'g2', 'Two', 1);
     addPlayer(run, 'g3', 'Away', 2).on = 0;
-    // the raids that would all fire at once are not what this is about (a raider's hit is not the King's)
+    // the raids that would all fire at once are not what this is about (a raider's hit is not Mister Hush's)
     run.raids = B.hunt.raids.length;
     run.hunt = 1;
     step(run, {}, [], DT);
@@ -206,7 +206,7 @@ describe('universes', () => {
 });
 
 describe('crowds', () => {
-  it('a full crowd never keeps the King or a boss away', () => {
+  it('a full crowd never keeps Mister Hush or a boss away', () => {
     const run = fresh(77);
     for (let i = 0; run.enemies.length < 90 && i < 200; i++) spawnEnemy(run, 'slime', C + 30 + (i % 10), C + 30 + Math.floor(i / 10), 1);
     expect(run.enemies.length).toBe(90);

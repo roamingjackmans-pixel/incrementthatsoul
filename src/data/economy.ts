@@ -31,7 +31,7 @@ export const GENS: GenDef[] = [
   { id: 'engine', name: 'Wailing Engine', plural: 'Wailing Engines', desc: 'Runs on grief. There is plenty.', cost: 6e7, sps: 17000 },
   { id: 'borer', name: 'Rift Borer', plural: 'Rift Borers', desc: 'Drills from another universe at the same time.', cost: 1.2e9, sps: 140000 },
   { id: 'maul', name: 'Star Maul', plural: 'Star Mauls', desc: 'A falling star, on a chain.', cost: 3e10, sps: 1.3e6 },
-  { id: 'mirror', name: 'Hollow Mirror', plural: 'Hollow Mirrors', desc: 'Shows the stone already broken. The stone believes it.', cost: 9e11, sps: 1.4e7 },
+  { id: 'mirror', name: 'Still Mirror', plural: 'Still Mirrors', desc: 'Shows the stone already broken. The stone believes it.', cost: 9e11, sps: 1.4e7 },
   { id: 'lathe', name: 'Universe Lathe', plural: 'Universe Lathes', desc: 'Turns the whole world against the stone.', cost: 3.5e13, sps: 1.6e8 },
   { id: 'paradox', name: 'Paradox Forge', plural: 'Paradox Forges', desc: 'Breaks the stone yesterday.', cost: 1.6e15, sps: 2e9 },
 ];
@@ -75,7 +75,7 @@ const ranks = (id: string, names: string[], desc: string, cost0: number, grow: n
 ranks('reap', ['Soul Magnet', 'Reaper’s Eye', 'Harvest Moon', 'Bountiful Dead', 'Open Grave'], 'Enemies give twice as many souls.', 800, 400, 'Body', [{ k: 'killSouls', v: 2 }]);
 ranks('back', ['Strong Back', 'Lumberjack Arms', 'Miner’s Lungs', 'Tireless Forager'], 'Gather half again as much from every tree, rock and bush.', 500, 300, 'Body', [{ k: 'gather', v: 1.5 }]);
 ranks('hide', ['Thick Skin', 'Scar Tissue', 'Iron Hide', 'Unbroken'], 'A quarter more health.', 2000, 500, 'Body', [{ k: 'hp', v: 1.25 }]);
-ranks('quiet', ['Quiet Candle', 'Covered Windows', 'False Trail', 'Borrowed Name'], `The Hollow King takes ${Math.round((B.hunt.quiet - 1) * 100)}% longer to find you.`, 5e4, 2000, 'Hunt', [{ k: 'hunt', v: B.hunt.quiet }]);
+ranks('quiet', ['Quiet Candle', 'Covered Windows', 'False Trail', 'Borrowed Name'], `Mister Hush takes ${Math.round((B.hunt.quiet - 1) * 100)}% longer to find you.`, 5e4, 2000, 'Hunt', [{ k: 'hunt', v: B.hunt.quiet }]);
 ranks('flask', ['Bigger Flask', 'Bitter Roots', 'Second Wind'], 'Healing draughts heal half again as much and are ready sooner.', 3000, 600, 'Body', [{ k: 'potion', v: 1.5 }]);
 export const UPGRADE: Record<string, Upgrade> = Object.fromEntries(UPGRADES.map((u) => [u.id, u]));
 
@@ -94,7 +94,7 @@ const craftRank = (name: string, cap = 0): PathDef['ranks'][number] => ({ name, 
 /** Three ways to grow, on one price ladder: the next rank costs the same in any Path and depends on how many ranks are owned in all three together, so every rank in a second Path costs what a deeper rank in the first would. */
 export const PATHS: PathDef[] = [
   { id: 'might', name: 'Path of Might', blurb: 'Hit harder, live longer, reap more from every kill. Your weapon is your income.', c: '#ff6a5a',
-    ranks: ['Brawler', 'Duelist', 'Slayer', 'Warden', 'Champion', 'Warlord', 'Giantbane', 'Kingsbane', 'Dreadnought', 'Paragon', 'Avatar', 'The One Who Stayed'].map((n) => mightRank(n)) },
+    ranks: ['Brawler', 'Duelist', 'Slayer', 'Warden', 'Champion', 'Warlord', 'Giantbane', 'Hushbane', 'Dreadnought', 'Paragon', 'Avatar', 'The One Who Stayed'].map((n) => mightRank(n)) },
   { id: 'legion', name: 'Path of the Legion', blurb: 'Let others break the stone for you. Slow to start, then nothing can keep up.', c: '#b98cff',
     ranks: ['Foreman', 'Overseer', 'Conductor', 'Taskmaster', 'Engineer', 'Architect', 'Orchestrator', 'Hivemind', 'Demiurge', 'Clockmaker', 'Prime Mover', 'The Many'].map((n, i) => legionRank(n, i % 3 === 2 ? 1 : 0)) },
   { id: 'craft', name: 'Path of Craft', blurb: 'Better rolls, cheaper recipes, richer harvests, and finer quality than anyone else can make.', c: '#7fe0a0',
@@ -118,7 +118,7 @@ export const PACTS: { at: number; title: string; options: PactDef[] }[] = [
   ] },
   { at: 1e8, title: 'The Second Pact', options: [
     { id: 'berserk', name: 'Berserker’s Oath', desc: '+60% damage. 20% less health.', eff: [{ k: 'dmg', v: 1.6 }, { k: 'hp', v: 0.8 }] },
-    { id: 'engine', name: 'Soul Engine', desc: 'Auto-breakers 2× as fast. The King finds you 15% sooner.', eff: [{ k: 'genAll', v: 2 }, { k: 'hunt', v: 0.85 }] },
+    { id: 'engine', name: 'Soul Engine', desc: 'Auto-breakers 2× as fast. Mister Hush finds you 15% sooner.', eff: [{ k: 'genAll', v: 2 }, { k: 'hunt', v: 0.85 }] },
     { id: 'patient', name: 'Patient Hands', desc: 'Gather 2× as much, +10 luck. 15% less damage.', eff: [{ k: 'gather', v: 2 }, { k: 'luck', v: 10 }, { k: 'dmg', v: 0.85 }] },
   ] },
   { at: 1e12, title: 'The Third Pact', options: [
@@ -166,7 +166,7 @@ export const ECHOES: EchoDef[] = [
   { id: 'fortune', name: 'Fortune’s Favourite', desc: '+10 crafting luck per level.', max: 10, cost: 4, grow: 2.3, eff: [{ k: 'luck', v: 10 }], req: 'reaping', at: [3, 3] },
   { id: 'heir', name: 'Heirlooms', desc: 'Carry one more piece of gear you are wearing into the next universe, per level.', max: 4, cost: 10, grow: 5, eff: [{ k: 'heir', v: 1 }], req: 'fortune', at: [3, 4] },
   { id: 'ascendant', name: 'Ascendant Forge', desc: 'Gear can be one quality finer per level. (Ascendant is the finest there is.)', max: 2, cost: 60, grow: 40, eff: [{ k: 'qcap', v: 1 }], req: 'fortune', universes: 2, at: [4, 4] },
-  { id: 'quiet', name: 'Quiet Steps', desc: `The Hollow King takes ${Math.round((B.hunt.quietEcho - 1) * 100)}% longer to find you, per level.`, max: 6, cost: 5, grow: 2.6, eff: [{ k: 'hunt', v: B.hunt.quietEcho }], req: 'crew', at: [0, 3] },
+  { id: 'quiet', name: 'Quiet Steps', desc: `Mister Hush takes ${Math.round((B.hunt.quietEcho - 1) * 100)}% longer to find you, per level.`, max: 6, cost: 5, grow: 2.6, eff: [{ k: 'hunt', v: B.hunt.quietEcho }], req: 'crew', at: [0, 3] },
   { id: 'kin', name: 'Kindred Spirits', desc: 'The souls bonus of every achievement grows by half, per level.', max: 8, cost: 6, grow: 2.6, eff: [{ k: 'achMul', v: 0.5 }], req: 'crew', at: [1, 3] },
   { id: 'chamber', name: 'Echo Chamber', desc: '+30% Echoes from every universe, per level.', max: 12, cost: 8, grow: 2.4, eff: [{ k: 'echo', v: 1.3 }], req: 'second', at: [2, 3] },
   { id: 'cheap', name: 'Haggler Beyond', desc: 'Auto-breakers and upgrades cost 6% less, per level.', max: 8, cost: 6, grow: 2.5, eff: [{ k: 'shop', v: 0.94 }], req: 'kin', at: [1, 4] },
@@ -193,14 +193,14 @@ export interface DiffDef {
 }
 
 export const DIFFS: DiffDef[] = [
-  { id: 0, name: 'Cozy', blurb: 'Enemies are soft, the King is slow, and dying costs nothing.', hp: 0.45, dmg: 0.35, souls: 1.6, hunt: 0.6, loss: 0, echo: 0.7, c: '#9be0a0' },
+  { id: 0, name: 'Cozy', blurb: 'Enemies are soft, Mister Hush is slow, and dying costs nothing.', hp: 0.45, dmg: 0.35, souls: 1.6, hunt: 0.6, loss: 0, echo: 0.7, c: '#9be0a0' },
   { id: 1, name: 'Gentle', blurb: 'A relaxed stroll with the odd scare.', hp: 0.6, dmg: 0.5, souls: 1.4, hunt: 0.72, loss: 0, echo: 0.8, c: '#b4f59a' },
   { id: 2, name: 'Easy', blurb: 'Forgiving fights. A little is lost when you fall.', hp: 0.78, dmg: 0.7, souls: 1.2, hunt: 0.85, loss: 0.05, echo: 0.9, c: '#d7f08a' },
   { id: 3, name: 'Steady', blurb: 'Just under the intended challenge.', hp: 0.9, dmg: 0.88, souls: 1.1, hunt: 0.95, loss: 0.08, echo: 0.95, c: '#ffe27a' },
   { id: 4, name: 'Normal', blurb: 'The game as it was meant to be played.', hp: 1, dmg: 1, souls: 1, hunt: 1, loss: 0.1, echo: 1, c: '#ffd04a' },
   { id: 5, name: 'Tough', blurb: 'Enemies hit back. Learn their tells.', hp: 1.3, dmg: 1.25, souls: 0.95, hunt: 1.1, loss: 0.15, echo: 1.15, c: '#ffb04a' },
   { id: 6, name: 'Hard', blurb: 'Mistakes cost a fifth of your souls.', hp: 1.7, dmg: 1.55, souls: 0.9, hunt: 1.2, loss: 0.2, echo: 1.3, c: '#ff8a4a' },
-  { id: 7, name: 'Brutal', blurb: 'The King hunts fast and everything hurts.', hp: 2.3, dmg: 2, souls: 0.85, hunt: 1.35, loss: 0.3, echo: 1.5, c: '#ff6a5a' },
+  { id: 7, name: 'Brutal', blurb: 'Mister Hush hunts fast and everything hurts.', hp: 2.3, dmg: 2, souls: 0.85, hunt: 1.35, loss: 0.3, echo: 1.5, c: '#ff6a5a' },
   { id: 8, name: 'Nightmare', blurb: 'For people who have done all of this before.', hp: 3.2, dmg: 2.6, souls: 0.8, hunt: 1.5, loss: 0.4, echo: 1.8, c: '#ff4a6a' },
   { id: 9, name: 'Impossible', blurb: 'Nearly. Somebody will manage it. It will not be pleasant.', hp: 5, dmg: 3.6, souls: 0.7, hunt: 1.8, loss: 0.6, echo: 2.5, c: '#c35cff' },
 ];

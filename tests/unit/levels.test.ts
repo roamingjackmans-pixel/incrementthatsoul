@@ -46,7 +46,7 @@ describe('levels', () => {
     expect(playerLevel(run, p)).toBe(Math.floor((3 * itemLevel(it)) / 4));
   });
 
-  it('enemies: about ten a land; elites, mini-bosses and bosses above; the King far above; not raised by universe', () => {
+  it('enemies: about ten a land; elites, mini-bosses and bosses above; Mister Hush far above; not raised by universe', () => {
     for (const u of [1, 4]) {
       const run = world(909, u);
       const ub = (u - 1) * B.enemy.perUniverse;

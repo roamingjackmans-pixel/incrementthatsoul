@@ -64,7 +64,7 @@ function addTo(run: Run, ec: Econ, n: number, stone: boolean, fx?: Fx[]): void {
     ec.stone += n;
     if (!ec.clean && ec.stone >= B.stone.hp) {
       ec.clean = 1;
-      // the first Soulstone to shatter brings the King, and makes him mortal
+      // the first Soulstone to shatter brings Mister Hush, and makes him mortal
       run.hunt = Math.max(run.hunt, 1);
       if (run.stats.shatterT === undefined) run.stats.shatterT = run.t;
       const at = stoneAt(run, ec);

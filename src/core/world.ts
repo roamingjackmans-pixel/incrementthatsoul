@@ -439,7 +439,7 @@ export const isNight = (t: number, off = 0): boolean => {
   return c >= B.day.nightFrom && c <= B.day.nightTo;
 };
 
-/** where the Hollow's inner edge is for a given hunt (it creeps toward the Soulstone) */
+/** where the Hush's inner edge is for a given hunt (it creeps toward the Soulstone) */
 export function blightEdge(hunt: number): number {
   const [a, b] = B.hunt.blight;
   return a + (b - a) * Math.min(1, Math.max(0, hunt));

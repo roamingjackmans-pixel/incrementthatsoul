@@ -129,7 +129,7 @@ export const miniOf = (land: number): string | undefined => ENEMIES.find((d) => 
 
 export function spawnEnemy(run: Run, k: string, x: number, y: number, lvl: number, o: { el?: string; raid?: boolean } = {}): Enemy | null {
   const def = ENEMY[k];
-  // the crowd cap never keeps a boss or the King away
+  // the crowd cap never keeps a boss or Mister Hush away
   if (!def || (run.enemies.length >= 90 && !def.boss)) return null;
   // nothing is ever born inside a closed room: it comes to the nearest spot outside
   [x, y] = outsideSpot(run.world, x, y, run.t, !!def.fly);
@@ -610,7 +610,7 @@ function damagePlayer(run: Run, p: PlayerState, raw: number, src: Enemy | null, 
     p.roll = 0;
     bump(p.stats, 'deaths');
     bump(p.stats, 'soulsLost', lost);
-    // the King, his shades, or a bolt (enemy shots carry no source) while he is here
+    // Mister Hush, his Shushlings, or a bolt (enemy shots carry no source) while he is here
     if (src?.k === 'king' || src?.k === 'kingshade' || (!src && run.king === 1)) {
       bump(p.stats, 'kingDeaths');
       // caught: he has everyone at once (alone, that is the first time he gets you)
@@ -950,7 +950,7 @@ function stepShots(run: Run, dt: number, fx: Fx[]): void {
   if (run.shots.some((s) => s.life <= 0)) run.shots = run.shots.filter((s) => s.life > 0);
 }
 
-// ------------------------------------------------------------------ the director: spawns, raids, the King
+// ------------------------------------------------------------------ the director: spawns, raids, Mister Hush
 
 function pickSpawn(table: [string, number, (0 | 1)?][], night: boolean): string {
   const list = table.filter((t) => !t[2] || night);
@@ -1096,7 +1096,7 @@ function director(run: Run, fx: Fx[]): void {
       fx.push({ t: 'cut', id: 'raid' });
     }
   }
-  // the King
+  // Mister Hush (the enemy id stays 'king')
   if (run.hunt >= 1 && run.king === 0 && !run.won) {
     run.king = 1;
     run.stats.kingT = run.t;
@@ -1386,7 +1386,7 @@ function applyIntent(run: Run, p: PlayerState, it: Intent, fx: Fx[]): void {
       if ((pc.d as number) >= need * 0.999) {
         const king = run.enemies.find((e) => e.k === 'king' && e.hp > 0);
         if (!king || !kingMortal(run)) {
-          fx.push({ t: 'toast', msg: kingMortal(run) ? 'The cannon is ready. It waits for the King.' : 'The cannon is ready, but the Soulstone still shields him.', p: p.id });
+          fx.push({ t: 'toast', msg: kingMortal(run) ? 'The cannon is ready. It waits for Mister Hush.' : 'The cannon is ready, but the Soulstone still shields him.', p: p.id });
           break;
         }
         pc.d = 0;
@@ -1399,7 +1399,7 @@ function applyIntent(run: Run, p: PlayerState, it: Intent, fx: Fx[]): void {
     }
     case 'ritual': {
       if (run.ritual > 0 || run.king !== 1 || !kingMortal(run) || Object.keys(run.shrines).length < 6) {
-        fx.push({ t: 'toast', msg: 'The rite needs all six shrines lit, the Soulstone clean, and the King before you.', p: p.id });
+        fx.push({ t: 'toast', msg: 'The rite needs all six shrines lit, the Soulstone clean, and Mister Hush before you.', p: p.id });
         break;
       }
       if (!stoneList(run).some((st) => dist(p.x, p.y, st.x, st.y) <= 6)) break;

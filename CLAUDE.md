@@ -1,7 +1,7 @@
 # Increment That Soul: Together!
 
 A 2D top-down survival base-builder fused with an idle clicker: strike the Cursed Soulstone for souls, build a home,
-craft gear with rolled stats, fight through six lands, and flee across universes from the Hollow King. Vite +
+craft gear with rolled stats, fight through six lands, and flee across universes from Mister Hush. Vite +
 TypeScript, Canvas 2D world, DOM menus, no framework. Game id `its`. Live at
 https://josephjackman.com/games/incrementthatsoul/. Accounts, friends, cloud saves and co-op rooms are the shared
 Shoallhell server (`C:\dev\Shoallhell`, routes `/its/me` and `/its/profile`). Rules: `docs/DESIGN.md`. Why things

@@ -92,7 +92,7 @@ ladder('earned', 'Soulstone', 'r', 'earned', (n) => `Free ${achNum(n)} souls in 
   [1e2, 'Pocket Change', 1], [1e3, 'A Jar of Souls', 1], [1e4, 'Soul Purse', 1], [1e6, 'Millionaire of the Departed', 1], [1e8, 'Soul Baron', 2], [1e10, 'Ten Billion Whispers', 2],
   [1e12, 'Trillion-Voice Choir', 2], [1e14, 'They Keep Coming Out', 2], [1e16, 'Quadrillions Uncounted', 3], [1e18, 'An Ocean of the Lost', 3], [1e20, 'More Souls Than Stars', 3],
   [1e22, 'The Stone Was Very Full', 3], [1e24, 'Septillion Sighs', 3], [1e26, 'Who Put Them All in There', 4], [1e28, 'Every Lullaby Ever Sung', 4], [1e30, 'Nonillion Names', 4],
-  [1e32, 'The Weight of Everyone', 4], [1e34, 'Past the Breaking Point', 4], [1e36, 'Emptier Than the King', 4],
+  [1e32, 'The Weight of Everyone', 4], [1e34, 'Past the Breaking Point', 4], [1e36, 'Louder Than the Hush', 4],
 ]);
 ladder('sps', 'Soulstone', 'r', 'sps', (n) => `Have your auto-breakers free ${n === 1 ? '1 soul' : `${achNum(n)} souls`} a second.`, [
   [1, 'A Steady Drip', 1], [100, 'Trickle of Souls', 1], [1e4, 'Soul Stream', 2], [1e6, 'Soul River', 2], [1e9, 'Soul Flood', 2], [1e12, 'Tidal Grief', 3], [1e16, 'The Dam Breaks', 3],
@@ -133,7 +133,7 @@ ladder('genkinds', 'Soulstone', 'r', 'genKinds', (n) => (n === 12 ? 'Own at leas
   [6, 'Variety Crew', 2], [12, 'One of Everything', 3],
 ]);
 ladder('stone', 'Soulstone', 'r', 'stone', (n) => `Get the Cursed Soulstone ${n}% of the way to breaking.`, [
-  [25, 'Hairline Crack', 1], [50, 'Halfway to Hollow', 2], [75, 'It Is Starting to Give', 3], [95, 'One More Good Hit', 4],
+  [25, 'Hairline Crack', 1], [50, 'Halfway There', 2], [75, 'It Is Starting to Give', 3], [95, 'One More Good Hit', 4],
 ]);
 ladder('ups', 'Soulstone', 'r', 'ups', (n) => (n === 1 ? 'Buy a Soulstone upgrade.' : `Buy ${n} Soulstone upgrades in one universe.`), [
   [1, 'A Better Chisel', 1], [25, 'Tinkerer', 2], [75, 'Fully Kitted Crew', 3], [150, 'Nothing Left on the Shelf', 4],
@@ -174,7 +174,7 @@ const FOES: [string, string, string, string][] = [
   ['thrallknight', 'Thrall Knights', 'Rust in Peace', 'The Guard Stands Down'],
   ['mourner', 'Mourners', 'Dry Your Eyes', 'An End to Weeping'],
   ['stitcher', 'Stitchers', 'Seam Ripper', 'Come Unstitched'],
-  ['husk', 'Hollow Husks', 'Shell Game', 'Hollowed Out the Hollow'],
+  ['husk', 'Hushed Husks', 'Shell Game', 'Emptied Shells'],
   ['dreadhound', 'Dread Hounds', 'Bad Dog', 'The Kennel Is Empty'],
 ];
 for (const [id, many, few, lots] of FOES) {
@@ -197,7 +197,7 @@ ladder('minikills', 'Combat', 's', 'miniKills', (n) => (n === 1 ? 'Defeat a mini
 ladder('summons', 'Combat', 's', 'summons', (n) => (n === 1 ? 'Wake a master of the lands at its altar.' : `Wake the masters of the lands ${times(n)} at their altars.`), [
   [1, 'Ring the Dinner Bell', 1], [20, 'Repeat Customer', 3],
 ]);
-ladder('k_kingshade', 'Combat', 's', 'k_kingshade', (n) => `Defeat ${n} of the King’s Shadows.`, [[25, 'Shadow Boxing', 3], [250, 'Even His Shadow Flinches', 4]]);
+ladder('k_kingshade', 'Combat', 's', 'k_kingshade', (n) => `Defeat ${n} Shushlings.`, [[25, 'Shadow Boxing', 3], [250, 'Even His Shadow Flinches', 4]]);
 ladder('elites', 'Combat', 's', 'eliteKills', (n) => (n === 1 ? 'Defeat an elite enemy (Hulking, Frenzied or Cursed).' : `Defeat ${achNum(n)} elite enemies.`), [
   [1, 'The Bigger They Are', 1], [50, 'Elite Company', 2], [500, 'Champion Culler', 3],
 ]);
@@ -208,8 +208,8 @@ ladder('clutch', 'Combat', 's', 'clutchKills', (n) => (n === 1 ? 'Defeat an enem
 ]);
 ladder('fistkills', 'Combat', 's', 'fistKills', (n) => `Defeat ${achNum(n)} enemies with your bare hands.`, [[10, 'Hands-On Approach', 1], [1000, 'Who Needs a Sword', 3]]);
 ladder('deaths', 'Combat', 's', 'deaths', (n) => `Die ${times(n)}.`, [[1, 'Ow', 1, 1], [10, 'Frequent Faller', 1, 1], [100, 'Death Is a Hobby', 2, 1]]);
-ladder('kingdeaths', 'Combat', 's', 'kingDeaths', (n) => `Be killed by the Hollow King ${times(n)}.`, [[1, 'He Does Not Miss', 2, 1], [25, 'Slow Learner', 3, 1]]);
-ladder('wardhits', 'Combat', 's', 'wardHits', (n) => `Hit the Hollow King ${achNum(n)} times while his ward still holds.`, [[100, 'It Is Not Working', 2, 1], [1000, 'Definition of Stubborn', 3, 1]]);
+ladder('kingdeaths', 'Combat', 's', 'kingDeaths', (n) => `Be killed by Mister Hush ${times(n)}.`, [[1, 'He Does Not Miss', 2, 1], [25, 'Slow Learner', 3, 1]]);
+ladder('wardhits', 'Combat', 's', 'wardHits', (n) => `Hit Mister Hush ${achNum(n)} times while his ward still holds.`, [[100, 'It Is Not Working', 2, 1], [1000, 'Definition of Stubborn', 3, 1]]);
 ladder('soulslost', 'Combat', 's', 'soulsLost', (n) => `Lose ${achNum(n)} souls in total by dying.`, [[1e9, 'Butterfingers', 2, 1]]);
 ladder('dmgtaken', 'Combat', 's', 'dmgTaken', (n) => `Take ${achNum(n)} damage in total.`, [[1e6, 'Punching Bag', 2, 1]]);
 ladder('dmgdealt', 'Combat', 's', 'dmgDealt', (n) => `Deal ${achNum(n)} damage in total.`, [[1e6, 'Bruiser', 2], [1e12, 'Wrecking Ball', 3], [1e18, 'Force of Nature', 4]]);
@@ -289,7 +289,7 @@ const HOME: [string, number, string, string, number, 1?][] = [
   ['ward', 3, '3 Ward Totems', 'Warded', 2],
   ['planter', 10, '10 Planters', 'Green Thumb', 1],
   ['rift', 1, 'a Rift Gate', 'A Way Out', 2],
-  ['cannon', 1, 'a Soul Cannon', 'Point It at a King', 4],
+  ['cannon', 1, 'a Soul Cannon', 'Point It at Mister Hush', 4],
   ['table', 1, 'a Table', 'Somewhere for the Stew', 1],
   ['chair', 4, '4 Chairs', 'Seats for Everyone', 1],
   ['rug', 3, '3 Hide Rugs', 'Soft Landing', 1],
@@ -349,25 +349,25 @@ add('shrines_all', 'Six Lights Burning', 'Light all six shrines in one universe.
 ladder('spirits', 'Story', 's', 'spirits', (n) => (n === 1 ? 'Light a ghost child the way home.' : `Light ${n} ghost children the way home.`), [
   [1, 'This Way Home', 1], [10, 'Lantern Bearer', 2], [50, 'Nobody Left in the Dark', 3], [200, 'Shepherd of Small Ghosts', 4],
 ]);
-ladder('freed', 'Story', 's', 'freed', (n) => (n === 1 ? 'Free a taken villager from the King’s hold.' : `Free ${n} taken villagers from the King’s hold.`), [
+ladder('freed', 'Story', 's', 'freed', (n) => (n === 1 ? 'Free a taken villager from Mister Hush’s hold.' : `Free ${n} taken villagers from Mister Hush’s hold.`), [
   [1, 'You Know My Name Again', 1], [10, 'Breaking His Hold', 2], [50, 'A Village Returned', 3], [200, 'No One Left to Take', 4],
 ]);
 add('spirits_run_5', 'Five Little Lanterns', 'Light 5 ghost children home in one universe.', 'Story', { r: 'spirits', n: 5 }, 2);
 add('freed_run_5', 'Family Reunion', 'Free 5 taken villagers in one universe.', 'Story', { r: 'freed', n: 5 }, 2);
-ladder('hunt', 'Story', 'r', 'hunt', (n) => `Stay in a universe until the Hollow King is ${n}% of the way to finding you.`, [
+ladder('hunt', 'Story', 'r', 'hunt', (n) => `Stay in a universe until Mister Hush is ${n}% of the way to finding you.`, [
   [50, 'Footsteps Behind You', 1], [90, 'Cutting It Close', 2], [99, 'Bags Not Packed', 3, 1],
 ]);
-add('king_arrives', 'He Found You', 'Still be in a universe when the Hollow King arrives.', 'Story', { r: 'king', n: 1 }, 2);
-ladder('caught', 'Story', 's', 'caught', (n) => `Be caught by the Hollow King ${times(n)}.`, [[1, 'Too Slow', 2, 1], [5, 'Favourite Prey', 3, 1]]);
+add('king_arrives', 'He Found You', 'Still be in a universe when Mister Hush arrives.', 'Story', { r: 'king', n: 1 }, 2);
+ladder('caught', 'Story', 's', 'caught', (n) => `Be caught by Mister Hush ${times(n)}.`, [[1, 'Too Slow', 2, 1], [5, 'Favourite Prey', 3, 1]]);
 add('shattered', 'It Finally Broke', 'Shatter the Cursed Soulstone.', 'Story', { p: 'shattered', n: 1 }, 4);
 ladder('cannon', 'Story', 's', 'cannonShots', (n) => (n === 1 ? 'Fire the Soul Cannon.' : `Fire the Soul Cannon ${n} times.`), [[1, 'Fire in the Hole', 4], [25, 'Reloading', 4], [100, 'Excessive Force', 4, 1]]);
-ladder('wins', 'Story', 's', 'wins', (n) => `Defeat the Hollow King ${times(n)}.`, [[2, 'Encore', 4], [3, 'Hat Trick of Kings', 4], [5, 'Kingslayer by Trade', 4]]);
+ladder('wins', 'Story', 's', 'wins', (n) => `Defeat Mister Hush ${times(n)}.`, [[2, 'Encore', 4], [3, 'Hat Trick', 4], [5, 'Hushbreaker by Trade', 4]]);
 // any ending on each difficulty: a win on a harder one counts for every easier one
 const ON = (d: number): string => (d >= 9 ? `on ${DIFFS[d]!.name}` : `on ${DIFFS[d]!.name} or harder`);
 const CARRY = ' A win on a harder difficulty earns every easier one too.';
 const WIN_TIER = [3, 3, 3, 3, 3, 4, 4, 4, 5, 5];
 const WIN_ANY = ['Cozy Ending', 'Gentle Goodnight', 'Easy Does It', 'Steady Hands', 'Back to Normal', 'Tough Love', 'Hard-Won Dawn', 'Brutal Honesty', 'Waking From the Nightmare', 'The Impossible Dawn'];
-DIFFS.forEach((_, d) => add(`win_any_${d}`, WIN_ANY[d]!, `Defeat the Hollow King by any means ${ON(d)}.${d === 0 ? CARRY : ''}`, 'Story', { p: 'winAny', n: d + 1 }, WIN_TIER[d]!));
+DIFFS.forEach((_, d) => add(`win_any_${d}`, WIN_ANY[d]!, `Defeat Mister Hush by any means ${ON(d)}.${d === 0 ? CARRY : ''}`, 'Story', { p: 'winAny', n: d + 1 }, WIN_TIER[d]!));
 
 // ───────────────────────────── Ascension ─────────────────────────────
 ladder('universes', 'Ascension', 'p', 'universes', (n) => (n === 1 ? 'Leave a universe behind.' : `Leave ${n} universes behind.`), [
@@ -432,15 +432,15 @@ BIOMES.forEach((b, t) => {
   add(`ba_${b.boss}_${slow}m`, slowName, `Defeat ${boss} within ${dur(slow * 60)} of arriving in a universe.`, 'Timing', { lo: `ba_${b.boss}`, n: slow * 60 }, t < 2 ? 2 : 3);
   add(`ba_${b.boss}_${fast}m`, fastName, `Defeat ${boss} within ${dur(fast * 60)} of arriving in a universe.`, 'Timing', { lo: `ba_${b.boss}`, n: fast * 60 }, t < 2 ? 3 : 4);
 });
-ladder('kingtime', 'Timing', 'lo', 'kingTime', (n) => `Defeat the Hollow King within ${dur(n)} of the fight starting.`, [[300, 'Short Reign', 4], [120, 'Two-Minute Monarch', 5], [30, 'Long Live Nobody', 5]]);
+ladder('kingtime', 'Timing', 'lo', 'kingTime', (n) => `Defeat Mister Hush within ${dur(n)} of the fight starting.`, [[300, 'The Shortest Lullaby', 4], [120, 'Two-Minute Bedtime', 5], [30, 'Bedtime Is Over', 5]]);
 ladder('fleesec', 'Timing', 'lo', 'fleeSec', (n) => `Flee a universe within ${dur(n)} of arriving in it.`, [[2 * H, 'Brief Visit', 2], [1800, 'Did Not Unpack', 3], [600, 'Wrong Door, Sorry', 4], [180, 'In and Out', 5]]);
-ladder('wint', 'Timing', 'lo', 'winT', (n) => `Defeat the Hollow King within ${dur(n)} of arriving in that universe.`, [
+ladder('wint', 'Timing', 'lo', 'winT', (n) => `Defeat Mister Hush within ${dur(n)} of arriving in that universe.`, [
   [12 * H, 'Right on Time', 3], [6 * H, 'Ahead of the Hunt', 4], [3 * H, 'He Was Not Ready', 5], [H, 'Lunch-Break Regicide', 5],
 ]);
-ladder('winsec', 'Timing', 'lo', 'winSec', (n) => `Defeat the Hollow King for the first time within ${dur(n)} of total play.`, [
+ladder('winsec', 'Timing', 'lo', 'winSec', (n) => `Defeat Mister Hush for the first time within ${dur(n)} of total play.`, [
   [100 * H, 'Unhurried Hero', 3], [60 * H, 'Right on Schedule', 3], [40 * H, 'Ahead of the Curve', 4], [25 * H, 'Half the Time', 5], [10 * H, 'Ten-Hour Miracle', 5],
 ]);
-ladder('winu', 'Timing', 'lo', 'winU', (n) => (n === 1 ? 'Defeat the Hollow King in your very first universe. (You were told it could not be done.)' : `Defeat the Hollow King in universe ${n} or earlier.`), [
+ladder('winu', 'Timing', 'lo', 'winU', (n) => (n === 1 ? 'Defeat Mister Hush in your very first universe. (You were told it could not be done.)' : `Defeat Mister Hush in universe ${n} or earlier.`), [
   [6, 'Sixth Time Lucky', 4], [5, 'Ahead of Prophecy', 5], [4, 'The Stone Broke Early', 5], [3, 'Third Door Triumph', 5, 1], [2, 'This Should Not Be Possible', 5, 1], [1, 'So Much for Fate', 5, 1],
 ]);
 ladder('kills10', 'Timing', 's', 'kills10', (n) => `Defeat ${n} enemies within 10 seconds.`, [[3, 'Triple Trouble', 1], [6, 'Clean Sweep', 2], [12, 'Whirlwind', 3], [20, 'Blink and They Are Gone', 5]]);
@@ -468,23 +468,23 @@ ladder('stay', 'Timing', 'r', 't', (n) => `Spend ${dur(n)} in a single universe.
 // ───────────────────────────── Mastery ─────────────────────────────
 // the three endings on each of the ten difficulties ("win:slay" holds the hardest difficulty won + 1)
 const WAYS: [string, string, string][] = [
-  ['slay', 'Kingslayer', 'Slay the Hollow King in battle'],
-  ['banish', 'Banisher', 'Banish the Hollow King with the ritual'],
-  ['unmake', 'Unmaker', 'Unmake the Hollow King with the Soul Cannon'],
+  ['slay', 'Hushbreaker', 'Slay Mister Hush in battle'],
+  ['banish', 'Banisher', 'Banish Mister Hush with the ritual'],
+  ['unmake', 'Unmaker', 'Unmake Mister Hush with the Soul Cannon'],
 ];
 for (const [way, title, how] of WAYS)
   DIFFS.forEach((df, d) => add(`win_${way}_${d}`, `${df.name} ${title}`, `${how} ${ON(d)}.${d === 0 ? CARRY : ''}`, 'Mastery', { p: `win:${way}`, n: d + 1 }, WIN_TIER[d]!));
-add('win_kinds_2', 'A Second Opinion on Kings', 'Defeat the Hollow King in two different ways.', 'Mastery', { p: 'winKinds', n: 2 }, 4);
-add('win_all_0', 'Slain, Banished, Unmade', 'Slay, banish and unmake the Hollow King, each at least once.', 'Mastery', { p: 'winAll', n: 1 }, 4);
-add('win_all_4', 'Every Ending, Properly', 'Slay, banish and unmake the Hollow King, each on Normal or harder.', 'Mastery', { p: 'winAll', n: 5 }, 4);
-add('win_all_9', 'Every Ending, Impossibly', 'Slay, banish and unmake the Hollow King, each on Impossible.', 'Mastery', { p: 'winAll', n: 10 }, 5);
+add('win_kinds_2', 'A Second Opinion', 'Defeat Mister Hush in two different ways.', 'Mastery', { p: 'winKinds', n: 2 }, 4);
+add('win_all_0', 'Slain, Banished, Unmade', 'Slay, banish and unmake Mister Hush, each at least once.', 'Mastery', { p: 'winAll', n: 1 }, 4);
+add('win_all_4', 'Every Ending, Properly', 'Slay, banish and unmake Mister Hush, each on Normal or harder.', 'Mastery', { p: 'winAll', n: 5 }, 4);
+add('win_all_9', 'Every Ending, Impossibly', 'Slay, banish and unmake Mister Hush, each on Impossible.', 'Mastery', { p: 'winAll', n: 10 }, 5);
 ladder('nohitboss', 'Mastery', 's', 'noHitBoss', (n) => (n === 1 ? 'Defeat the master of a land without being hit once in the fight.' : `Defeat masters of the lands ${n} times without being hit once in the fight.`), [
   [1, 'Not a Scratch', 2], [6, 'Spotless Record', 3], [25, 'They Cannot Touch You', 4], [100, 'Ghost Among Giants', 5],
 ]);
 ladder('fistboss', 'Mastery', 's', 'fistBoss', (n) => (n === 1 ? 'Defeat the master of a land with your bare hands.' : `Defeat masters of the lands ${n} times with your bare hands.`), [
   [1, 'Knuckle Sandwich', 3], [6, 'Six Bosses, Ten Fingers', 5], [25, 'Fists of the Forgotten', 5],
 ]);
-add('nohitking_1', 'He Never Laid a Finger on You', 'Defeat the Hollow King without being hit once in the fight.', 'Mastery', { s: 'noHitKing', n: 1 }, 5);
+add('nohitking_1', 'He Never Laid a Finger on You', 'Defeat Mister Hush without being hit once in the fight.', 'Mastery', { s: 'noHitKing', n: 1 }, 5);
 ladder('ach', 'Mastery', 'p', 'ach', (n) => `Earn ${n} achievements.`, [
   [10, 'Collector', 1], [50, 'Completionist in Training', 2], [100, 'Century of Deeds', 2], [200, 'Shelf Space Required', 3], [300, 'Halfway to Obsession', 3], [400, 'Obsessive', 4],
   [500, 'The List Fears You', 4], [600, 'Nothing Left Undone, Nearly', 5],
@@ -512,14 +512,14 @@ add('nogens_lands', 'By Hand Alone', 'Defeat the masters of all six lands in one
 add('noups_lands', 'No Upgrades Needed', 'Defeat the masters of all six lands in one universe without buying a single Soulstone upgrade.', 'Mastery', { all: [allSix, none('ups')] }, 4);
 add('flint_3', 'Flint and Stubbornness', 'Defeat two masters of the lands in one universe without crafting anything better than Flint gear.', 'Mastery', { all: [{ r: 'bosses', n: 2 }, none('forge')] }, 4);
 add('hoard_noups', 'Saving for a Rainy Apocalypse', 'Hold 1 quadrillion unspent souls without having bought a single Soulstone upgrade.', 'Mastery', { all: [{ r: 'souls', n: 1e15 }, none('ups')] }, 3, 1);
-add('win_nopacts', 'No Deals', 'Defeat the Hollow King without making a single Pact.', 'Mastery', { all: [won, none('pacts')] }, 4);
-add('win_nopaths', 'Pathless', 'Defeat the Hollow King without a single Path rank.', 'Mastery', { all: [won, none('paths')] }, 5);
-add('win_nogens', 'These Two Hands', 'Defeat the Hollow King without owning a single auto-breaker.', 'Mastery', { all: [won, none('gens')] }, 5);
-add('win_pure_might', 'Pure Might', 'Defeat the Hollow King with rank 12 on the Path of Might and no ranks on the other two.', 'Mastery', { all: [won, { r: 'path:might', n: 12 }, none('path:legion'), none('path:craft')] }, 4);
-add('win_pure_legion', 'Pure Legion', 'Defeat the Hollow King with rank 12 on the Path of the Legion and no ranks on the other two.', 'Mastery', { all: [won, { r: 'path:legion', n: 12 }, none('path:might'), none('path:craft')] }, 4);
-add('win_pure_craft', 'Pure Craft', 'Defeat the Hollow King with rank 12 on the Path of Craft and no ranks on the other two.', 'Mastery', { all: [won, { r: 'path:craft', n: 12 }, none('path:might'), none('path:legion')] }, 4);
-add('win_allpaths', 'Master of Every Road', 'Defeat the Hollow King with rank 12 on all three Paths.', 'Mastery', { all: [won, { r: 'pathMin', n: 12 }] }, 4);
-add('win_comfort', 'Victory From the Sofa', 'Defeat the Hollow King while your home has 24 Comfort.', 'Mastery', { all: [won, { r: 'comfort', n: 24 }] }, 4);
+add('win_nopacts', 'No Deals', 'Defeat Mister Hush without making a single Pact.', 'Mastery', { all: [won, none('pacts')] }, 4);
+add('win_nopaths', 'Pathless', 'Defeat Mister Hush without a single Path rank.', 'Mastery', { all: [won, none('paths')] }, 5);
+add('win_nogens', 'These Two Hands', 'Defeat Mister Hush without owning a single auto-breaker.', 'Mastery', { all: [won, none('gens')] }, 5);
+add('win_pure_might', 'Pure Might', 'Defeat Mister Hush with rank 12 on the Path of Might and no ranks on the other two.', 'Mastery', { all: [won, { r: 'path:might', n: 12 }, none('path:legion'), none('path:craft')] }, 4);
+add('win_pure_legion', 'Pure Legion', 'Defeat Mister Hush with rank 12 on the Path of the Legion and no ranks on the other two.', 'Mastery', { all: [won, { r: 'path:legion', n: 12 }, none('path:might'), none('path:craft')] }, 4);
+add('win_pure_craft', 'Pure Craft', 'Defeat Mister Hush with rank 12 on the Path of Craft and no ranks on the other two.', 'Mastery', { all: [won, { r: 'path:craft', n: 12 }, none('path:might'), none('path:legion')] }, 4);
+add('win_allpaths', 'Master of Every Road', 'Defeat Mister Hush with rank 12 on all three Paths.', 'Mastery', { all: [won, { r: 'pathMin', n: 12 }] }, 4);
+add('win_comfort', 'Victory From the Sofa', 'Defeat Mister Hush while your home has 24 Comfort.', 'Mastery', { all: [won, { r: 'comfort', n: 24 }] }, 4);
 
 // ───────────────────────────── Together ─────────────────────────────
 const friends = (n: number): Cond => ({ r: 'players', n });
@@ -532,13 +532,13 @@ ladder('fullparty', 'Together', 's', 'fullParty', (n) => `Play for ${dur(n)} as 
 add('party_3', 'Three Is a Party', 'Have three players in one world.', 'Together', friends(3), 1);
 add('coop_boss', 'Boss Buddies', 'Play with a friend in a universe where the master of a land has fallen.', 'Together', { all: [friends(2), { r: 'bosses', n: 1 }] }, 2);
 add('coop_home', 'Housemates', 'Share a home with 12 Comfort with a friend.', 'Together', { all: [friends(2), { r: 'comfort', n: 12 }] }, 2);
-add('coop_king', 'Safety in Numbers', 'Have a friend in your world when the Hollow King arrives.', 'Together', { all: [friends(2), { r: 'king', n: 1 }] }, 2);
+add('coop_king', 'Safety in Numbers', 'Have a friend in your world when Mister Hush arrives.', 'Together', { all: [friends(2), { r: 'king', n: 1 }] }, 2);
 add('coop_shrines', 'Shared Light', 'Play with a friend in a universe where all six shrines are lit.', 'Together', { all: [friends(2), { r: 'shrines', n: 6 }] }, 3);
 add('coop_clean', 'Witnesses', 'Play with a friend in a universe where the Soulstone has shattered.', 'Together', { all: [friends(2), { r: 'clean', n: 1 }] }, 4);
 add('party_lands', 'Four Heroes, Six Graves', 'Play as a full party of four in a universe where the masters of all six lands have fallen.', 'Together', { all: [friends(4), allSix] }, 3);
 add('party_souls', 'Many Hands', 'Free 1 trillion souls in a universe with a full party of four in the world.', 'Together', { all: [friends(4), { r: 'earned', n: 1e12 }] }, 3);
 add('party_impossible', 'Misery Loves Company', 'Play as a full party of four on Impossible in a universe where the master of a land has fallen.', 'Together', { all: [friends(4), { r: 'diff', n: 9 }, { r: 'bosses', n: 1 }] }, 4);
-add('coop_win', 'We Did It', 'Defeat the Hollow King with a friend at your side.', 'Together', { all: [friends(2), won] }, 4);
-add('party_win', 'Together!', 'Defeat the Hollow King as a full party of four.', 'Together', { all: [friends(4), won] }, 4);
+add('coop_win', 'We Did It', 'Defeat Mister Hush with a friend at your side.', 'Together', { all: [friends(2), won] }, 4);
+add('party_win', 'Together!', 'Defeat Mister Hush as a full party of four.', 'Together', { all: [friends(4), won] }, 4);
 
 export const ACHIEVEMENTS: AchDef[] = A;

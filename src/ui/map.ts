@@ -79,7 +79,7 @@ export function mapMarks(run: Run, me: string): MapMark[] {
     if (pc && !mayUse(run, me, pc)) continue;
     out.push({ x: x + 0.5, y: y + 0.5, kind: 'tele', label: 'Waystone' });
   }
-  for (const e of run.enemies) if (e.k === 'king') out.push({ x: e.x, y: e.y, kind: 'king', label: 'The Hollow King' });
+  for (const e of run.enemies) if (e.k === 'king') out.push({ x: e.x, y: e.y, kind: 'king', label: 'Mister Hush' });
   for (const id in run.players) {
     const p = run.players[id]!;
     // in an own-camps world you see only yourself and your guild
@@ -103,7 +103,7 @@ export function drawMap(cv: HTMLCanvasElement, run: Run, me: string, time: numbe
   c.fillRect(0, 0, size, size);
   c.drawImage(baseMap(run.world.seed), x0 / STEP, y0 / STEP, span / STEP, span / STEP, 0, 0, size, size);
   const k = size / span;
-  // the Hollow creeping in
+  // the Hush creeping in
   const edge = blightEdge(run.hunt);
   c.strokeStyle = 'rgba(160,40,220,0.85)';
   c.lineWidth = Math.max(1, size / 130);

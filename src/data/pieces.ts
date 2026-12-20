@@ -54,7 +54,7 @@ export const PIECES: PieceDef[] = [
       ['chest2', 'Mire Chest', { wood2: 14, bar1: 4 }],
       ['chest3', 'Frost Chest', { wood3: 14, bar2: 4 }],
       ['chest4', 'Ember Chest', { wood4: 14, bar3: 4 }],
-      ['chest5', 'Hollow Chest', { wood5: 14, bar4: 4 }],
+      ['chest5', 'Hushwold Chest', { wood5: 14, bar4: 4 }],
     ] as const
   ).map(([id, name, cost], t) => P({ id, name, cat: 'Useful', layer: 'obj', solid: true, hp: 200 + 300 * t, cost: { ...cost }, desc: `Storage: holds ${B.pack.chest[t]} slots. Crafting and building nearby can use what is in it.`, comfort: t === 0 ? 1 : undefined, store: t })),
   P({ id: 'tele', name: 'Waystone', cat: 'Useful', layer: 'obj', solid: false, hp: 500, cost: { stone: 20, bar1: 6, shard: 8 }, desc: 'Step on it to travel to any other Waystone.', light: [5, '90,220,255'] }),

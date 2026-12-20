@@ -317,10 +317,10 @@ export class UI {
       T(h('div', { class: 't', style: 'justify-content:center;margin-top:3px' }), () => {
         const r = run();
         if (!r) return '';
-        if (r.won) return 'The Hollow King is gone.';
+        if (r.won) return 'Mister Hush is gone.';
         if (r.ritual > 0) return `Hold the stone! The banishing ends in ${Math.ceil(r.ritual)} s`;
         if (r.king === 1) return r.clean ? 'HE IS HERE, AND HE CAN BLEED.' : 'HE IS HERE. HE CANNOT BE HURT. RUN.';
-        return `The Hollow King is ${(r.hunt * 100).toFixed(1)}% of the way to finding you`;
+        return `Mister Hush is ${(r.hunt * 100).toFixed(1)}% of the way to finding you`;
       })));
     L(() => setHunt(run()?.won ? 0 : (run()?.hunt ?? 0)));
     // the Soulstone, when you stand by it
@@ -479,6 +479,8 @@ export class UI {
       let best = null;
       if (r && p) for (const e of r.enemies) if (e.boss && e.s !== 0 && e.hp > 0 && Math.hypot(e.x - p.x, e.y - p.y) < 34) best = e;
       bossBox.style.display = best ? '' : 'none';
+      // the boss bar takes the Soulstone box's place while a fight is on
+      this.hud.classList.toggle('bossing', !!best);
       if (best) {
         setBoss(best.hp / best.mhp);
         const n = ENEMY[best.k]?.name ?? '';
@@ -549,7 +551,7 @@ export class UI {
     if (!ec.axe) return 'Craft an axe and a pickaxe at the Workbench: better tools open up better trees and ore.';
     if (!has('forge') && run.t > 420) return 'The Forge needs a Briar Heart. Mini-bosses guard dens around this land (orange on your map once seen); their hearts also wake the land’s boss.';
     if (!has('bed') && run.t < 1500) return 'Build a Bed so you wake up at home, and a Campfire to heal and keep the dark back.';
-    if (run.hunt < 0.03 && run.t > 240 && run.t < 420) return 'The bar at the top is the Hollow King hunting you. When he arrives, you cannot hurt him. Not yet.';
+    if (run.hunt < 0.03 && run.t > 240 && run.t < 420) return 'The bar at the top is Mister Hush hunting you. When he arrives, you cannot hurt him. Not yet.';
     return '';
   }
 

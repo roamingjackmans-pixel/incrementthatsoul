@@ -128,18 +128,18 @@ export const ENEMIES: EnemyDef[] = [
     { id: 'thrallknight', name: 'Thrall Knight', arch: 'biped', pal: ['#55526a', '#2e2c3d', '#8f8da6', '#ff2a3a'], size: 1.15, hp: 1.6, dmg: 1.3, spd: 3.6, souls: 1.5, aggro: 11, atks: [melee(1.3, 1, 0.42, 1.4), charge(1.4, 5, 15)], drops: [[a(5), 0.6, 2], ['ore5', 0.3, 2]] },
     { id: 'mourner', name: 'Mourner', arch: 'ghost', pal: ['#8f8799', '#55505f', '#d0cade', '#ff9aa5'], size: 1.15, hp: 1.1, dmg: 1.4, spd: 4, souls: 2.4, aggro: 12, fly: 1, glow: '230,190,255', atks: [nova(0.8, 4.4, 12, 8), shot(1, 2, 3, 0.4, 10)], drops: [[b(5), 0.8, 2], ['shard', 0.5, 2]] },
     { id: 'stitcher', name: 'Stitcher', arch: 'spider', pal: ['#4a3a55', '#261c2e', '#7d6a8c', '#ffd84a'], size: 1.3, hp: 1.3, dmg: 1.3, spd: 4.2, souls: 1.6, aggro: 11, atks: [leap(1.3, 3.6, 1.8), shot(0.9, 2.6, 2, 0.3, 11)], drops: [[a(5), 0.6, 2], ['herb5', 0.4, 2]] },
-    { id: 'husk', name: 'Hollow Husk', arch: 'golem', pal: ['#3a3246', '#1c1824', '#5d5870', '#a24cf0'], size: 1.9, hp: 3, dmg: 1.8, spd: 2.2, souls: 3, aggro: 9, glow: '170,90,255', atks: [slam(1.6, 3, 1, 3, 4), nova(0.8, 7, 14, 7)], drops: [[b(5), 1, 3], ['wood5', 1, 3]] },
+    { id: 'husk', name: 'Hushed Husk', arch: 'golem', pal: ['#3a3246', '#1c1824', '#5d5870', '#a24cf0'], size: 1.9, hp: 3, dmg: 1.8, spd: 2.2, souls: 3, aggro: 9, glow: '170,90,255', atks: [slam(1.6, 3, 1, 3, 4), nova(0.8, 7, 14, 7)], drops: [[b(5), 1, 3], ['wood5', 1, 3]] },
     { id: 'dreadhound', name: 'Dread Hound', arch: 'quad', pal: ['#2a2433', '#120e18', '#4d4360', '#ff2a3a'], size: 1.25, hp: 1.1, dmg: 1.4, spd: 5.4, souls: 1.4, aggro: 13, atks: [leap(1.3, 3, 1.6), melee(1.1, 0.8, 0.35)], drops: [[a(5), 0.9, 2]] },
     { id: 'cradle', name: 'The Cradle', arch: 'golem', pal: ['#2e2638', '#141018', '#6a5a80', '#ffb0d0'], size: 3.2, hp: 1, dmg: 1, spd: 2.6, souls: 1, aggro: 16, boss: 1, rad: 1.5,
       atks: [slam(1.6, 3, 1, 3.6, 9), nova(0.8, 4, 26, 8), summon('mourner', 3, 12), charge(1.6, 5, 17), phase(leap(2, 4, 4), 0.5), phase(shot(1, 1.2, 9, 1.2, 12), 0.3)], drops: [['trophy5', 1, 1]] },
     { id: 'shroudknight', name: 'Shroud Knight', arch: 'biped', pal: ['#3a3446', '#1c1824', '#8f8da6', '#d0b0ff'], size: 1.8, hp: 1, dmg: 1, spd: 3.4, souls: 1, aggro: 13, mini: 1, rad: 0.85, glow: '210,170,255', atks: [melee(1.3, 1, 0.45, 1.6), leap(1.4, 5, 2.4), nova(0.8, 6, 12, 8)], drops: [[a(5), 1, 4], ['wood5', 0.8, 4]] },
   ]),
-  // people the Hollow King has taken: they scale to the land they are found in, and are freed, not killed
+  // people Mister Hush has taken: they scale to the land they are found in, and are freed, not killed
   { id: 'thrall', name: 'Taken Villager', arch: 'biped', pal: ['#5d6b4a', '#3f4a33', '#b9a9a4', '#ff2a3a'], size: 1, hp: 1.3, dmg: 1.1, spd: 3.6, souls: 1.6, aggro: 11, atks: [melee(1.1, 1.1, 0.45)], drops: [], tier: -1 },
   { id: 'villager', name: 'Villager', arch: 'biped', pal: ['#c98a4a', '#8a5a2e', '#f6cda6', '#2a1d2e'], size: 1, hp: 1, dmg: 0, spd: 1.6, souls: 0, aggro: 0, atks: [], drops: [], npc: 1, tier: -1 },
-  { id: 'kingshade', name: "King's Shadow", arch: 'ghost', pal: ['#1a1020', '#07040b', '#3a2a4a', '#ff2a3a'], size: 1.3, hp: 2, dmg: 1.2, spd: 4.6, souls: 2, aggro: 30, fly: 1, glow: '255,40,60', atks: [charge(1.2, 3, 15), shot(1, 2.4, 3, 0.4, 10)], drops: [], tier: -1 },
+  { id: 'kingshade', name: 'Shushling', arch: 'ghost', pal: ['#1a1020', '#07040b', '#3a2a4a', '#ff2a3a'], size: 1.3, hp: 2, dmg: 1.2, spd: 4.6, souls: 2, aggro: 30, fly: 1, glow: '255,40,60', atks: [charge(1.2, 3, 15), shot(1, 2.4, 3, 0.4, 10)], drops: [], tier: -1 },
   {
-    id: 'king', name: 'The Hollow King', arch: 'king', pal: ['#150d1c', '#07040b', '#22162e', '#ff2a3a'], size: 3.4, hp: 1, dmg: 1, spd: 3.4, souls: 1, aggro: 60, boss: 1, rad: 1.5, glow: '255,40,60', tier: -1,
+    id: 'king', name: 'Mister Hush', arch: 'king', pal: ['#8d8898', '#4d4858', '#c8c3d0', '#ff2a3a'], size: 3.4, hp: 1, dmg: 1, spd: 3.4, souls: 1, aggro: 60, boss: 1, rad: 1.5, glow: '255,40,60', tier: -1,
     atks: [slam(1, 2.6, 1.1, 3.6, 12), charge(1.2, 5, 19), nova(0.6, 4, 28, 9), shot(0.7, 1.4, 7, 0.8, 12, 14), summon('kingshade', 3, 11), phase(leap(1.5, 4, 4.4), 0.6), phase(nova(0.7, 2.6, 36, 10), 0.3)],
     drops: [],
   },

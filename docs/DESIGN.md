@@ -9,9 +9,9 @@ the rules step is `src/core/sim.ts`. "Normal" means difficulty 4. A "tile" is on
 2. Spend Souls on auto-breakers, upgrades, Paths and Pacts.
 3. Go out into the lands: gather wood, stone, ore and herbs, kill enemies, open chests, beat bosses.
 4. Build a home around the stone, craft gear at stations, temper and reroll it.
-5. The Hollow King's hunt fills over hours. Raids hit your home. When it fills, he arrives.
+5. Mister Hush's hunt fills over hours. Raids hit your home. When it fills, he arrives.
 6. Flee to the next universe for Echoes, which buy permanent upgrades. Everything else in the universe stays behind.
-7. Around the 6th universe the stone finally shatters. The King becomes mortal and can be beaten three ways.
+7. Around the 6th universe the stone finally shatters. Mister Hush becomes mortal and can be beaten three ways.
 
 The world is 2048 x 2048 tiles. Day and night run on a 12-minute cycle; night is 62% to 96% of the day.
 
@@ -37,12 +37,12 @@ The world is 2048 x 2048 tiles. Day and night run on a 12-minute cycle; night is
 | Wailing Engine | 6e7 | 17,000 |
 | Rift Borer | 1.2e9 | 140,000 |
 | Star Maul | 3e10 | 1.3e6 |
-| Hollow Mirror | 9e11 | 1.4e7 |
+| Still Mirror | 9e11 | 1.4e7 |
 | Universe Lathe | 3.5e13 | 1.6e8 |
 | Paradox Forge | 1.6e15 | 2e9 |
 
 - **After it shatters:** the stone becomes clean. All Souls x3 (x4 more per level of the Clean Hands Echo), the
-  universe's Echoes x1.5, and the hunt jumps to full: the King arrives at once, and now he can be hurt.
+  universe's Echoes x1.5, and the hunt jumps to full: Mister Hush arrives at once, and now he can be hurt.
 
 Other all-Souls multipliers: x1.5 per boss beaten this universe, x1.25 per lit shrine, +2% per freed villager,
 +1% per guided spirit, +2% per Comfort point, +0.4% per achievement held, and the difficulty's Souls value.
@@ -62,7 +62,7 @@ Other all-Souls multipliers: x1.5 per boss beaten this universe, x1.25 per lit s
 | Body | 4 | Gathering x1.5 | Ranked |
 | Body | 4 | Health x1.25 | Ranked |
 | Body | 3 | Healing draughts x1.5 and ready sooner | Ranked |
-| Hunt | 4 | The King takes 10% longer | Ranked |
+| Hunt | 4 | Mister Hush takes 10% longer | Ranked |
 
 **Paths** (12 ranks each). All three share one price ladder: the n-th rank you own, in whichever Path, costs
 400 x 10^(n-1). Three ranks of the Legion make a first rank of Might cost what a fourth rank would, so a second Path
@@ -83,22 +83,22 @@ is a real choice.
 | Third (1e12) | The Reaper (kills x4, strikes x3, auto x0.6) / Foundry of Echoes (auto x3, damage x0.7) / Master's Mark (+30 luck, all Souls x0.8) |
 | Last (1e16) | Godslayer (damage x2, Souls x0.7) / Tide of Souls (Souls x2.5, health x0.6) / Perfect Craft (+1 quality cap, gear cost x2) |
 
-## The hunt and the Hollow King
+## The hunt and Mister Hush
 
 - **Hours until he arrives** (Normal): 7, 8, 8.5, 9, 9.5, then 10 for universe 6 and after. Divided by the
   difficulty's hunt value; lengthened by Hunt upgrades (x1.1 each) and Quiet Steps (x1.12 per level); Soul Engine makes it x0.85.
 - **Raids:** 8, at 12%, 25%, 38%, 50%, 62%, 74%, 86% and 95% of the hunt. Raid *i* (0 to 7) sends 4 + 2*i* hunters
-  from 27-32 tiles out, led by a Cursed elite. They come from deeper lands as raids go on (raids 6-8 use the Hollow's
-  creatures, and from raid 7 every third is a King's Shadow). Raiders chase players anywhere, or head for the stone,
+  from 27-32 tiles out, led by a Cursed elite. They come from deeper lands as raids go on (raids 6-8 use the Hush's
+  creatures, and from raid 7 every third is a Shushling). Raiders chase players anywhere, or head for the stone,
   and break built pieces in their way.
-- **Blight:** the Hollow creeps inward. Its inner edge moves from 850 tiles at hunt 0 to 60 tiles at hunt 1. Wild
-  spawns in blighted ground use the Hollow's creatures at +1.2 levels.
+- **Blight:** the Hush creeps inward. Its inner edge moves from 850 tiles at hunt 0 to 60 tiles at hunt 1. Wild
+  spawns in blighted ground use the Hush's creatures at +1.2 levels.
 - **Villages** (2 in the Meadow, 1 in each other land) turn as the hunt passes 15%, 26%, 37% ... 81%. Their people
   become Taken Villagers; beating one frees them (+2% Souls each).
 - **Arrival:** at 100% (or the moment the stone shatters). He spawns near the stone and teleports near a player if
   everyone is over 42 tiles away (at most every 14 s). He has 4.5e9 health and hits for 5,200, both times the difficulty.
   While the stone stands he takes no damage and heals 4% a second.
-- **Caught:** if the King kills the last player standing while the stone still stands, you are caught: the universe
+- **Caught:** if Mister Hush kills the last player standing while the stone still stands, you are caught: the universe
   ends and you flee with 35% of its Echoes.
 
 ## Fleeing and Echoes
@@ -109,7 +109,7 @@ how x 1.5 if the stone is clean). Nothing below 1e7 Souls earned.
 | How | x | When |
 |---|---|---|
 | Rift Gate | 1 | Build one (needs Mother Weaver beaten, 2e6 Souls); only the host can use it |
-| Tear a way out | 0.6 | From the pause menu once the King has arrived |
+| Tear a way out | 0.6 | From the pause menu once Mister Hush has arrived |
 | Caught | 0.35 | As above |
 | After a win | 3 | From the pause menu |
 
@@ -131,7 +131,7 @@ Some nodes need universes behind you.
 | Fortune's Favourite | +10 crafting luck | 10 | Long Harvest |
 | Heirlooms | Carry one more worn piece (weapon first) | 4 | Fortune's Favourite |
 | Ascendant Forge | +1 quality cap | 2 | Fortune's Favourite, 2 universes |
-| Quiet Steps | The King takes 12% longer | 6 | Waiting Crew |
+| Quiet Steps | Mister Hush takes 12% longer | 6 | Waiting Crew |
 | Kindred Spirits | Achievement bonus +50% | 8 | Waiting Crew |
 | Echo Chamber | Echoes +30% | 12 | Second Self |
 | Haggler Beyond | Auto-breakers and upgrades 6% cheaper | 8 | Kindred Spirits |
@@ -143,22 +143,22 @@ Some nodes need universes behind you.
 
 ## Three ways to win
 
-All three need the stone clean (shattered) and the King present.
+All three need the stone clean (shattered) and Mister Hush present.
 
-- **Slay:** kill the King in a fight.
+- **Slay:** kill Mister Hush in a fight.
 - **Banish ritual:** light all six shrines, then press interact within 6 tiles of the stone with nothing else to use.
-  The rite takes 180 s. Someone must stay within 12 tiles of the stone the whole time or it starts again. The King moves
+  The rite takes 180 s. Someone must stay within 12 tiles of the stone the whole time or it starts again. Mister Hush moves
   25% faster during it.
 - **Soul Cannon:** build it (needs The Cradle beaten, 40 Emberite Bars, 40 Moonsilver Bars, 60 Soul Shards, 1e20 Souls;
   one per world). Feed it Souls until it holds max(1e18, 2% of the stone's health) = 8e31. Each full charge hits the
-  King for 34% of his health. A kill after any cannon shot counts as this win ("unmake").
+  Mister Hush for 34% of his health. A kill after any cannon shot counts as this win ("unmake").
 
 A win is recorded per kind at the difficulty played, and counts for every easier one. Then you may leave for a new
 universe with 3x Echoes.
 
 ## Difficulty
 
-Chosen when a new universe starts. Health, damage and hunt multiply enemies and the King; Souls multiplies all Souls;
+Chosen when a new universe starts. Health, damage and hunt multiply enemies and Mister Hush; Souls multiplies all Souls;
 loss is the share of carried Souls lost on death; Echo multiplies Echoes.
 
 | # | Name | Health | Damage | Souls | Hunt speed | Death loss | Echoes |
@@ -190,7 +190,7 @@ your map (M). In a shared-camp world it is marked for everyone; in an own-camps 
 | Sorrowmire | Sorrow Ooze, The Drowned, Mire Leech, Bell Witch, *Bog Wraith* | The Bellkeeper | Drowned Bell |
 | Frostreach | Rime Wolf, Glacier Warden, Snow Imp, Hungry Yeti, *Wendling* | The Hoarfather | Frozen Heart |
 | Cinderlands | Ember Hound, Ash Shambler, Magma Slime, Cinder Acolyte, *Char Wraith* | The Cinder Matron | Ember Brand |
-| The Hollow | Thrall Knight, Mourner, Stitcher, Hollow Husk, Dread Hound | The Cradle | Cradle Key |
+| Hushwold | Thrall Knight, Mourner, Stitcher, Hushed Husk, Dread Hound | The Cradle | Cradle Key |
 
 - **Strength** (inside the rules) = land tier (0-5), +1.2 in blight, +0.6 per universe after the first.
 - **Health** 11.3 x 2.75^strength, **damage** 3 x 2.2^strength, **Souls** 4 x 34^strength, each times the enemy's own
@@ -215,7 +215,7 @@ gets 3-5 of its core (Bramble Heartwood, Queen Silk, Bell Bronze, Hoarfrost Core
 | You | the average of what is in hand and your helm, chest and legs (an empty slot counts 0) |
 | A land's creatures | 10 x land + 1-5 by how tough the kind is; elites +2; blight counts 1.2 lands further |
 | Its mini-boss / its boss | 10 x land + 6 / + 7 |
-| The Hollow King | 68 |
+| Mister Hush | 68 |
 
 The universe does not raise levels (it raises strength). Levels under an enemy (0 / 1 / 2 / 3 / 4 / 5): you deal x1 /
 x1 / x0.9 / x0.7 / x0.45 / x0.1 and take x1 / x1 / x1.1 / x1.3 / x1.7 / x2.5, and each further level x0.6 dealt and
@@ -318,7 +318,7 @@ listed price, never the minutes. Taking a piece down gives back its materials an
 - **Backpack:** 24 slots. A piece of gear takes one; a material takes one per stack (wood, stone, ore 50; bars, drops 30;
   herbs 40; shards 99; draughts, food, elixirs 10; relics 5; trophies 1). What is on the hand bar or worn takes none.
   Materials are each player's own. Gathering, drops, treasure, planter harvests and crafting all need room.
-- **Storage chests:** six, one per land (Oak, Whisperwood, Mire, Frost, Ember, Hollow), holding 40, 60, 90, 130, 180 and
+- **Storage chests:** six, one per land (Oak, Whisperwood, Mire, Frost, Ember, Hushwold), holding 40, 60, 90, 130, 180 and
   250 slots. Put in and take out by the stack or the piece. Crafting and building draw on the backpack first, then on
   every chest you may use within 6 tiles. A chest with things in it can't be taken down, and enemies batter it but
   never break it open. In an own-camps world a chest is its builder's and their guild's.
@@ -345,7 +345,7 @@ Damaged pieces are repaired with interact.
 - **Comfort:** each *different* cosy piece (stations, campfire, lamp, bed, chest, Moonsilver Tiles and all Cosy pieces)
   within 14 tiles of the stone is 1 point, up to 24. Each point is +2% Souls.
 - **Rooms and roofs:** floor (not Gravel Path) fully ringed by walls and doors becomes a room with a roof. Nothing
-  grows in a room, no enemy is ever born or lands in one (spawns, raids, helpers and the King's blink go to the nearest
+  grows in a room, no enemy is ever born or lands in one (spawns, raids, helpers and Mister Hush's blink go to the nearest
   spot outside), and an enemy that ends up inside (walls built around it) is put outside at once.
 - **Beds:** using one makes it your respawn point. At night, if every online player is by a bed and no raiders are
   alive, everyone sleeps to morning.
@@ -410,7 +410,7 @@ Each achievement held adds 0.4% to all Souls (counted when a universe starts).
 - The host runs the rules at 60 steps a second. Guests move themselves on their own copy and send their stick, aim,
   buttons and position 15 times a second; the host accepts the position if it is a believable distance and not in a wall.
   Everything else a guest does (strike, craft, build, buy...) is sent as an intent. Debug intents from guests are ignored.
-- The host sends a small "dyn" picture 12 times a second (players, enemies, shots, Souls, hunt, King) and a full copy
+- The host sends a small "dyn" picture 12 times a second (players, enemies, shots, Souls, hunt, Mister Hush) and a full copy
   of the rest once a second; the world map goes with it when it changes, and every 30 s.
 - Gear, the hand bar, the backpack and its materials, food buffs and the bed are always each player's own. Only the host can open the Rift Gate or leave
   the universe.
@@ -429,11 +429,11 @@ Chosen when a world starts, and fixed for its life (`Run.split`).
   gathered materials and planter harvests go to whoever earned them; crafting, building, tempering, rerolling, Spirit
   lights and Soul Cannon charges are paid by whoever does them; a fall costs the fallen player's own Souls. Piece limits
   (one Rift Gate, one Soul Cannon) are per camp. Beaten bosses, lit shrines, freed villagers, the hunt
-  and the King are the world's.
+  and Mister Hush are the world's.
 - **Guilds** (own camps only): invite a player (this founds a guild if you have none); they accept. Guild members use
   each other's stations, planters and cannon, take down each other's pieces (what they cost goes back to the builder),
   and see each other on the map. A founder who leaves passes the guild on; a guild of one is no guild.
-- **The King** becomes mortal when any camp's Soulstone shatters, and the hunt jumps to full. Raids go for every camp
+- **Mister Hush** becomes mortal when any camp's Soulstone shatters, and the hunt jumps to full. Raids go for every camp
   whose owner is here (each camp gets a raid the size one player would face). The banishing rite can be held at any
   Soulstone. The host's Echoes and achievements count the host's camp; a guest's achievements count their own.
 - **Recipes and pieces** (every world) show, and can be made, only once every material they need has been held at
@@ -450,7 +450,7 @@ Each factor is 1 + k x (players in the room - 1) (`B.party`); one player is neve
 | 3 | x3 | x2 | x1 | x1.7 | x1.2 |
 | 4 | x4 | x2.5 | x1 | x2.05 | x1.3 |
 
-- Health covers bosses and the King. When someone joins or leaves, every living enemy's health follows at once (a boss
+- Health covers bosses and Mister Hush. When someone joins or leaves, every living enemy's health follows at once (a boss
   at half health stays at half).
 - Wild crowds count the players within 28 tiles of each other, so a group draws one bigger crowd and players apart each
   draw their own.
@@ -462,7 +462,7 @@ Each factor is 1 + k x (players in the room - 1) (`B.party`); one player is neve
   that land's gear (sword, spear, hammer, axe), summon a lair boss and fight it, its escort and the director's crowds;
   like people, they come from the side toward home, spread to their own sides of what they fight and go for the boss
   once it is in sight. In every land (two seeds each): one player on Normal wins in 12-57 s, four on Normal win (18-76 s,
-  once 567 s in the Hollow), four on Impossible lose every fight but one in the meadow (297 s, 5 falls; the others end
+  once 567 s in Hushwold), four on Impossible lose every fight but one in the meadow (297 s, 5 falls; the others end
   with the boss at 1-100% after 10 minutes), and one player still in the last land's gear (about ten levels under the
   boss) never scratches it.
 
@@ -480,4 +480,4 @@ Each factor is 1 + k x (players in the room - 1) (`B.party`); one player is neve
 Time only passes while the game is open. A gap of more than about a minute (the computer slept) is not played. Solo
 worlds pause while menus and cutscenes are open. In a hidden tab a solo world takes an idle step each second:
 auto-breakers keep earning and the hunt keeps filling, but creatures stand still, and the hunt stops at 99.5%, so the
-King never arrives while you are away.
+Mister Hush never arrives while you are away.

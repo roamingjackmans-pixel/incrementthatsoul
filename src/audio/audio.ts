@@ -5,10 +5,10 @@
 // Chain: [music layers + echo + drone] -> music gain, [effects] -> sfx gain, both -> compressor -> speakers.
 
 export interface Mood {
-  biome: number; /* 0 meadow, 1 woods, 2 mire, 3 frost, 4 cinder, 5 hollow */
+  biome: number; /* 0 meadow, 1 woods, 2 mire, 3 frost, 4 cinder, 5 hushwold */
   night: boolean;
   danger: number; /* 0..1 enemies near */
-  dread: number; /* 0..1 how close the King is */
+  dread: number; /* 0..1 how close Mister Hush is */
   boss: boolean;
   menu?: boolean;
   won?: boolean;
@@ -337,7 +337,7 @@ const THEMES: Theme[] = [
   /* mire   */ { root: 57, scale: [0, 2, 3, 5, 7, 8, 10], bpm: 66, lead: 'sine', oct: 1, bell: true, detune: 4, density: 0.32, perc: 0.1, drums: false, rest: 0, echo: 0.45, vol: 1, seed: 37, prog: [0, 8, 0, 7], third: [3, 4, 3, 3] },
   /* frost  */ { root: 65, scale: [0, 2, 4, 6, 7, 9, 11], bpm: 60, lead: 'sine', oct: 2, bell: false, detune: 2, density: 0.45, perc: 0, drums: false, rest: 0, echo: 0.5, vol: 0.9, seed: 41, prog: [0, 2, 0, 7], third: [4, 4, 4, 4] },
   /* cinder */ { root: 52, scale: [0, 1, 3, 5, 7, 8, 10], bpm: 92, lead: 'triangle', oct: 1, bell: false, detune: 5, density: 0.6, perc: 0.55, drums: true, rest: 0, echo: 0.3, vol: 1, seed: 53, prog: [0, 1, 0, 10], third: [3, 4, 3, 3] },
-  /* hollow */ { root: 58, scale: [0, 2, 3, 5, 7, 8, 10], bpm: 56, lead: 'sine', oct: 2, bell: true, detune: 22, density: 0.5, perc: 0, drums: false, rest: 2, echo: 0.5, vol: 0.9, seed: 67, prog: [0, 0, 8, 7], third: [3, 3, 4, 3] },
+  /* hushwold */ { root: 58, scale: [0, 2, 3, 5, 7, 8, 10], bpm: 56, lead: 'sine', oct: 2, bell: true, detune: 22, density: 0.5, perc: 0, drums: false, rest: 2, echo: 0.5, vol: 0.9, seed: 67, prog: [0, 0, 8, 7], third: [3, 3, 4, 3] },
 ];
 const MENU: Theme = { ...THEMES[0], perc: 0.1, vol: 0.75 };
 const WON: Theme = { ...THEMES[0], bpm: 72, oct: 2, perc: 0, echo: 0.4, vol: 0.85, seed: 79 };
@@ -554,7 +554,7 @@ export class GameAudio {
     wet.gain.value = 0.5;
     delay.connect(tone).connect(fb).connect(delay);
     delay.connect(wet).connect(music);
-    // dread drone: always running, silent until the King is near
+    // dread drone: always running, silent until Mister Hush is near
     const dg = (this.droneGain = c.createGain());
     dg.gain.value = 0;
     const dlp = c.createBiquadFilter();
@@ -698,7 +698,7 @@ export class GameAudio {
     const dread = this.dread;
     const boss = this.mood.boss && !calm;
     const barDur = eighth * 8;
-    const resting = th.rest > 0 && bar >= 4 - th.rest; // the hollow leaves silence between phrases
+    const resting = th.rest > 0 && bar >= 4 - th.rest; // Hushwold leaves silence between phrases
     const chordRoot = th.root + th.prog[bar];
 
     if (i === 0 && !resting) {

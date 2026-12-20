@@ -190,28 +190,42 @@ function drawArch(u: U, d: EnemyDef, f: number, wind: boolean): void {
       break;
     }
     case 'king': {
-      // hood and long robe, antlers, two red eyes, and the long curved blade
+      // Mister Hush: very tall and thin, in a long grey nightgown and a floppy striped nightcap with a bell that never
+      // rings; a smooth white face with no mouth, one long finger held to where his lips should be, and a long blade
       const lift = wind ? -4.5 : 0;
-      u.t(8, 0.6, 1.6, 15, 14.4, 15, D);
-      u.t(8, 1.6, 2.8, 14.6, 13.2, 14.6, M);
-      u.t(8, 3, 6, 14.4, 7.4, 14.4, L);
-      for (let i = 0; i < 6; i++) u.t(1.6 + i * 2.1, 15, 3.8 + i * 2.1, 15, 2.7 + i * 2.1, 16.6 - (i % 2 === f ? 0.6 : 0), D);
-      u.e(8, 3.9, 2.9, 2.9, D);
-      u.e(8, 4.5, 2, 1.9, '#000000');
-      u.eye(6.8, 4.2, A);
-      u.eye(8.5, 4.2, A);
-      for (const sgn of [-1, 1]) {
-        u.l(8 + sgn * 1.6, 1.8, 8 + sgn * 3.6, -1.4, '#cfc4b0', 0.6);
-        u.l(8 + sgn * 2.6, 0, 8 + sgn * 4.6, 0.6, '#cfc4b0', 0.5);
-        u.l(8 + sgn * 3.6, -1.4, 8 + sgn * 5.2, -2.6, '#cfc4b0', 0.5);
-        u.l(8 + sgn * 3.6, -1.4, 8 + sgn * 3, -3, '#cfc4b0', 0.5);
-      }
-      u.l(12.6, 14, 13.4, 4.6 + lift, '#3a2e1c', 0.7);
-      for (let i = 0; i <= 10; i++) {
-        const a = -1.2 + (i / 10) * 1.7;
-        u.r(13.4 - Math.cos(a) * 5 + 4.2, 4.6 + lift + Math.sin(a) * 2.4 - 1.6, 0.9, 0.9, i < 9 ? '#d7dbe6' : '#ffffff');
-      }
-      u.e(12.4, 9 + lift * 0.4, 1.2, 1.1, D);
+      const lw = lift * 0.4;
+      const FACE = '#efeae0';
+      // the gown, and its ragged hem stirring as he walks
+      u.t(8, 3.6, 3.2, 15, 12.8, 15, D);
+      u.t(8, 4.2, 4, 14.6, 12, 14.6, M);
+      u.t(8, 5.6, 7, 14.2, 8.6, 14.2, L);
+      for (let i = 0; i < 5; i++) u.t(3.2 + i * 1.92, 15, 5.1 + i * 1.92, 15, 4.15 + i * 1.92, 16.5 - (i % 2 === f ? 0.6 : 0), D);
+      u.e(8, 6.2, 2.7, 1.3, M);
+      // the blade arm: a long thin blade held point-up, raised high to strike
+      u.e(11.4, 8.6 + lw, 1.1, 1.6, D);
+      u.l(11.9, 10.4 + lw, 12.2, 8.6 + lw, '#3a2e1c', 0.6);
+      u.r(11.4, 8.4 + lw, 1.6, 0.5, '#8a8f9c');
+      u.l(12.3, 8.4 + lw, 13.6, -1.2 + lift, '#d7dbe6', 0.55);
+      u.l(12.5, 8.2 + lw, 13.7, -1 + lift, '#ffffff', 0.2);
+      // the face: smooth and white, two pinprick red eyes, no mouth at all
+      u.e(8.2, 3.7, 2.1, 2.6, FACE);
+      u.e(7.5, 2.9, 0.9, 0.8, '#ffffff');
+      u.r(6.9, 3.1, 0.75, 0.75, A);
+      u.r(8.9, 3.1, 0.75, 0.75, A);
+      // the nightcap, flopping back past his ear, striped, with its little bell
+      u.r(5.9, 0.9, 4.7, 1, L);
+      u.t(5.9, 1.2, 10.6, 1.2, 7.6, -1.9, D);
+      u.t(6.7, -1.3, 8.4, -1.9, 3.4, 2.4, D);
+      u.l(6.4, 0.2, 9.6, 0.2, L, 0.45);
+      u.l(5.4, 0, 6.6, -0.9, L, 0.45);
+      u.e(3.3, 2.9, 0.75, 0.75, '#d9b23a');
+      u.r(3, 3.2, 0.6, 0.3, '#5a4416');
+      // shh: the other arm comes up, one long pale finger across where his lips should be
+      u.l(5.2, 7.8, 7.7, 6.5, M, 1);
+      u.e(8.3, 6.1, 0.95, 0.8, FACE);
+      u.l(7.95, 5.8, 7.95, 3.9, '#4a4454', 0.22);
+      u.l(8.75, 5.8, 8.75, 3.9, '#4a4454', 0.22);
+      u.r(8.05, 3.8, 0.6, 2.2, '#e4ddd0');
       break;
     }
   }

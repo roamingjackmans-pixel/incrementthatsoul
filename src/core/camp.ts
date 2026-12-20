@@ -69,7 +69,7 @@ export function stoneList(run: Run): { id: string; x: number; y: number; ec: Eco
   return out;
 }
 
-/** the King can be hurt once a Soulstone has shattered (any camp's, in an own-camps world) */
+/** Mister Hush can be hurt once a Soulstone has shattered (any camp's, in an own-camps world) */
 export function kingMortal(run: Run): boolean {
   if (run.clean) return true;
   if (isSplit(run)) for (const id in run.camps ?? {}) if (run.camps![id]!.clean) return true;

@@ -99,14 +99,14 @@ export interface CampaignResult {
   /** universe and total hours when the stone shattered (null: never) */
   shatterU: number | null;
   shatterTotalH: number | null;
-  /** total hours until a way to beat the King was in hand (shatter + preparing a route) */
+  /** total hours until a way to beat Mister Hush was in hand (shatter + preparing a route) */
   winH: number | null;
   winRoute: string;
-  /** seconds the bot's best slaying would take against the mortal King, and the share of its health one hit takes */
+  /** seconds the bot's best slaying would take against Mister Hush once mortal, and the share of its health one hit takes */
   kingSlayS: number | null;
   kingHitPct: number | null;
   totalH: number;
-  /** universe 1: would the bot's own damage kill the King in 10 minutes if he could be hurt? */
+  /** universe 1: would the bot's own damage kill Mister Hush in 10 minutes if he could be hurt? */
   u1SlayS: number;
   ms: number;
 }
@@ -201,7 +201,7 @@ function bossFight(run: Run, p: PlayerState, b: number): { ttk: number; hit: num
   return { ttk: hp / (dpsOf(run, p) * g.deal), hit: taken(run, p, raw) / st.maxHp, souls: enemySouls(run, e) };
 }
 
-/** the King once he can be hurt: seconds to slay him and the share of health one of his slams takes */
+/** Mister Hush once he can be hurt: seconds to slay him and the share of health one of his slams takes */
 export function kingFight(run: Run, p: PlayerState): { ttk: number; hit: number } {
   const d = DIFFS[run.diff] ?? DIFFS[4]!;
   const hp = B.king.hp * d.hp;
@@ -600,7 +600,7 @@ function universe(c: Ctx, caps: { maxH: number }, res: CampaignResult, startH: n
       humanLife(c, 1800);
       checkAchievements(profile, run, 0);
     }
-    // the King arrives: flee through the Rift Gate (or tear a way out without one)
+    // Mister Hush arrives: flee through the Rift Gate (or tear a way out without one)
     const totalH = startH + run.t / 3600;
     if (run.clean) {
       const k = kingFight(run, p);

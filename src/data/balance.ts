@@ -53,11 +53,11 @@ export const B = {
     cleanMul: 3,
   },
   hunt: {
-    /** hours until the Hollow King finds each universe, on Normal */
+    /** hours until Mister Hush finds each universe, on Normal */
     hours: [7, 8, 8.5, 9, 9.5, 10],
     /** raids arrive when the hunt passes these marks */
     raids: [0.12, 0.25, 0.38, 0.5, 0.62, 0.74, 0.86, 0.95],
-    /** the Hollow spreads inward: its inner edge at hunt 0 and hunt 1 (tiles) */
+    /** the Hush spreads inward: its inner edge at hunt 0 and hunt 1 (tiles) */
     blight: [850, 60],
     /** each 'quiet' upgrade, and each level of the Quiet Steps Echo, makes the hunt this much slower */
     quiet: 1.03,
@@ -144,7 +144,7 @@ export const B = {
    *  faster than linearly, and incoming pressure per player (damage x numbers / players) never drops:
    *  (1 + dmg(n-1)) x (1 + spawn(n-1)) >= n for n = 2..4. See docs/DESIGN.md "Co-op". */
   party: {
-    /** enemy health, bosses and the King included (x2 with two, x4 with four); living enemies follow at once
+    /** enemy health, bosses and Mister Hush included (x2 with two, x4 with four); living enemies follow at once
      *  when someone joins or leaves */
     hp: 1,
     /** damage of attacks aimed at one player (melee, shots, charges: x1.5 with two, x2.5 with four), whose attention is
@@ -158,7 +158,7 @@ export const B = {
     near: 28,
     /** hunters in each raid on a shared home (x1.35 with two, x2.05 with four; own camps each get a raid of their own) */
     raid: 0.35,
-    /** the Hollow King's hunt fills faster (a team earns souls faster: x1.3 with four) */
+    /** Mister Hush's hunt fills faster (a team earns souls faster: x1.3 with four) */
     hunt: 0.1,
   },
   /** everything bought outside the Soulstone shop (auto-breakers, upgrades, Paths, Pacts) and the Echo tree costs this
@@ -191,7 +191,7 @@ export const B = {
     /** a tool of tier k is the gear of land k-1 at Common */
     tool: 4,
     /** enemies of a land: perLand x land + 1 to 5 by how tough the kind is, elites + 2, the land's mini-boss + 6, its
-     *  boss + 7 (blighted ground counts 1.2 lands further); the Hollow King stands alone */
+     *  boss + 7 (blighted ground counts 1.2 lands further); Mister Hush stands alone */
     enemy: { min: 1, spread: 4, elite: 2, mini: 6, boss: 7, king: 68 },
     /** levels below an enemy (0, 1, 2 ... 5): what you deal and what you take; past 5 each level x dealFar / x takeFar */
     deal: [1, 1, 0.9, 0.7, 0.45, 0.1],

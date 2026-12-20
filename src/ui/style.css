@@ -161,3 +161,4 @@ button.card.afford{border-color:#6f9a4a}
 #h-vitals .lv{color:var(--gold);margin-right:4px}
 .warnc{color:#ffd84a}
 .lvtag{color:var(--gold)}
+#hud.bossing #h-stone{display:none}

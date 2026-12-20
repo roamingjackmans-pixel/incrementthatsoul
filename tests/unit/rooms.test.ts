@@ -67,7 +67,7 @@ describe('a closed room', () => {
       expect(e).toBeTruthy();
       expect(indoors(run.world, e.x, e.y)).toBe(false);
     }
-    // the Hollow King's blink lands 13 tiles from a player: put one inside so some blinks aim at the room
+    // Mister Hush's blink lands 13 tiles from a player: put one inside so some blinks aim at the room
     const p = run.players.me!;
     p.x = x0 + 2.5;
     p.y = y0 + 2.5;

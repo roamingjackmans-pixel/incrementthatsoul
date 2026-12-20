@@ -78,7 +78,7 @@ function effText(e: Eff): string {
     case 'cleanMul': return `The Clean Stone gives ${pct(e.v)}`;
     case 'strikeAll': return `Strikes on the Soulstone ${pct(e.v)}`;
     case 'soulAll': return `All souls ${pct(e.v)}`;
-    case 'hunt': return `The King is ${Math.round((e.v - 1) * 100)}% slower to find you`;
+    case 'hunt': return `Mister Hush is ${Math.round((e.v - 1) * 100)}% slower to find you`;
     default: return `${e.k} ${pct(e.v)}`;
   }
 }
@@ -535,7 +535,7 @@ const map: PanelFn = (ui, app) => {
     return win(ui, 'Travel by Waystone', 'wide', [h('div', { class: 'row', style: 'align-items:flex-start;gap:14px' }, h('div', { class: 'col' }, cv, label), side)]);
   }
   const side = h('div', { class: 'col', style: 'min-width:220px' },
-    h('p', { class: 'dim', style: 'margin:0', text: 'The Soulstone stands in the middle of six lands. The purple ring is the Hollow, creeping in as the King gets closer.' }),
+    h('p', { class: 'dim', style: 'margin:0', text: 'The Soulstone stands in the middle of six lands. The purple ring is the Hush, creeping in as Mister Hush gets closer.' }),
     h('h3', { text: 'Waystones' }),
     teles.length ? null : h('div', { class: 'dim', text: 'Build Waystones to travel between them in a blink.' }),
     atStone || !teles.length ? null : h('div', { class: 'dim', text: 'Stand on a Waystone to travel.' }),

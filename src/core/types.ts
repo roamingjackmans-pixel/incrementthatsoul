@@ -232,7 +232,7 @@ export interface Run {
   pick: number;
   /** highest forge tier crafted */
   forge: number;
-  /** 0..1: how close the Hollow King is */
+  /** 0..1: how close Mister Hush is */
   hunt: number;
   /** 0 not here, 1 arrived, 2 beaten */
   king: 0 | 1 | 2;

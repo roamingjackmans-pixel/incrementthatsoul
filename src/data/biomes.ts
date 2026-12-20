@@ -76,7 +76,7 @@ export const BIOMES: BiomeDef[] = [
     spawns: [['emberhound', 4], ['shambler', 4], ['magmaslime', 3], ['cindermage', 2], ['charwraith', 3, 1]], boss: 'matron', night: '40,10,8', gloom: 0.34,
   },
   {
-    id: 'hollow', name: 'The Hollow', tier: 5, intro: 'Empty swings creak in a wind that is not there.',
+    id: 'hollow', name: 'Hushwold', tier: 5, intro: 'Empty swings creak in a wind that is not there.',
     pal: { g1: '#3b3a4a', g2: '#4a4658', gl: '#5d5870', gd: '#2a2836', dirt: '#4a3a40', dirtD: '#33272d', dirtL: '#5d4a50', w1: '#0d0a16', w2: '#1f1630', wl: '#6b4d86', sand: '#55495a',
       leafO: '#15121c', leafD: '#2a2433', leafM: '#3a3246', leafL: '#4d4360', trunk: '#2b2228', trunkD: '#19141a', rock: '#55526a', rockD: '#37354a', rockL: '#7d7a96', ore: '#a24cf0', oreL: '#e6a6ff',
       flowers: ['#7b5c8a', '#8f8799'] },
@@ -100,7 +100,7 @@ export interface MatDef {
   desc?: string;
 }
 
-const WOOD = ['Oak Log', 'Elderwood', 'Bogwood', 'Frostpine', 'Charwood', 'Hollowwood'];
+const WOOD = ['Oak Log', 'Elderwood', 'Bogwood', 'Frostpine', 'Charwood', 'Stillwood'];
 const ORE = ['Copper', 'Iron', 'Moonsilver', 'Frostite', 'Emberite', 'Voidsteel'];
 const HERB = ['Sunberry', 'Whisper Cap', 'Sorrow Lotus', 'Snowbloom', 'Ashcap', 'Nightshade'];
 const DROPA = ['Slime Gel', 'Wolf Fang', 'Bog Ooze', 'Frost Pelt', 'Cinder Scale', 'Dread Essence'];

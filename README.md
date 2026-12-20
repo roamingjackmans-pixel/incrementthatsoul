@@ -2,7 +2,7 @@
 
 A 2D top-down survival base-builder fused with an idle clicker. Strike the Cursed Soulstone at the centre of the world
 to free Souls, buy auto-breakers and upgrades, gather, build a home, craft gear whose every stat is rolled, fight through
-six ring-shaped lands, and flee across universes from the Hollow King. He cannot be hurt until the stone shatters,
+six ring-shaped lands, and flee across universes from Mister Hush. He cannot be hurt until the stone shatters,
 which is tuned to happen around the 6th universe. Up to 4 friends can play together through the shared Shoallhell
 account server. Saves live on the device first, with optional cloud sync.
 

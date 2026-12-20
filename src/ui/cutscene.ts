@@ -1,5 +1,5 @@
 // Plays the story scenes (src/data/story.ts): a painted backdrop, little actors, and a caption.
-// Any key or click moves on; Esc skips the scene. When the King raises his blade over children, the picture
+// Any key or click moves on; Esc skips the scene. When Mister Hush raises his blade over children, the picture
 // cuts to black before anything lands: the 'cutBlack' shots do that here.
 import { BIOMES } from '../data/biomes';
 import { ENEMY } from '../data/enemies';

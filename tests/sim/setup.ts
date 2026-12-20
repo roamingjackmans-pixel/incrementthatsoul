@@ -63,11 +63,11 @@ function report(rows: Row[], wall: number): string {
   out('materials its crafting needs. It strikes 4 times a second for the first 40% of every ten minutes (it stands at the');
   out('stone that long) and spends the rest in the world. It buys whichever auto-breaker or upgrade pays for itself');
   out('soonest, Path ranks in its Path order, the Pact that adds most to its income, and Echo nodes cheapest-first by its');
-  out('weights. It leaves a universe when the Hollow King arrives (through a Rift Gate once Mother Weaver is down), or');
+  out('weights. It leaves a universe when Mister Hush arrives (through a Rift Gate once Mother Weaver is down), or');
   out('earlier once Echoes per hour have fallen well below their best. Difficulty is Normal (4) unless stated.');
   out();
   out(`Key numbers: Soulstone health ${e1(B.stone.hp)}; hunt ${B.hunt.hours.join(' / ')} h; Echoes = ${B.echo.k} × (earned / ${e1(B.echo.base)})^${B.echo.pow};`);
-  out(`Paths share one price ladder: the n-th rank owned (in any Path) costs ${B.path.cost0} × ${B.path.grow}^(n-1); the Hollow King has ${e1(B.king.hp)} health and hits for ${e1(B.king.dmg)}.`);
+  out(`Paths share one price ladder: the n-th rank owned (in any Path) costs ${B.path.cost0} × ${B.path.grow}^(n-1); Mister Hush has ${e1(B.king.hp)} health and hits for ${e1(B.king.dmg)}.`);
   out();
 
   // ---------------------------------------------------------------- headline
@@ -76,10 +76,10 @@ function report(rows: Row[], wall: number): string {
   const shU = main.map((r) => r.result.shatterU ?? 99);
   const spreadAll = Math.max(...ids.map((id) => Math.abs(avg(id, total) - med) / med));
   const shH = main.filter((r) => r.result.shatterU).map((r) => r.result.universes[r.result.shatterU! - 1]!);
-  out(`- **Hours to a win-capable state** (stone shattered and a way to beat the King in hand): median **${h1(med)} h** over ${main.length} campaigns (${ids.length} strategies × ${main.length / ids.length} seeds), range ${h1(Math.min(...tot))}–${h1(Math.max(...tot))} h.`);
+  out(`- **Hours to a win-capable state** (stone shattered and a way to beat Mister Hush in hand): median **${h1(med)} h** over ${main.length} campaigns (${ids.length} strategies × ${main.length / ids.length} seeds), range ${h1(Math.min(...tot))}–${h1(Math.max(...tot))} h.`);
   out(`- **The stone shatters** in universe ${Math.min(...shU)}${Math.max(...shU) !== Math.min(...shU) ? `–${Math.max(...shU) === 99 ? 'never' : Math.max(...shU)}` : ''}; ${main.filter((r) => r.result.shatterU === 6).length} of ${main.length} campaigns break it in universe 6, ${h1(Math.min(...shH.map((u) => u.shatterH!)))}–${h1(Math.max(...shH.map((u) => u.shatterH!)))} h into that universe (its hunt lasts about ${h1(B.hunt.hours[5]! * 1.14)} h).`);
   out(`- **Every strategy is viable**: the furthest strategy average is ${pct(spreadAll)} from the median (target ±25%).`);
-  out(`- **The King cannot be beaten in universe 1**: the Soulstone never breaks there (while it stands he takes no damage), and even if he could be hurt the strongest universe-1 bot would need ${e1(Math.min(...rows.map((r) => r.result.u1SlayS)) / 3600)} hours of uninterrupted hitting.`);
+  out(`- **Mister Hush cannot be beaten in universe 1**: the Soulstone never breaks there (while it stands he takes no damage), and even if he could be hurt the strongest universe-1 bot would need ${e1(Math.min(...rows.map((r) => r.result.u1SlayS)) / 3600)} hours of uninterrupted hitting.`);
   const orderRows = ['might', 'legion', 'craft'].map((lean) => ({
     lean,
     f: avg(`${lean}-focus`, total),
@@ -99,7 +99,7 @@ function report(rows: Row[], wall: number): string {
   // ---------------------------------------------------------------- per strategy
   out('## Hours per universe, per strategy (seed 1)');
   out();
-  const hdr = ['strategy', ...Array.from({ length: maxU }, (_, i) => `U${i + 1}`), 'stone shatters', 'win-capable at', 'route', 'King: slay s / hit %'];
+  const hdr = ['strategy', ...Array.from({ length: maxU }, (_, i) => `U${i + 1}`), 'stone shatters', 'win-capable at', 'route', 'Hush: slay s / hit %'];
   out(`| ${hdr.join(' | ')} |`);
   out(`|${hdr.map(() => '---').join('|')}|`);
   for (const r of main.filter((x) => x.job.seed === 1)) {
@@ -112,7 +112,7 @@ function report(rows: Row[], wall: number): string {
     out(`| ${r.job.label} | ${cells.join(' | ')} | ${su ? `U${su} at ${h1(res.universes[su - 1]!.shatterH)} h` : 'never'} | ${h1(res.winH)} h | ${res.winRoute || '–'} | ${res.kingSlayS ? Math.round(res.kingSlayS) : '–'} / ${res.kingHitPct ? Math.round(res.kingHitPct) : '–'} |`);
   }
   out();
-  out('★ the universe where the King was beaten (hours until the win); t: left by tearing a way out (no Rift Gate yet).');
+  out('★ the universe where Mister Hush was beaten (hours until the win); t: left by tearing a way out (no Rift Gate yet).');
   out();
   const uh = Array.from({ length: maxU }, (_, i) => {
     const hs = main.map((r) => r.result.universes[i]).filter((u) => u && u.how !== 'win').map((u) => u!.hours);
@@ -204,10 +204,10 @@ function report(rows: Row[], wall: number): string {
     out(`| ${u.u} | ${h1(u.hours)} | ${u.how} | ${e1(u.echoes)} | ${e1(u.earned)} | ${u.stonePct >= 100 ? 'shattered' : `${e1(u.stonePct)}%`} | ${u.bosses} | ${u.ranks.might}/${u.ranks.legion}/${u.ranks.craft} | ${u.pacts.join(', ')} | ${u.gearTier}, ${u.gearQ.toFixed(1)} | ${e1(u.dps)} | ${e1(u.maxHp)} | ${u.achN} |`);
   out();
 
-  // ---------------------------------------------------------------- the King
+  // ---------------------------------------------------------------- Mister Hush
   const slay = main.map((r) => r.result.kingSlayS).filter((x): x is number => x !== null);
   const hit = main.map((r) => r.result.kingHitPct).filter((x): x is number => x !== null);
-  out('## The Hollow King');
+  out('## Mister Hush');
   out();
   out(`- While the cursed stone stands he takes ${B.king.ward ? `${B.king.ward * 100}%` : 'no'} damage and heals ${B.king.regen * 100}% of his health a second.`);
   if (slay.length) out(`- Once it has shattered he has ${e1(B.king.hp)} health on Normal. The bots' damage at that point would slay him in ${Math.round(Math.min(...slay))}–${Math.round(Math.max(...slay))} s of uninterrupted hitting, and one of his slams takes ${Math.round(Math.min(...hit))}–${Math.round(Math.max(...hit))}% of their health, so the fight needs dodging.`);

@@ -2,7 +2,7 @@
  * Story text: cutscenes, found notes, villager talk, tips, universe names and ending lines.
  *
  * Tone rule: warm storybook first, darker with every land and universe, horror near the end, then relief.
- * Never graphic. When the King raises his blade over children the shot uses fx 'cutBlack' and the
+ * Never graphic. When Mister Hush raises his blade over children the shot uses fx 'cutBlack' and the
  * picture goes black before anything lands. The rest is told through what is left behind.
  */
 
@@ -64,7 +64,7 @@ const scenes: Cutscene[] = [
           { who: 'child', x: 0.5, anim: 'idle' },
           { who: 'king', x: 1.05, to: 0.82, flip: true },
         ],
-        text: "Then the birds stopped. A tall shadow came up the lane, and it had antlers.",
+        text: "Then the birds stopped. A tall shadow came up the lane in a long grey nightgown, holding one finger to where its lips should be.",
       },
       {
         bg: 'home',
@@ -571,7 +571,7 @@ const scenes: Cutscene[] = [
         bg: 'hollow',
         time: 'night',
         actors: [{ who: 'boss:cradle', x: 0.6, anim: 'fade' }],
-        text: "It was a room once. A nursery in a castle, when the Hollow was a kingdom and the King was only a king.",
+        text: "It was a room once. A nursery in a castle, when Hushwold was a kingdom and Mister Hush was only a king.",
       },
       {
         bg: 'void',
@@ -579,7 +579,7 @@ const scenes: Cutscene[] = [
           { who: 'king', x: 0.42, anim: 'kneel' },
           { who: 'child', x: 0.6, flip: true, anim: 'idle' },
         ],
-        text: "He had a daughter. She caught a fever. There is no blade that can fight a fever.",
+        text: "He had a daughter. She caught a fever. He sat by her bed all night saying hush, hush. There is no blade that can fight a fever.",
       },
       {
         bg: 'void',
@@ -622,7 +622,7 @@ const scenes: Cutscene[] = [
         time: 'dusk',
         sfx: 'king',
         actors: [{ who: 'hero', x: 0.35 }],
-        text: "The sky goes the colour of old milk. The birds stop.",
+        text: "The sky goes the colour of old milk. The birds stop. Then everything stops: the wind, the crickets, the creak of the gate.",
       },
       {
         bg: 'meadow',
@@ -642,7 +642,7 @@ const scenes: Cutscene[] = [
           { who: 'king', x: 0.62, flip: true },
           { who: 'hero', x: 0.48, anim: 'windup' },
         ],
-        text: "You hit him. It is like hitting a shadow on a wall. Behind you the Soulstone hums, and he smiles.",
+        text: "You hit him. It is like hitting a shadow on a wall. Behind you the Soulstone hums, and he lifts one finger to where his lips should be.",
       },
       {
         bg: 'meadow',
@@ -993,7 +993,7 @@ const scenes: Cutscene[] = [
         fx: 'shake',
         sfx: 'king',
         actors: [{ who: 'king', x: 0.55, anim: 'shake' }],
-        text: "Far away, the Hollow King screams. It is the first sound he has ever made that sounds like a person.",
+        text: "Far away, Mister Hush screams. It is the first sound he has ever made. It sounds like a person.",
       },
       {
         bg: 'meadow',
@@ -1072,7 +1072,7 @@ const scenes: Cutscene[] = [
           { who: 'hero', x: 0.45 },
           { who: 'king', x: 0.6, flip: true, anim: 'kneel' },
         ],
-        text: "The Hollow King kneels. The antlers fall first. Under the hood there is only a tired man.",
+        text: "Mister Hush kneels. The nightcap falls first. Under the white face there is only a tired man.",
       },
       {
         bg: 'meadow',
@@ -1249,7 +1249,7 @@ const scenes: Cutscene[] = [
           { who: 'cannon', x: 0.35 },
           { who: 'hero', x: 0.22, anim: 'kneel' },
         ],
-        text: "When the light fades there is no King. There is a hood on the grass, and it is empty, and it is small.",
+        text: "When the light fades there is no Mister Hush. There is a nightcap on the grass, and it is empty, and it is small.",
       },
       {
         bg: 'meadow',
@@ -1278,7 +1278,7 @@ const scenes: Cutscene[] = [
 
 export const CUTSCENES: Record<string, Cutscene> = Object.fromEntries(scenes.map((c) => [c.id, c]));
 
-/** NOTES[land 0..5]: scraps found in the world. Meadow, Whisperwood, Sorrowmire, Frostreach, Cinderlands, The Hollow. */
+/** NOTES[land 0..5]: scraps found in the world. Meadow, Whisperwood, Sorrowmire, Frostreach, Cinderlands, Hushwold. */
 export const NOTES: string[][] = [
   // 0: Gladmere Meadow
   [
@@ -1350,7 +1350,7 @@ export const NOTES: string[][] = [
     "The ash falls warm here. The children who are left call it snow. We let them.",
     "To the one hitting the stone: we can hear it out here when the wind is right. Every blow. Do not stop.",
   ],
-  // 5: The Hollow (the King's own writings, and those who served him)
+  // 5: Hushwold (Mister Hush's own writings, from when he was its king, and those who served him)
   [
     "My daughter laughed today, the first time since the fever. I had the bells rung. I would have had the sun rung, if I knew how.",
     "The physicians say a season, perhaps. I have dismissed the physicians.",
@@ -1361,7 +1361,7 @@ export const NOTES: string[][] = [
     "I can no longer be cut. I tested it. The stone holds me now, as I asked it to hold her. It misunderstood. Or I did.",
     "Nurse's note, hidden behind a panel: The bed has been empty a year. He still has it rocked every night. We take turns. We do not dare stop.",
     "I do not remember her face. I remember that there was a face. I will take as many as it needs until I remember.",
-    "The court all have red eyes now. It is easier. Nobody asks me to stop.",
+    "The court all have red eyes now. It is quieter. Nobody asks me to stop.",
     "If someone breaks the stone, everything in it goes free. Everything. I have thought about that longer than I have thought about anything. I am afraid I would thank them.",
     "Scratched small, low on the nursery wall: PAPA I AM IN THE STONE TOO. I CAN SEE YOU. PLEASE STOP.",
   ],
@@ -1385,13 +1385,13 @@ export const VILLAGER_LINES: string[][] = [
     "Did you hear a horn last night? No? Good. Neither did I.",
     "The longer he hunts, the quicker the raids come. Get your walls up before they do, that's my advice.",
     "Ward Totems. Plant one and the wild things stop turning up in your cabbages. Won't stop his lot, mind.",
-    "The Hollow has crept closer. I paced it out. Forty steps since last week.",
+    "The Hush has crept closer. I paced it out. Forty steps since last week. Past the edge of it, nothing makes a sound.",
     "You can't hurt him. My brother tried. The stone protects him. As long as it stands, he stands.",
     "If one of us comes at you with red eyes, hit us. Hard. We'll wake up sore and thank you for it.",
-    "Beat the big ones and take their trophies to your forge. That's how you melt the next metal.",
+    "Beat the big ones. Once a land's master falls, your forge can melt the next metal, and the cores it drops make the next gear.",
     "Might, Legion or Craft. They share one price ladder: a first rank in a new Path costs as much as your next rank in the old one.",
     "A Pact is for keeps, in this world anyway. Read it twice before you take it.",
-    "The children have a new skipping rhyme. I don't like the words. I don't know who taught it to them.",
+    "The children have a new skipping rhyme. Mister Hush, Mister Hush, finger on his lips. I don't like the rest of it. I don't know who taught it to them.",
   ],
   [
     "He's close. The milk turned in the pail. The dog won't come out from under the bed.",
@@ -1411,7 +1411,7 @@ export const TIPS: string[] = [
   "Move with WASD. Aim with the mouse. Click to swing.",
   "Stand beside the Soulstone and click it. Every click frees souls, and souls buy almost everything.",
   "Space rolls. You pass clean through attacks while rolling, so roll into a swing, not away from it.",
-  "Hold Shift to sprint. It will not outrun the King, but it will outrun most of what he sends.",
+  "Hold Shift to sprint. It will not outrun Mister Hush, but it will outrun most of what he sends.",
   "Right-click or press F to use your weapon's skill. Every weapon type has a different one.",
   "Press Q to drink a potion. Brew more than you think you need.",
   "Press E to talk, open, pick up and light. If something glows, try E.",
@@ -1422,12 +1422,12 @@ export const TIPS: string[] = [
   "The Soul Anvil tempers gear and re-rolls its stats. A good roll on good quality is worth the souls.",
   "There are three Paths: Might, Legion and Craft. Every rank costs more than the last, whichever Path it is in, so spreading out is expensive.",
   "Pacts are permanent for the whole universe. Read both halves before you agree.",
-  "Each boss drops a trophy. Hang it by your forge to melt the next metal.",
+  "Each boss you beat lets the Forge melt the next metal, and drops the cores the next land's gear needs.",
   "Comfort raises the souls you free. Put cosy things near the Soulstone: rugs, lamps, a chair, a fire.",
   "Ward Totems stop wild creatures appearing nearby. They do not stop raids.",
   "Raids come as the hunt meter fills. Walls and a few traps before the horn sounds will save your workbench.",
-  "The Hollow creeps inward as the King gets closer. When the grass near home turns grey, your time is short.",
-  "The King cannot be hurt while the Soulstone stands. When he arrives, do not fight. Leave.",
+  "The Hush creeps inward as Mister Hush gets closer. When the grass near home turns grey and the birds go quiet, your time is short.",
+  "Mister Hush cannot be hurt while the Soulstone stands. When he arrives, do not fight. Leave.",
   "Build a Rift Gate and leave on your own terms. You carry more Echoes out than if he catches you.",
   "Echoes are spent between universes. They make every run after this one stronger.",
   "The Soulstone's health starts over in each universe. Your strength does not.",
@@ -1437,7 +1437,7 @@ export const TIPS: string[] = [
   "A ghost child only needs a light. Walk one home whenever you find one.",
   "Build a bed and sleep in it to set where you wake after a fall.",
   "Friends can join your world with a code or from your friends list. Up to four can play together.",
-  "Found notes are kept in your journal. The ones in the Hollow were written by the King himself.",
+  "Found notes are kept in your journal. The ones in Hushwold were written by Mister Hush himself, when he was still a king.",
 ];
 
 /** Names for universes 1..12 (index 0 is the first). */
@@ -1458,15 +1458,15 @@ export const UNIVERSE_NAMES: string[] = [
 
 export const ENDING_LINES: Record<'slay' | 'banish' | 'unmake', string[]> = {
   slay: [
-    "The Hollow King is dead. It took six worlds and one good sword.",
-    "The antlers were buried on the hill above Gladmere, beside forty small graves that are empty now for a better reason.",
+    "Mister Hush is dead. It took six worlds and one good sword.",
+    "The nightcap was buried on the hill above Gladmere, beside forty small graves that are empty now for a better reason.",
     "The taken woke up in fields and kitchens and ditches, and walked home rubbing their eyes.",
     "The children came in for supper. Somebody still had to call twice.",
     "The clean stone hums in the meadow. Strike it if you like. It does not mind, and nothing inside it is afraid.",
     "Thank you for staying until the end.",
   ],
   banish: [
-    "The Hollow King is gone. Not dead. Away, behind a door with six locks.",
+    "Mister Hush is gone. Not dead. Away, behind a door with six locks.",
     "Somebody tends each shrine now. It is thought a fine job for a careful child.",
     "The taken woke up all at once, in the middle of whatever they were doing, and most of them sat down.",
     "On clear nights you can see the ring of fires from the hill, all the way round the world.",
@@ -1474,10 +1474,10 @@ export const ENDING_LINES: Record<'slay' | 'banish' | 'unmake', string[]> = {
     "Keep the fires fed. Thank you for staying until the end.",
   ],
   unmake: [
-    "The Hollow King was unmade. There is no grave, because there is nothing to put in one.",
+    "Mister Hush was unmade. There is no grave, because there is nothing to put in one.",
     "The Soul Cannon was never fired again. Somebody planted beans in the barrel.",
     "Every name he took was given back. It took the villages a week just to say them all aloud.",
-    "A tall man's hood hangs on a peg in the Gladmere schoolhouse. Nobody is frightened of it. Nobody remembers why they would be.",
+    "A tall man's nightcap hangs on a peg in the Gladmere schoolhouse. The little bell on it rings now, whenever the door opens. Nobody is frightened of it.",
     "The clean stone hums in the meadow, and on warm evenings a great many small voices hum along.",
     "Thank you for staying until the end.",
   ],

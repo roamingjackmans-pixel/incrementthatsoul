@@ -383,8 +383,8 @@ const rift: PanelFn = (ui, app, arg) => {
   const how = ((arg as { how?: string } | null)?.how ?? 'rift') as 'rift' | 'tear' | 'win';
   const gain = echoGain(run, how);
   const text = how === 'tear' ? 'There is no gate. You can tear a hole with your hands, but it costs you: fewer Echoes than a proper Rift Gate would give.'
-    : how === 'win' ? 'He is gone from this place. Other universes still have a Hollow King, and children in a stone. You could go and do it again, stronger.'
-      : 'The gate hums. On the other side is another universe: the same meadow, a new Soulstone at full strength, and a King who has not found you yet.';
+    : how === 'win' ? 'He is gone from this place. Other universes still have a Mister Hush, and children in a stone. You could go and do it again, stronger.'
+      : 'The gate hums. On the other side is another universe: the same meadow, a new Soulstone at full strength, and a Mister Hush who has not found you yet.';
   return win(ui, how === 'win' ? 'Onward' : 'Leave this universe?', 'narrow', [h('div', { class: 'col' },
     h('p', { text }),
     h('div', { class: 'card center' }, h('div', { class: 'dim', text: 'You will carry with you' }), h('div', { style: 'font-size:2rem;color:#7ff6ff;font-weight:900' }, img(iconUrl('echo'), 32), ` ${fmt(gain)} Echoes`),
@@ -454,7 +454,7 @@ const winPanel: PanelFn = (ui, app) => {
   const run = app.run!;
   const p = app.profile;
   const kind = (run.won || 'slay') as 'slay' | 'banish' | 'unmake';
-  return win(ui, kind === 'slay' ? 'The Hollow King is slain' : kind === 'banish' ? 'The Hollow King is banished' : 'The Hollow King is unmade', '', [
+  return win(ui, kind === 'slay' ? 'Mister Hush is slain' : kind === 'banish' ? 'Mister Hush is banished' : 'Mister Hush is unmade', '', [
     h('div', { class: 'col' },
       h('div', { class: 'credits' }, (ENDING_LINES[kind] ?? []).map((l) => h('div', { text: l }))),
       h('div', { class: 'card stats' },
