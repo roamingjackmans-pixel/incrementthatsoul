@@ -40,12 +40,16 @@ export class Controls {
       }
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       this.device = 'kbm';
+      // in a window Tab moves between buttons, as on any page
+      if (e.code === 'Tab' && this.uiOpen) return;
       if (e.code === 'Tab' || e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
       if (e.repeat) return;
       this.held.add(e.code);
       const p = KEYS[e.code];
       if (p) this.presses.push(p);
       if (this.uiOpen) {
+        // Space is held back from the page above, so it presses the focused button here
+        if (e.code === 'Space') this.presses.push('ui:ok');
         if (e.code === 'ArrowUp') this.presses.push('ui:up');
         if (e.code === 'ArrowDown') this.presses.push('ui:down');
         if (e.code === 'ArrowLeft') this.presses.push('ui:left');

@@ -69,6 +69,8 @@ export class CloudSync {
   user: User | null = null;
   status: SyncStatus = 'signed-out';
   private rev = 0;
+  /** the account rev and lastSent belong to (one sign-in is shared by every game on the site, so it can change under us) */
+  private owner = '';
   private dirty = false;
   private timer = 0;
   private busy = false;
@@ -90,10 +92,11 @@ export class CloudSync {
     this.host = host;
     this.ready = new Promise((r) => (this.resolveReady = r));
     try {
-      const s = JSON.parse(localStorage.getItem(STATE_KEY) ?? '{}') as { rev?: number; lastSent?: number; user?: User };
+      const s = JSON.parse(localStorage.getItem(STATE_KEY) ?? '{}') as { rev?: number; lastSent?: number; user?: User; owner?: string };
       this.rev = s.rev ?? 0;
       this.lastSent = s.lastSent ?? 0;
       this.user = s.user ?? null;
+      this.owner = s.owner ?? s.user?.id ?? '';
     } catch {
       /* fresh */
     }
@@ -103,7 +106,7 @@ export class CloudSync {
 
   private remember(): void {
     try {
-      localStorage.setItem(STATE_KEY, JSON.stringify({ rev: this.rev, lastSent: this.lastSent, user: this.user }));
+      localStorage.setItem(STATE_KEY, JSON.stringify({ rev: this.rev, lastSent: this.lastSent, user: this.user, owner: this.owner }));
     } catch {
       /* fine */
     }
@@ -169,6 +172,11 @@ export class CloudSync {
       const local = this.host.getProfile();
       if (pull || this.rev === 0) {
         const me = await Api.itsMe();
+        // another account than the one this device last synced with: treat it as a first sync (never push over it)
+        if (me.user && me.user.id !== this.owner) {
+          this.owner = me.user.id;
+          this.lastSent = 0;
+        }
         this.user = me.user;
         this.rev = me.rev;
         const first = this.lastSent === 0;

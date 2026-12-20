@@ -8,7 +8,7 @@ import { VILLAGER_LINES } from './data/story';
 import { absorb, checkAchievements } from './core/achievements';
 import { addPlayer, flee, recordWin, startUniverse, type FleeHow } from './core/ascend';
 import { buildBlock } from './core/build';
-import { loadProfile, saveProfile, slotKey } from './core/save';
+import { backupProfile, loadProfile, saveProfile, slotKey } from './core/save';
 import type { Fx, Intent, Item, PlayerState, Profile, Run } from './core/types';
 import { C, biomeAt, isNight, key } from './core/world';
 import { Session } from './game/session';
@@ -58,6 +58,8 @@ export class App {
   /** seconds the mouse has been held on the Soulstone (first held strike comes after a short wait) */
   private holdAt = -0.15;
   private frameDt = 0;
+  /** erasing everything: nothing may write the save back while the page reloads */
+  private erasing = false;
 
   constructor(root: HTMLElement) {
     this.profile = loadProfile();
@@ -68,17 +70,26 @@ export class App {
     this.ui = new UI(this, root);
     this.cut = new CutscenePlayer(root);
     this.cut.onSfx = (n) => this.sfx(n);
+    // a scene that waited its turn starts after the last one's callback: check the pause again
+    this.cut.onEnd = () => this.onPanel();
     this.sync = new CloudSync({
       getProfile: () => this.profile,
       choose: (local, cloud) => this.chooseSave(local, cloud),
-      adopt: (p) => {
+      adopt: (p, why) => {
         const wasPlaying = !!this.session && this.session.mode !== 'guest';
+        // the save being replaced is kept as a backup on this device, and the new one is written here straight away
+        if (wasPlaying) this.profile.run = this.session!.run;
+        if (this.profile.totals.sec > 0) backupProfile(this.profile, why);
+        if (wasPlaying) this.leaveCoop();
+        this.carryGuests = false;
         this.profile = p;
+        saveProfile(p);
         if (wasPlaying) {
           this.session = null;
+          this.build = null;
           this.ui.open('title');
           this.ui.toast('Your newer save from another device was loaded.', true);
-        } else if (this.ui.panel === 'title') this.ui.refresh();
+        } else if (this.ui.panel === 'title' || this.ui.panel === 'ascend') this.ui.open('title');
       },
       notify: (s: SyncStatus) => void s,
     });
@@ -109,7 +120,8 @@ export class App {
   // ------------------------------------------------------------------ what the panels read
 
   get run(): Run | null {
-    return this.session?.run ?? null;
+    // a guest has no world until the host's first copy arrives
+    return this.session?.ready ? this.session.run : null;
   }
   get meId(): string {
     return this.session?.me ?? 'me';
@@ -141,6 +153,7 @@ export class App {
   }
 
   save(): void {
+    if (this.erasing) return;
     if (this.session?.mode !== 'guest' && this.session) this.profile.run = this.session.run;
     this.profile.updated = Date.now();
     saveProfile(this.profile);
@@ -163,14 +176,22 @@ export class App {
     this.story('intro');
   }
 
-  resume(): void {
+  /** carry on the saved universe; when signed in, first let the cloud check finish (up to 5 s) so a newer save from
+   *  another device isn't overwritten by this one */
+  async resume(): Promise<void> {
     if (!this.profile.run) return;
+    if (getToken() && !this.sync.settled) await Promise.race([this.sync.ready, new Promise((r) => setTimeout(r, 5000))]);
+    if (!this.profile.run || this.session) return;
     this.ui.close();
     this.begin(this.profile.run);
   }
 
   private begin(run: Run): void {
     const me = run.players.me;
+    // friends saved in this world are away until they join again
+    for (const id in run.players) if (id !== 'me') run.players[id]!.on = 0;
+    this.lastItem = null;
+    this.newItems = 0;
     if (me) {
       me.name = this.profile.name;
       me.look = this.profile.look;
@@ -221,6 +242,7 @@ export class App {
     this.checkAch();
     // the old world is gone: nothing may write it back into the save
     this.carryGuests = this.session?.mode === 'host';
+    if (this.carryGuests) this.link.sendAll({ t: 'crossing' });
     this.session = null;
     this.build = null;
     this.save();
@@ -242,12 +264,13 @@ export class App {
 
   eraseAll(): void {
     this.leaveCoop();
+    this.erasing = true;
     localStorage.removeItem(slotKey());
     location.reload();
   }
 
   private chooseSave(local: { runs: number; updated: number }, cloud: { runs: number; updated: number }): Promise<'local' | 'cloud'> {
-    // the save with more universes behind it wins; on a tie, the newer one
+    // the save with more play behind it wins; on a tie, the newer one
     if (cloud.runs !== local.runs) return Promise.resolve(cloud.runs > local.runs ? 'cloud' : 'local');
     return Promise.resolve(cloud.updated > local.updated ? 'cloud' : 'local');
   }
@@ -270,7 +293,7 @@ export class App {
 
   async hostCoop(): Promise<void> {
     if (!this.session) {
-      if (this.profile.run) this.resume();
+      if (this.profile.run) await this.resume();
       else this.newGame();
     }
     const s = this.session!;
@@ -303,15 +326,20 @@ export class App {
   async joinCoop(code: string): Promise<void> {
     const user = this.sync.user;
     if (!user || !getToken()) throw new Error('Sign in to play with friends.');
-    if (this.session && this.session.mode !== 'guest') {
-      this.save();
+    if (this.session?.mode === 'guest') this.session.leave();
+    else {
+      // our own world is saved, and a room we host (even between universes) is closed first
+      if (this.session) this.save();
       this.leaveCoop();
-    } else if (this.session?.mode === 'guest') this.session.leave();
+      this.carryGuests = false;
+    }
     await this.link.join(code);
     this.link.myId = user.id;
     this.session = Session.guest(this.link, user.id, this.profile.name, this.profile.look);
     this.prevFor = '';
     this.build = null;
+    this.lastItem = null;
+    this.newItems = 0;
     this.ui.close();
     this.profile.life.joined = (this.profile.life.joined ?? 0) + 1;
   }
@@ -320,7 +348,7 @@ export class App {
 
   toggleBuild(): void {
     if (this.build) this.stopBuild();
-    else {
+    else if (this.me) {
       this.build = { id: null, remove: false };
       if (this.ui.panel) this.ui.close();
     }
@@ -501,7 +529,7 @@ export class App {
         atk = false;
       }
     }
-    if (p && c.mouseDown && c.device === 'kbm' && !this.build) {
+    if (p && c.mouseDown && c.device === 'kbm' && !this.build && !this.ui.panel && !this.cut.playing) {
       const [wx, wy] = this.renderer.toWorld(c.mouseX, c.mouseY);
       if (Math.abs(wx - C) < 1.6 && wy > C - 3.2 && wy < C + 0.8 && Math.hypot(p.x - C, p.y - C) <= B.stone.range) {
         atk = false;

@@ -1,7 +1,7 @@
 // Co-op over a fake relay: a host Session and a guest Session talk through an in-memory stand-in for src/net/room.ts
 // (the Link surface Session uses), with every message delayed 80-200 ms in order, like the real relay under lag.
 import { describe, expect, it } from 'vitest';
-import { newProfile, startUniverse } from '../../src/core/ascend';
+import { addPlayer, newProfile, startUniverse } from '../../src/core/ascend';
 import { Rng } from '../../src/core/rng';
 import { spawnEnemy } from '../../src/core/sim';
 import type { Input } from '../../src/core/types';
@@ -217,5 +217,60 @@ describe('co-op over a laggy relay', () => {
     relay.links.get('me')!.onMembers?.();
     play(0.2);
     expect(host.run.players.g1!.on).toBe(0);
+  });
+});
+
+describe('co-op edge cases', () => {
+  it('friends who come along into the next universe keep getting the host\'s picture', () => {
+    const { relay, guest, play } = room();
+    play(3);
+    expect(guest.ready).toBe(true);
+    // the host flees and starts the next universe with the same room (App.begin with carryGuests)
+    const next = startUniverse(newProfile(), 'me', 2, 4242);
+    addPlayer(next, 'g1', 'Friend', 3);
+    const host2 = new Session(next, 'me');
+    host2.hostOn(relay.links.get('me') as unknown as Link);
+    const play2 = (secs: number): void => {
+      for (let i = 0; i < Math.round(secs * 60); i++) {
+        relay.now += 1 / 60;
+        relay.deliver();
+        host2.advance(1 / 60);
+        guest.advance(1 / 60);
+      }
+    };
+    play2(1);
+    expect(guest.run.seed).toBe(next.seed);
+    const e = spawnEnemy(host2.run, 'slime', C + 20, C + 20, 0)!;
+    host2.run.souls = 777;
+    play2(0.6);
+    expect(guest.run.enemies.some((x) => x.id === e.id && x.k === 'slime')).toBe(true);
+    expect(guest.run.souls).toBe(777);
+  });
+
+  it('a guest knocking on a full world is told so instead of watching it without a body', () => {
+    const { host, guest, play } = room();
+    for (const id of ['a', 'b', 'c']) addPlayer(host.run, id, id, 0);
+    play(1);
+    expect(guest.closed).not.toBe('');
+  });
+
+  it('a malformed message from a guest cannot stop the host\'s world', () => {
+    const { host, play, relay } = room();
+    play(0.6);
+    const gl = relay.links.get('g1')!;
+    gl.sendHost({ t: 'it', it: { t: 'poi', key: 5 } });
+    gl.sendHost({ t: 'in', i: [1, 0] });
+    const t0 = host.run.t;
+    expect(() => play(0.5)).not.toThrow();
+    expect(host.run.t).toBeGreaterThan(t0 + 0.3);
+    expect(Number.isFinite(host.run.players.g1!.x)).toBe(true);
+  });
+
+  it('nothing a guest presses before the world arrives is sent', () => {
+    const { host, guest, play } = room();
+    host.run.souls = 1000;
+    guest.intent({ t: 'gen', id: 'sprite', n: 1 });
+    play(0.6);
+    expect(host.run.gens.sprite ?? 0).toBe(0);
   });
 });

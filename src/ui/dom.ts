@@ -93,7 +93,10 @@ export function showTip(el: Element): void {
   if (!t) return;
   tipEl ??= document.body.appendChild(h('div', { class: 'tip', role: 'tooltip' }));
   clear(tipEl);
+  // a tooltip is a snapshot: whatever it builds must not join (and pile up in) the open window's live list
+  const keep = resetLive();
   const c = typeof t === 'function' ? t() : t;
+  setLive(keep);
   tipEl.appendChild(c instanceof Node ? c : document.createTextNode(c));
   tipEl.style.display = 'block';
   const r = el.getBoundingClientRect();

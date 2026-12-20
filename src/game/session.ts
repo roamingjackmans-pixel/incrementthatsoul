@@ -38,7 +38,23 @@ interface Full {
   r: Run;
   world: boolean;
 }
+/** host -> one guest: you can't come in (why) */
+interface Bye {
+  t: 'bye';
+  why: string;
+}
+/** host -> guests: the host is crossing into a new universe; a new world follows */
+interface Crossing {
+  t: 'crossing';
+}
 type GuestMsg = { t: 'hello'; name: string; look: number } | { t: 'in'; i: [number, number, number, number, number, number, number, number] } | { t: 'it'; it: Intent };
+
+/** intent fields that must be text; every other field must be a finite number */
+const TEXT = new Set(['t', 'id', 'key', 'slot', 'k']);
+function sane(it: Record<string, unknown>): boolean {
+  for (const k in it) if (TEXT.has(k) ? typeof it[k] !== 'string' : !Number.isFinite(it[k])) return false;
+  return true;
+}
 
 const r2 = (v: number): number => Math.round(v * 100) / 100;
 
@@ -57,6 +73,8 @@ export class Session {
   closed = '';
   /** guest: the first full copy has arrived */
   ready = true;
+  /** guest: the host is between universes */
+  crossing = false;
   onGuestsChanged?: () => void;
 
   private acc = 0;
@@ -127,8 +145,8 @@ export class Session {
     s.mode = 'guest';
     s.link = link;
     s.ready = false;
-    link.onHostMsg = (m) => s.fromHost(m as Dyn | Full);
-    link.onSignal = (_from, m) => s.fromHost(m as Dyn | Full);
+    link.onHostMsg = (m) => s.fromHost(m as Dyn | Full | Crossing);
+    link.onSignal = (_from, m) => s.fromHost(m as Dyn | Full | Bye);
     link.onHostAway = (away) => (s.hostAway = away);
     link.onClosed = (why) => (s.closed = why || 'The host closed the game.');
     link.sendHost({ t: 'hello', name, look } satisfies GuestMsg);
@@ -144,6 +162,8 @@ export class Session {
 
   intent(it: Intent): void {
     if (this.mode === 'guest') {
+      // nothing is sent before the world arrives (the host would apply it to a body we can't see yet)
+      if (!this.ready) return;
       const p = this.player;
       if (it.t === 'dodge' && p) startRoll(p, it.x, it.y);
       this.link?.sendHost({ t: 'it', it } satisfies GuestMsg);
@@ -173,8 +193,8 @@ export class Session {
     while (this.acc >= DT && n < max) {
       this.acc -= DT;
       n++;
-      const fx = step(this.run, this.inputs, this.intents, DT);
-      this.intents.length = 0;
+      // taken off the queue first: an action that makes the rules throw is dropped, not retried every frame
+      const fx = step(this.run, this.inputs, this.intents.splice(0), DT);
       for (const f of fx) out.push(f);
     }
     if (this.acc >= DT) {
@@ -193,7 +213,10 @@ export class Session {
     if (!msg || typeof msg !== 'object' || !this.link) return;
     if (msg.t === 'hello') {
       const count = Object.values(this.run.players).filter((p) => p.on).length;
-      if (!this.run.players[from] && count >= B.net.maxPlayers) return;
+      if (!this.run.players[from] && count >= B.net.maxPlayers) {
+        this.link.sendTo(from, { t: 'bye', why: 'That world is full.' } satisfies Bye);
+        return;
+      }
       addPlayer(this.run, from, String(msg.name ?? 'Friend').slice(0, 16) || 'Friend', Number(msg.look) | 0);
       this.link.sendTo(from, this.full(true));
       this.onGuestsChanged?.();
@@ -202,12 +225,12 @@ export class Session {
     const p = this.run.players[from];
     if (!p || !p.on) return;
     if (msg.t === 'in' && Array.isArray(msg.i)) {
-      const i = msg.i.map((v) => (Number.isFinite(v) ? Number(v) : 0));
+      const i = Array.from({ length: 8 }, (_, k) => (Number.isFinite(msg.i[k]) ? Number(msg.i[k]) : 0));
       const cl = (v: number): number => Math.max(-1, Math.min(1, v));
       this.inputs[from] = { mx: cl(i[0]!), my: cl(i[1]!), ax: cl(i[2]!), ay: cl(i[3]!), atk: !!i[4], sprint: !!i[5], px: i[6]!, py: i[7]! };
       this.inputAt[from] = this.now;
     } else if (msg.t === 'it' && msg.it && typeof msg.it === 'object' && typeof msg.it.t === 'string') {
-      if (msg.it.t === 'debug') return;
+      if (msg.it.t === 'debug' || !sane(msg.it as unknown as Record<string, unknown>)) return;
       this.intents.push([from, msg.it]);
     }
   }
@@ -252,14 +275,31 @@ export class Session {
 
   // ---------------------------------------------------------------- guest side
 
-  private fromHost(m: Dyn | Full): void {
+  private fromHost(m: Dyn | Full | Bye | Crossing): void {
     if (!m || typeof m !== 'object') return;
+    if (m.t === 'bye') {
+      this.closed = String(m.why || 'The host could not let you in.');
+      return;
+    }
+    if (m.t === 'crossing') {
+      this.crossing = true;
+      return;
+    }
     if (m.t === 'full') {
       const old = this.run;
       const mine = old.players[this.me];
       const run = m.r;
-      run.enemies = old.enemies ?? [];
-      run.shots = old.shots ?? [];
+      // a new universe (the host fled and brought us along): wait for its world, and keep nothing of the old one
+      const fresh = run.seed !== old.seed;
+      if (fresh && !m.world) return;
+      if (fresh) {
+        this.lastN = -1;
+        this.eTarget.clear();
+        this.pTarget.clear();
+        this.crossing = false;
+      }
+      run.enemies = fresh ? [] : (old.enemies ?? []);
+      run.shots = fresh ? [] : (old.shots ?? []);
       if (!m.world) {
         const used = run.world.used;
         run.world = old.world;

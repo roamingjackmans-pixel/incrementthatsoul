@@ -30,7 +30,14 @@ const title: PanelFn = (ui, app) => {
   const run = p.run;
   const tip = TIPS[Math.floor(Math.random() * TIPS.length)] ?? '';
   const menu = h('div', { class: 'menu' });
-  if (run) menu.appendChild(h('button', { class: 'go', 'data-first': '1', click: () => app.resume() }, 'Continue', h('div', { class: 'dim', style: 'font-size:.75rem;font-weight:400', text: `${UNIVERSE_NAMES[Math.min(UNIVERSE_NAMES.length - 1, run.universe - 1)]} · ${DIFFS[run.diff]?.name} · ${fmtTime(run.t)}` })));
+  if (run) menu.appendChild(h('button', { class: 'go', 'data-first': '1', click: (e) => {
+    const b = e.currentTarget as HTMLButtonElement;
+    if (!app.sync.settled && app.sync.signedIn) {
+      b.disabled = true;
+      b.firstChild!.textContent = 'Checking your cloud save…';
+    }
+    void app.resume();
+  } }, 'Continue', h('div', { class: 'dim', style: 'font-size:.75rem;font-weight:400', text: `${UNIVERSE_NAMES[Math.min(UNIVERSE_NAMES.length - 1, run.universe - 1)]} · ${DIFFS[run.diff]?.name} · ${fmtTime(run.t)}` })));
   else if (p.universes > 0) menu.appendChild(h('button', { class: 'go', 'data-first': '1', text: `Enter universe ${p.universes + 1}`, click: () => ui.open('ascend') }));
   else menu.appendChild(h('button', { class: 'go', 'data-first': '1', text: 'New game', click: () => ui.open('newgame') }));
   menu.append(
@@ -206,6 +213,8 @@ const coop: PanelFn = (ui, app) => {
   const msg = h('div', { class: 'bad', style: 'min-height:1.3em' });
   const say = (e: unknown): void => {
     msg.textContent = e instanceof Error ? e.message : String(e);
+    // the window may be gone by now (opening my world closes it)
+    if (!msg.isConnected) ui.toast(msg.textContent, true);
   };
   const col = h('div', { class: 'col' });
   if (s?.mode === 'host' && link.code) {
@@ -257,7 +266,11 @@ const coop: PanelFn = (ui, app) => {
   Api.friends().then(show, (e) => {
     list.replaceChildren(h('div', { class: 'bad', text: e instanceof Error ? e.message : 'Could not load friends.' }));
   });
-  app.onFriends = () => void Api.friends().then(show, () => {});
+  app.onFriends = () => {
+    // only while this window shows the list
+    if (!list.isConnected) app.onFriends = null;
+    else void Api.friends().then(show, () => {});
+  };
   col.appendChild(h('button', { text: 'Back', 'data-back': '1', click: back }));
   return win(ui, 'Play with friends', 'narrow', [col], { noClose: !app.session });
 };
@@ -270,7 +283,7 @@ const invite: PanelFn = (ui, app, arg) => {
     app.session && app.session.mode !== 'guest' ? h('p', { class: 'dim', text: 'Your own world is saved first and waits for you.' }) : null,
     h('div', { class: 'row' }, h('button', { class: 'go', 'data-first': '1', text: 'Join them', click: () => {
       app.joinCoop(inv.code).catch((e) => ui.toast(e instanceof Error ? e.message : 'Could not join.', true));
-    } }), h('button', { text: 'Not now', click: () => ui.close() })))]);
+    } }), h('button', { text: 'Not now', click: () => ui.back() })))]);
 };
 
 // ------------------------------------------------------------------ leaving a universe, and the Echo tree
@@ -357,7 +370,9 @@ const winPanel: PanelFn = (ui, app) => {
         ...([['Difficulty', DIFFS[run.diff]?.name ?? ''], ['Universes travelled', String(run.universe)], ['Time played', fmtTime(p.totals.sec)], ['Souls freed here', fmt(run.earned)], ['Children lit home', String(run.spirits)], ['Villagers freed', String(run.freed)],
           ['Achievements', `${Object.keys(p.ach).length} / ${ACHIEVEMENTS.length}`]] as const).flatMap(([k, v]) => [h('span', { class: 'dim', text: k }), h('b', { text: v })])),
       h('p', { class: 'dim center', text: 'There are two other ways to end him, nine other difficulties, and a Clean Stone that will never run dry.' }),
-      h('div', { class: 'row center' }, h('button', { class: 'go', 'data-first': '1', text: 'Stay in this world', click: () => ui.close() }), h('button', { text: 'Leave for a new universe', click: () => ui.open('rift', { how: 'win' }) }))),
+      h('div', { class: 'row center' }, h('button', { class: 'go', 'data-first': '1', text: 'Stay in this world', click: () => ui.close() }),
+        // only the host can leave the universe
+        app.session?.mode === 'guest' ? null : h('button', { text: 'Leave for a new universe', click: () => ui.open('rift', { how: 'win' }) }))),
   ], { noClose: true });
 };
 

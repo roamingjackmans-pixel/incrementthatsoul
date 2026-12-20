@@ -989,6 +989,7 @@ function director(run: Run, fx: Fx[]): void {
 // ------------------------------------------------------------------ intents
 
 function usePoi(run: Run, p: PlayerState, full: string, fx: Fx[]): void {
+  if (typeof full !== 'string') return;
   const [pk, what] = full.split('#');
   const poi = poiByKey(run.world.seed, pk ?? '');
   if (!poi || dist(p.x, p.y, poi.x + 0.5, poi.y + 0.5) > 9) return;

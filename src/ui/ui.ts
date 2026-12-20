@@ -40,6 +40,9 @@ export class UI {
   state: Record<string, unknown> = {};
   private lives: (() => void)[] = [];
   private hudLives: (() => void)[] = [];
+  private barLives: (() => void)[] = [];
+  /** the world and player the open window was built from (a guest's are replaced with every copy from the host) */
+  private built: [unknown, unknown] = [null, null];
   private acc = 0;
   private mapAcc = 0;
   private toasts: HTMLElement;
@@ -63,6 +66,8 @@ export class UI {
   // ---------------------------------------------------------------- windows
 
   open(name: PanelName, arg: unknown = null): void {
+    // the in-world windows need a world and a body in it (not yet, for a guest still waiting for the host)
+    if (name in PANELS && name !== 'feats' && !(this.app.run && this.app.me)) return;
     hideTip();
     this.panel = name;
     this.arg = arg;
@@ -125,6 +130,7 @@ export class UI {
     this.lives = resetLive();
     setLive(keep);
     this.sig = this.signature();
+    this.built = [this.app.run, this.app.me];
   }
 
   /** when this changes, the open window is rebuilt (something was bought, crafted, placed...) */
@@ -397,7 +403,7 @@ export class UI {
     const net = this.hud.appendChild(h('div', { id: 'h-net', class: 'box' }));
     L(() => {
       const s = app.session;
-      const t = !s ? '' : s.closed ? s.closed : !s.ready ? 'Stepping into your friend’s world…' : s.hostAway ? 'The host’s connection dropped. Waiting for them to come back…' : app.me && app.me.dead > 0 ? `You fell. Waking in ${Math.ceil(app.me.dead)}…` : '';
+      const t = !s ? '' : s.closed ? s.closed : !s.ready ? 'Stepping into your friend’s world…' : s.crossing ? 'Your host is crossing into a new universe. You will follow…' : s.hostAway ? 'The host’s connection dropped. Waiting for them to come back…' : app.me && app.me.dead > 0 ? `You fell. Waking in ${Math.ceil(app.me.dead)}…` : '';
       if (net.textContent !== t) net.textContent = t;
       net.style.display = t ? '' : 'none';
     });
@@ -428,30 +434,39 @@ export class UI {
   frame(dt: number, time: number): void {
     const app = this.app;
     const playing = !!app.run && !!app.session;
-    this.hud.style.display = playing && !MENUS_SOLID.has(this.panel) ? '' : 'none';
-    if (!playing) {
+    // a guest still waiting for the host's world sees the HUD too, for the "stepping in" line
+    this.hud.style.display = app.session && !MENUS_SOLID.has(this.panel) ? '' : 'none';
+    if (!app.session) {
       if (this.bbar) {
         this.bbar.remove();
         this.bbar = null;
+        this.barLives = [];
       }
     } else runLive(this.hudLives);
     this.acc += dt;
     if (this.acc >= 0.2) {
       this.acc = 0;
       if (this.panel) {
-        if (this.signature() !== this.sig) this.refresh();
+        const stale = this.panel in PANELS && (app.run !== this.built[0] || app.me !== this.built[1]);
+        if (stale && !(app.run && app.me)) this.back();
+        else if (stale || this.signature() !== this.sig) this.refresh();
         else runLive(this.lives);
       }
       // the build bar shows while build mode is on
       if (playing && app.build && !this.panel) {
         if (!this.bbar || this.bbar.dataset.sig !== app.buildSig()) {
           this.bbar?.remove();
+          // the bar's cost chips keep themselves fresh on their own list
+          const keep = resetLive();
           this.bbar = this.root.appendChild(buildBar(this, app));
+          this.barLives = resetLive();
+          setLive(keep);
           this.bbar.dataset.sig = app.buildSig();
-        }
+        } else runLive(this.barLives);
       } else if (this.bbar) {
         this.bbar.remove();
         this.bbar = null;
+        this.barLives = [];
       }
     }
     this.mapAcc += dt;

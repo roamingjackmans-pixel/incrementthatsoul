@@ -123,10 +123,12 @@ export class CutscenePlayer {
   private queue: [string, () => void][] = [];
   private armed = 0;
   onSfx: (name: string) => void = () => {};
+  /** after a scene ends and the next one queued (if any) has started */
+  onEnd: () => void = () => {};
 
   constructor(private parent: HTMLElement) {
     window.addEventListener('keydown', (e) => {
-      if (!this.el || e.repeat) return;
+      if (!this.el || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
       e.stopPropagation();
       e.preventDefault();
       if (e.code === 'Escape') this.finish();
@@ -204,6 +206,7 @@ export class CutscenePlayer {
     d?.();
     const q = this.queue.shift();
     if (q) this.play(q[0], heroLook, q[1]);
+    this.onEnd();
   }
 
   frame(dt: number): void {
