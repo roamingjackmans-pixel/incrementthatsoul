@@ -10,9 +10,9 @@
 import { addPlayer, newRun } from '../../src/core/ascend';
 import { equip, rollItem } from '../../src/core/craft';
 import { playerStats } from '../../src/core/mods';
-import { partyScale, spawnEnemy, step } from '../../src/core/sim';
+import { miniOf, partyScale, spawnEnemy, step } from '../../src/core/sim';
 import type { Enemy, Input, Intent, PlayerState, Run } from '../../src/core/types';
-import { fixedPois } from '../../src/core/world';
+import { C, blocked, fixedPois } from '../../src/core/world';
 import { B } from '../../src/data/balance';
 import { BIOMES } from '../../src/data/biomes';
 import { ENEMY } from '../../src/data/enemies';
@@ -27,6 +27,8 @@ export interface FightResult {
   n: number;
   diff: number;
   seed: number;
+  /** the tier of gear they wore */
+  gear?: number;
   won: boolean;
   /** seconds until the boss fell (or the limit) */
   t: number;
@@ -136,7 +138,7 @@ function think(run: Run, p: PlayerState, bot: Bot, lair: [number, number], seat:
   if (roll && p.roll <= 0 && p.st >= B.player.rollCost) intents.push([p.id, { t: 'dodge', x: roll[0], y: roll[1] }]);
   if (p.hp < st.maxHp * 0.4 && p.pcd <= 0) intents.push([p.id, { t: 'potion' }]);
   // like people, they go for the boss once it is in sight, and only swat what is right on top of them
-  const boss = run.enemies.find((e) => e.boss && e.hp > 0 && !ENEMY[e.k]!.npc);
+  const boss = run.enemies.find((e) => (e.boss || ENEMY[e.k]!.mini) && e.hp > 0 && !ENEMY[e.k]!.npc);
   if (boss && target && target !== boss && td > 2.2) {
     const bd = dist(p.x, p.y, boss.x, boss.y);
     if (bd < 16) {
@@ -181,31 +183,67 @@ function think(run: Run, p: PlayerState, bot: Bot, lair: [number, number], seat:
 
 /** play one lair fight: `n` players on difficulty `diff` against land `land`'s boss, its escort, and whatever the
  *  director sends while they fight */
-export function fightLair(o: { land: number; n: number; diff: number; seed: number; limit?: number; weapons?: WeaponKind[] }): FightResult {
+export function fightLair(o: { land: number; n: number; diff: number; seed: number; limit?: number; weapons?: WeaponKind[]; gear?: number; den?: boolean }): FightResult {
   const limit = o.limit ?? 600;
   const b = o.land;
   const run = newRun({ seed: o.seed, universe: 1, diff: o.diff, echo: {}, achN: 0, hostId: 'me', name: 'P0', look: 0 });
   for (let i = 1; i < o.n; i++) addPlayer(run, `p${i}`, `P${i}`, i);
   for (let i = 0; i < b; i++) run.bosses[BIOMES[i]!.boss] = 1;
-  // the era: gear of the tier this land's ore smelts to, and four of this land's draughts per player
+  // the era: this land's gear (made with the last boss's core), and four of this land's draughts per player
   const ids = Object.keys(run.players);
-  ids.forEach((id, i) => gearUp(run, run.players[id]!, Math.min(7, b + 1), o.weapons?.[i % o.weapons.length] ?? (o.n === 1 ? 'sword' : SEATS[i % SEATS.length]!)));
+  const tier = Math.max(0, Math.min(7, o.gear ?? b));
+  ids.forEach((id, i) => gearUp(run, run.players[id]!, tier, o.weapons?.[i % o.weapons.length] ?? (o.n === 1 ? 'sword' : SEATS[i % SEATS.length]!)));
   for (const id of ids) run.players[id]!.mats[`potion${b}`] = 4;
-  const poi = fixedPois(run.world.seed).find((p) => p.key === `lair${b}`)!;
+  const poi = fixedPois(run.world.seed).find((p) => p.key === (o.den ? `den${b}_0` : `lair${b}`))!;
   const lair: [number, number] = [poi.x + 0.5, poi.y + 0.5];
+  // they arrive from home: 9 tiles out, on the side toward the Soulstone if the way in is clear, else the nearest side
+  // that is (the bots walk straight at what they fight)
+  step(run, {}, [], DT);
+  const clear = (a: number): boolean => {
+    for (let r = 0; r <= 10; r += 0.3)
+      for (const w of [-0.5, 0, 0.5]) {
+        const x = lair[0] + Math.cos(a) * r - Math.sin(a) * w;
+        const y = lair[1] + Math.sin(a) * r + Math.cos(a) * w;
+        if (blocked(run.world, Math.floor(x), Math.floor(y), run.t)) return false;
+      }
+    return true;
+  };
+  const home = Math.atan2(C - lair[1], C - lair[0]);
+  let ang = home;
+  for (let k = 0; k < 24; k++) {
+    const a = home + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * (Math.PI / 12);
+    if (clear(a)) {
+      ang = a;
+      break;
+    }
+  }
+  const hx = Math.cos(ang);
+  const hy = Math.sin(ang);
+  const hd = 1;
   ids.forEach((id, i) => {
     const p = run.players[id]!;
-    p.x = lair[0] + 9 + i * 0.8;
-    p.y = lair[1] + 2;
+    p.x = lair[0] + (hx / hd) * 9 + (-hy / hd) * (i - 1.5) * 0.8;
+    p.y = lair[1] + (hy / hd) * 9 + (hx / hd) * (i - 1.5) * 0.8;
     p.hp = playerStats(run, p).maxHp;
   });
+  // wake the boss at its altar with three of its land's sigils (a den's mini-boss is simply at home)
+  const p0 = run.players.me!;
+  if (!o.den) {
+  p0.mats[`sigil${b}`] = B.mini.summon;
+  const back = [p0.x, p0.y];
+  p0.x = lair[0] + 3;
+  p0.y = lair[1];
+  step(run, {}, [['me', { t: 'poi', key: `lair${b}#altar` }]], DT);
+  [p0.x, p0.y] = back as [number, number];
+  }
   // the boss's escort: a few of its land's creatures, more for a bigger party
   step(run, {}, [], DT);
   const esc = Math.round(4 * partyScale(run).spawn);
   const spawns = BIOMES[b]!.spawns.filter((s) => !s[2]);
   for (let i = 0; i < esc; i++) spawnEnemy(run, spawns[i % spawns.length]![0], lair[0] + Math.cos(i * 1.9) * 3, lair[1] + Math.sin(i * 1.9) * 3, b);
   const bots: Bot[] = ids.map(() => ({ seen: new Map(), back: 0, wasDead: false }));
-  const bossId = BIOMES[b]!.boss;
+  const bossId = o.den ? miniOf(b)! : BIOMES[b]!.boss;
+  const won = (): boolean => (o.den ? (run.flags[`den_${poi.key}`] ?? -1) > 0 : !!run.bosses[bossId]);
   let deaths = 0;
   let wipes = 0;
   let allDown = false;
@@ -226,21 +264,23 @@ export function fightLair(o: { land: number; n: number; diff: number; seed: numb
     allDown = down;
     const boss = run.enemies.find((e) => e.k === bossId);
     if (boss) left = boss.hp / boss.mhp;
-    if (run.bosses[bossId]) return { land: b, n: o.n, diff: o.diff, seed: o.seed, won: true, t: Math.round(run.t), deaths, wipes, left: 0 };
+    if (won()) return { land: b, n: o.n, diff: o.diff, seed: o.seed, gear: tier, won: true, t: Math.round(run.t), deaths, wipes, left: 0 };
   }
-  return { land: b, n: o.n, diff: o.diff, seed: o.seed, won: false, t: Math.round(run.t), deaths, wipes, left: Math.round(left * 100) / 100 };
+  return { land: b, n: o.n, diff: o.diff, seed: o.seed, gear: tier, won: false, t: Math.round(run.t), deaths, wipes, left: Math.round(left * 100) / 100 };
 }
 
 /** the check for one land, over two seeds: one player on Normal, four on Impossible, and (for the record, not
  *  asserted) four on Normal and one on Impossible */
-export function partyCheck(land: number): { solo: FightResult[]; four: FightResult[]; imp4: FightResult[]; info: FightResult[] } {
+export function partyCheck(land: number): { solo: FightResult[]; four: FightResult[]; imp4: FightResult[]; info: FightResult[]; under: FightResult[] } {
   const seeds = [1, 2];
   const solo = seeds.map((seed) => fightLair({ land, n: 1, diff: 4, seed }));
   const four = seeds.map((seed) => fightLair({ land, n: 4, diff: 4, seed }));
   const imp4 = seeds.map((seed) => fightLair({ land, n: 4, diff: 9, seed }));
   const info = seeds.map((seed) => fightLair({ land, n: 1, diff: 9, seed }));
+  // levels: one player on Normal still wearing the last land's gear (about ten levels under the boss)
+  const under = land > 0 ? seeds.map((seed) => fightLair({ land, n: 1, diff: 4, seed, gear: land - 1 })) : [];
   const line = (r: FightResult): string =>
-    `land ${r.land} seed ${r.seed}: ${r.n} player${r.n > 1 ? 's' : ''} on ${r.diff === 9 ? 'Impossible' : 'Normal'}: ${r.won ? `won in ${r.t} s` : `lost (boss at ${Math.round(r.left * 100)}% after ${r.t} s)`}, ${r.deaths} deaths, ${r.wipes} wipes`;
-  console.log([...solo, ...four, ...imp4, ...info].map(line).join('\n'));
-  return { solo, four, imp4, info };
+    `land ${r.land} seed ${r.seed}: ${r.n} player${r.n > 1 ? 's' : ''} on ${r.diff === 9 ? 'Impossible' : 'Normal'}${r.gear !== undefined && r.gear < r.land ? ' in the last land\'s gear' : ''}: ${r.won ? `won in ${r.t} s` : `lost (boss at ${Math.round(r.left * 100)}% after ${r.t} s)`}, ${r.deaths} deaths, ${r.wipes} wipes`;
+  console.log([...solo, ...four, ...imp4, ...info, ...under].map(line).join('\n'));
+  return { solo, four, imp4, info, under };
 }

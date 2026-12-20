@@ -14,7 +14,8 @@ import { craft, qualityCap, recipeCost, recipeSouls, reroll, rerollCost, temper,
 import { buyGen, buyPath, buyUpgrade, choosePact, genCost, pactReady, pathCost, sps, strikePower, upCost, upgradeUnlocked, addSouls } from '../../src/core/economy';
 import { itemPower, modsOf, pathRank, playerStats, teamGear } from '../../src/core/mods';
 import { heldWeapon } from '../../src/core/pack';
-import { cannonNeed, enemyDmg, enemyHp, enemySouls } from '../../src/core/sim';
+import { cannonNeed, enemyDmg, enemyHp, enemySouls, miniOf } from '../../src/core/sim';
+import { enemyLevel, gapMul, playerLevel } from '../../src/core/level';
 import type { Enemy, Item, PlayerState, Profile, Run, Slot } from '../../src/core/types';
 import { C, key } from '../../src/core/world';
 import { B } from '../../src/data/balance';
@@ -155,6 +156,9 @@ function taken(run: Run, p: PlayerState, raw: number): number {
   return raw * (1 - st.armor / (st.armor + 6 * raw));
 }
 
+/** seconds of play a mini-boss kill takes (finding its den, the fight, the way back) */
+const MINI_EVERY = 240;
+
 const lvlOf = (run: Run, b: number): number => b + (run.universe - 1) * B.enemy.perUniverse;
 
 /** how a land's ordinary creatures measure up: seconds to kill one, share of health one hit takes, souls each */
@@ -164,10 +168,25 @@ function landFight(run: Run, p: PlayerState, b: number): { ttk: number; hit: num
   const lvl = lvlOf(run, b);
   const hp = enemyHp(run, { ...def, hp: L.hp }, lvl, '', b);
   const e = fakeEnemy(L.id, lvl);
-  const raw = enemyDmg(run, e, { k: 'melee', cd: 1, range: 1, wind: 0.5, rec: 0.3, r: 1, dm: 1 }) * (L.dmg / def.dmg);
+  const g = gap(run, p, e);
+  const raw = enemyDmg(run, e, { k: 'melee', cd: 1, range: 1, wind: 0.5, rec: 0.3, r: 1, dm: 1 }) * (L.dmg / def.dmg) * g.take;
   const souls = enemySouls(run, e) * (L.souls / def.souls);
   const st = playerStats(run, p);
-  return { ttk: hp / dpsOf(run, p), hit: taken(run, p, raw) / st.maxHp, souls };
+  return { ttk: hp / (dpsOf(run, p) * g.deal), hit: taken(run, p, raw) / st.maxHp, souls };
+}
+
+/** levels: what the gap between the bot and an enemy does to both sides (B.level) */
+const gap = (run: Run, p: PlayerState, e: Enemy): { deal: number; take: number } => gapMul(enemyLevel(run, e) - playerLevel(run, p));
+
+/** a land's mini-boss in its den */
+function miniFight(run: Run, p: PlayerState, b: number): { ttk: number; hit: number } {
+  const id = miniOf(b)!;
+  const def = ENEMY[id]!;
+  const lvl = lvlOf(run, b);
+  const e = fakeEnemy(id, lvl);
+  const g = gap(run, p, e);
+  const raw = enemyDmg(run, e, { k: 'slam', cd: 1, range: 1, wind: 1, rec: 0.6, r: 2, dm: 1.4 }) * g.take;
+  return { ttk: enemyHp(run, def, lvl, '', b) / (dpsOf(run, p) * g.deal), hit: taken(run, p, raw) / playerStats(run, p).maxHp };
 }
 
 function bossFight(run: Run, p: PlayerState, b: number): { ttk: number; hit: number; souls: number } {
@@ -176,18 +195,20 @@ function bossFight(run: Run, p: PlayerState, b: number): { ttk: number; hit: num
   const lvl = lvlOf(run, b);
   const hp = enemyHp(run, def, lvl, '', b);
   const e = { ...fakeEnemy(id, lvl), boss: 1 as const };
-  const raw = enemyDmg(run, e, { k: 'slam', cd: 1, range: 1, wind: 1, rec: 0.6, r: 2, dm: 1.4 });
+  const g = gap(run, p, e);
+  const raw = enemyDmg(run, e, { k: 'slam', cd: 1, range: 1, wind: 1, rec: 0.6, r: 2, dm: 1.4 }) * g.take;
   const st = playerStats(run, p);
-  return { ttk: hp / dpsOf(run, p), hit: taken(run, p, raw) / st.maxHp, souls: enemySouls(run, e) };
+  return { ttk: hp / (dpsOf(run, p) * g.deal), hit: taken(run, p, raw) / st.maxHp, souls: enemySouls(run, e) };
 }
 
 /** the King once he can be hurt: seconds to slay him and the share of health one of his slams takes */
 export function kingFight(run: Run, p: PlayerState): { ttk: number; hit: number } {
   const d = DIFFS[run.diff] ?? DIFFS[4]!;
   const hp = B.king.hp * d.hp;
-  const raw = B.king.dmg * d.dmg * 1.2;
+  const g = gap(run, p, fakeEnemy('king', 0));
+  const raw = B.king.dmg * d.dmg * 1.2 * g.take;
   const st = playerStats(run, p);
-  return { ttk: hp / dpsOf(run, p), hit: taken(run, p, raw) / st.maxHp };
+  return { ttk: hp / (dpsOf(run, p) * g.deal), hit: taken(run, p, raw) / st.maxHp };
 }
 
 /** the land the bot farms (highest whose creatures die in 5 s and take under a third of its health a hit) */
@@ -290,7 +311,8 @@ function gearTierCap(run: Run): number {
     if (!run.bosses[b.boss]) break;
     n++;
   }
-  return Math.min(7, n + 1);
+  // a land's gear needs the core of the boss before it: tier n after n bosses, and Soulforged once all six are down
+  return n >= 6 ? 7 : n;
 }
 
 /** what the bot wears in a slot (its weapon is the one in hand on the hand bar) */
@@ -498,6 +520,8 @@ function universe(c: Ctx, caps: { maxH: number }, res: CampaignResult, startH: n
   const fx: never[] = [];
   const cross: Record<string, number> = {};
   const price: (number[] | null)[] = [null, null, null, null, null, null];
+  const sigils: number[] = [];
+  let lastMini = -MINI_EVERY;
   let nextX = 10;
   while (true) {
     run.t += DT;
@@ -526,8 +550,20 @@ function universe(c: Ctx, caps: { maxH: number }, res: CampaignResult, startH: n
       const id = BIOMES[b]!.boss;
       if (run.bosses[id]) continue;
       if (b > 0 && !run.bosses[BIOMES[b - 1]!.boss]) break;
+      // three of the land's mini-bosses first (one every few minutes once the bot can beat one), for the sigils that
+      // summon its boss
+      if ((sigils[b] ?? 0) < B.mini.summon) {
+        const mf = miniFight(run, p, b);
+        if (mf.ttk <= 60 && mf.hit <= 0.35 && run.t - lastMini >= MINI_EVERY) {
+          lastMini = run.t;
+          sigils[b] = (sigils[b] ?? 0) + 1;
+          profile.life.miniKills = (profile.life.miniKills ?? 0) + 1;
+        }
+        break;
+      }
       const f = bossFight(run, p, b);
       if (f.ttk <= 90 && f.hit <= 0.35 && run.t > 1800 * (b + 1)) {
+        sigils[b] = 0;
         run.bosses[id] = 1;
         addSouls(run, f.souls * m.killSouls * m.soulAll, false);
         profile.life.bossKills = (profile.life.bossKills ?? 0) + 1;

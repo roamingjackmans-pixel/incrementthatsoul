@@ -11,7 +11,7 @@ export const CH = 32;
 
 /** object kinds on a tile */
 export const O = {
-  none: 0, tree: 1, rock: 2, ore: 3, bush: 4, ruin: 5, chest: 6, note: 7, grave: 8, swing: 9, shrine: 10, altar: 11, spirit: 12, hut: 13, block: 14, well: 15, bones: 16, crate: 17, omen: 18,
+  none: 0, tree: 1, rock: 2, ore: 3, bush: 4, ruin: 5, chest: 6, note: 7, grave: 8, swing: 9, shrine: 10, altar: 11, spirit: 12, hut: 13, block: 14, well: 15, bones: 16, crate: 17, omen: 18, den: 19,
 } as const;
 /** kinds that stop movement */
 const SOLID = new Set<number>([O.tree, O.rock, O.ore, O.ruin, O.chest, O.grave, O.swing, O.shrine, O.hut, O.block, O.well, O.crate, O.omen]);
@@ -76,7 +76,7 @@ export function waterAt(seed: number, x: number, y: number, biome: number): bool
 
 export interface Poi {
   key: string;
-  t: 'lair' | 'shrine' | 'village' | 'camp' | 'ruin' | 'graves' | 'grove' | 'vein' | 'omen';
+  t: 'lair' | 'shrine' | 'village' | 'camp' | 'ruin' | 'graves' | 'grove' | 'vein' | 'omen' | 'den';
   x: number;
   y: number;
   b: number;
@@ -135,6 +135,13 @@ function makeFixed(seed: number): Poi[] {
       const [ox, oy] = at(0.5, off);
       out.push({ key: `omen${b}_${i}`, t: 'omen', x: ox, y: oy, b });
     }
+    // three or four mini-boss dens (the first close to the land's inner edge)
+    const dens: [number, number][] = [[0.3, 0.6], [0.55, 1.7], [0.45, 2.75]];
+    if (hash2(seed + 23, b, 9) < 0.5) dens.push([0.65, 4.9]);
+    dens.forEach(([frac, off], i) => {
+      const [dx, dy] = at(frac, off);
+      out.push({ key: `den${b}_${i}`, t: 'den', x: dx, y: dy, b });
+    });
     const offs = b === 0 ? [3.9, 5.2] : [4.4];
     for (const o of offs) {
       const [vx, vy] = at(b === 0 ? 0.5 : 0.35, o);
@@ -178,6 +185,10 @@ export function poisNear(seed: number, x: number, y: number, r: number): Poi[] {
   const d1 = Math.floor((y + r) / CELL);
   for (let cy = d0; cy <= d1; cy++) for (let cx = c0; cx <= c1; cx++) for (const p of cellPois(seed, cx, cy)) if (Math.abs(p.x - x) <= r && Math.abs(p.y - y) <= r) out.push(p);
   return out;
+}
+/** the mini-boss dens (three or four per land), for the map */
+export function denPois(seed: number): Poi[] {
+  return fixedPois(seed).filter((p) => p.t === 'den');
 }
 /** the Omen Stones (two per land), for the map */
 export function omenPois(seed: number): Poi[] {
@@ -240,6 +251,12 @@ function stamp(seed: number, ch: Chunk, cx: number, cy: number, p: Poi): void {
     case 'omen':
       clear(3);
       set(p.x, p.y, O.omen, p.b);
+      break;
+    case 'den':
+      // a trampled clearing ringed by bones and boulders; the burrow in the middle
+      clear(6);
+      for (let i = 0; i < 9; i++) set(Math.round(p.x + Math.cos(i * 0.698) * 5), Math.round(p.y + Math.sin(i * 0.698) * 5), i % 3 === 0 ? O.ruin : O.bones, i);
+      set(p.x, p.y, O.den, p.b);
       break;
     case 'camp':
       clear(5);

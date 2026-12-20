@@ -106,6 +106,11 @@ const HERB = ['Sunberry', 'Whisper Cap', 'Sorrow Lotus', 'Snowbloom', 'Ashcap', 
 const DROPA = ['Slime Gel', 'Wolf Fang', 'Bog Ooze', 'Frost Pelt', 'Cinder Scale', 'Dread Essence'];
 const DROPB = ['Soft Hide', 'Spider Silk', 'Old Bone', 'Ice Shard', 'Ember Core', 'Soul Ash'];
 const TROPHY = ['Bramble Crown', "Weaver's Eye", 'Drowned Bell', 'Frozen Heart', 'Ember Brand', 'Cradle Key'];
+/** what each land's mini-boss leaves (three of them summon the land's boss) and what each boss leaves (the next land's
+ *  gear, tools and stations need it) */
+export const SIGIL = ['Briar Heart', 'Gloom Antler', "Hag's Lantern", 'Rime Horn', 'Slag Fang', 'Shroud Seal'];
+export const CORE = ['Bramble Heartwood', 'Queen Silk', 'Bell Bronze', 'Hoarfrost Core', 'Matron Cinder', 'Cradle Ash'];
+const COREC = ['#8a6a3a', '#e6dcff', '#c9a24a', '#9fe6ff', '#ff7a1a', '#d0b0ff'];
 const WOODC = ['#b9824a', '#7a5634', '#5a4a3a', '#8a7a70', '#3a2a24', '#4a3a55'];
 const HERBC = ['#ff5a4a', '#9be0c0', '#d7c4ff', '#bfe9ff', '#ff8a3a', '#8a4cc0'];
 const DROPAC = ['#63d06a', '#f0ead8', '#6f8a5a', '#dfe9f2', '#c2513f', '#a24cf0'];
@@ -123,6 +128,8 @@ for (let t = 0; t < 6; t++) {
     { id: `dropA${t}`, name: DROPA[t]!, tier: t, kind: 'drop', c: DROPAC[t]!, c2: '#2a1d2e' },
     { id: `dropB${t}`, name: DROPB[t]!, tier: t, kind: 'drop', c: DROPBC[t]!, c2: '#2a1d2e' },
     { id: `trophy${t}`, name: TROPHY[t]!, tier: t, kind: 'trophy', c: '#ffd84a', c2: oc, desc: `Taken from the master of ${BIOMES[t]!.name}.` },
+    { id: `sigil${t}`, name: SIGIL[t]!, tier: t, kind: 'trophy', c: '#c9a6ff', c2: oc, desc: `Three of these, offered at the lair, wake the master of ${BIOMES[t]!.name}.` },
+    { id: `core${t}`, name: CORE[t]!, tier: t, kind: 'drop', c: COREC[t]!, c2: '#ffffff', desc: `Left by the master of ${BIOMES[t]!.name}. What is made for the lands beyond needs it.` },
     { id: `potion${t}`, name: `${['Minor', 'Lesser', 'Stout', 'Greater', 'Grand', 'Supreme'][t]} Healing Draught`, tier: t, kind: 'potion', c: '#ff4a6a', c2: '#ff9ab0', desc: 'Drink with Q to heal.' },
     { id: `food${t}`, name: `${HERB[t]} Stew`, tier: t, kind: 'food', c: '#c9824a', c2: HERBC[t]!, desc: 'A warm meal: more health and faster healing for 10 minutes.' },
     { id: `relic${t}`, name: `${BIOMES[t]!.name} Relic`, tier: t, kind: 'relic', c: '#bff3ff', c2: '#ffd84a', desc: 'Lights the shrine of its land.' },

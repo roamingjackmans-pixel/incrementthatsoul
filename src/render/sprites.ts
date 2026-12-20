@@ -280,6 +280,33 @@ export function omenSprite(biome: number, used: boolean): Sprite {
   }, '#1c1a24');
 }
 
+/** a mini-boss den: a dark burrow mouth in a mound of the land's earth, gnawed bones at the lip and three claw
+ *  gouges over it; the burrow glows faintly in the land's ore colour while its keeper is home (`home`) */
+export function denSprite(biome: number, home: boolean): Sprite {
+  return simple(`den:${biome}:${home ? 1 : 0}`, 34, 24, 17, 20, (p) => {
+    const pal = BIOMES[biome]!.pal;
+    // the mound
+    p.ell(17, 15, 16, 8, pal.dirtD);
+    p.ell(17, 13, 14, 7, pal.dirt);
+    p.ell(13, 10, 6, 3, pal.dirtL);
+    // the burrow mouth
+    p.ell(17, 15, 7, 5, '#120c10');
+    p.ell(17, 16, 5, 3.4, home ? tint(pal.ore, -0.6) : '#07040a');
+    if (home) {
+      p.px(15, 15, pal.oreL);
+      p.px(19, 15, pal.oreL);
+    }
+    // claw gouges above
+    for (let i = 0; i < 3; i++) p.line(11 + i * 5, 5, 13 + i * 5, 10, pal.dirtD);
+    // bones at the lip
+    p.line(5, 20, 11, 18, '#e6dcc0');
+    p.ell(5, 20, 1.2, 1.2, '#f3ead6');
+    p.line(23, 19, 29, 21, '#e6dcc0');
+    p.ell(29, 21, 1.2, 1.2, '#f3ead6');
+    p.px(14, 21, '#d7ccb0');
+  }, '#1c1a24');
+}
+
 export const altarSprite = (biome: number): Sprite =>
   simple(`altar:${biome}`, 32, 18, 16, 12, (p) => {
     const c = BIOMES[biome]!.pal.ore;
