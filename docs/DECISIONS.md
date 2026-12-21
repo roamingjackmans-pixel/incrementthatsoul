@@ -105,3 +105,5 @@ Each one is what was chosen and why. Newest at the bottom.
 **D51. The big map zooms.** Mouse wheel, +/− keys and buttons (for the gamepad), pinch and drag. Close in, it shows the real tiles like the corner map, painted a few chunks a frame and only where the fog has lifted, so zooming never stalls. Owner: "make it so i can zoom in on the map when i open the large one with M".
 
 **D52. Smaller HUD fixes.** The hint box started visible and empty when there was no hint (or hints were off), a stray oval above the hand bar; it now starts hidden. The skill, potion and roll boxes are one size (76 x 84 px) whatever their text. Owner: "what is that random oval in the lower part of the screen?" and "make cleave roll and potions all the same size box".
+
+**D53. Four mini-boss dens in every land.** Each land had three dens, and a fourth in half of the worlds; now every land has four. Worlds already being played gain their fourth den where it would have been. Owner: "every zone should have at 4 mini boss spawns".

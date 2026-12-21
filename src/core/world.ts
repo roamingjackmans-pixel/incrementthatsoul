@@ -135,9 +135,8 @@ function makeFixed(seed: number): Poi[] {
       const [ox, oy] = at(0.5, off);
       out.push({ key: `omen${b}_${i}`, t: 'omen', x: ox, y: oy, b });
     }
-    // three or four mini-boss dens (the first close to the land's inner edge)
-    const dens: [number, number][] = [[0.3, 0.6], [0.55, 1.7], [0.45, 2.75]];
-    if (hash2(seed + 23, b, 9) < 0.5) dens.push([0.65, 4.9]);
+    // four mini-boss dens (the first close to the land's inner edge)
+    const dens: [number, number][] = [[0.3, 0.6], [0.55, 1.7], [0.45, 2.75], [0.65, 4.9]];
     dens.forEach(([frac, off], i) => {
       const [dx, dy] = at(frac, off);
       out.push({ key: `den${b}_${i}`, t: 'den', x: dx, y: dy, b });
@@ -186,7 +185,7 @@ export function poisNear(seed: number, x: number, y: number, r: number): Poi[] {
   for (let cy = d0; cy <= d1; cy++) for (let cx = c0; cx <= c1; cx++) for (const p of cellPois(seed, cx, cy)) if (Math.abs(p.x - x) <= r && Math.abs(p.y - y) <= r) out.push(p);
   return out;
 }
-/** the mini-boss dens (three or four per land), for the map */
+/** the mini-boss dens (four per land), for the map */
 export function denPois(seed: number): Poi[] {
   return fixedPois(seed).filter((p) => p.t === 'den');
 }

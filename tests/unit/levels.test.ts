@@ -112,13 +112,13 @@ describe('levels', () => {
 });
 
 describe('mini-boss dens', () => {
-  it('three or four in every land, on dry ground, away from the lair, the camps and each other', () => {
+  it('four in every land, on dry ground, away from the lair, the camps and each other', () => {
     for (const seed of [1, 99, 909, 31337]) {
       const dens = denPois(seed);
       const fixed = fixedPois(seed);
       for (let b = 0; b < 6; b++) {
         const mine = dens.filter((d) => d.b === b);
-        expect(mine.length).toBeGreaterThanOrEqual(3);
+        expect(mine.length).toBeGreaterThanOrEqual(4);
         expect(mine.length).toBeLessThanOrEqual(4);
         const lair = fixed.find((q) => q.t === 'lair' && q.b === b)!;
         for (const d of mine) {

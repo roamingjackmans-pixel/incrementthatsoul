@@ -216,7 +216,7 @@ your map (M). In a shared-camp world it is marked for everyone; in an own-camps 
   income).
 
 **Mini-bosses and summoning.** Each land has a mini-boss kind (Briar Sow, Gloom Stag, Mire Hag, Rimehorn, Slag Wyrm,
-Shroud Knight) living at three or four dens (`O.den`, placed by seed on dry ground away from the lair, the camps and
+Shroud Knight) living at four dens (`O.den`, placed by seed on dry ground away from the lair, the camps and
 other places). It is home when you come near, and comes back one day (12 minutes) after it falls. Each one that falls
 gives every player within 24 tiles its land's sigil (Briar Heart, Gloom Antler, Hag's Lantern, Rime Horn, Slag Fang,
 Shroud Seal), never lost to a full backpack. A land's boss sleeps until 3 sigils are offered at its lair's altar
