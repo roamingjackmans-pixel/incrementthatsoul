@@ -12,7 +12,7 @@ import { SLOTS, type Item, type Look, type PlayerState, type Profile, type Run, 
 import { newWorld } from './world';
 
 export const PROFILE_VERSION = 4;
-export const RUN_VERSION = 3;
+export const RUN_VERSION = 4;
 
 export const DEFAULT_SETTINGS: Settings = { music: 0.5, sfx: 0.7, shake: true, motion: true, numbers: true, zoom: 0, light: true, assist: true, hints: true };
 
@@ -41,7 +41,7 @@ export function newRun(o: { seed: number; universe: number; diff: number; echo: 
       const i = p.bar.indexOf(null);
       p.bar[i] = { k: 'item', it: copy };
       if (!p.bar.some((h, j) => j < i && h?.k === 'item')) p.hand = i;
-    } else if (slot && slot !== 'weapon' && !p.eq[slot]) p.eq[slot] = copy;
+    } else if (slot && slot !== 'weapon' && slot !== 'tool' && !p.eq[slot]) p.eq[slot] = copy;
     else p.bag.push(copy);
   }
   return run;
@@ -57,8 +57,11 @@ export function addPlayer(run: Run, id: string, name: string, look: Look | numbe
   }
   const p = newPlayer(id, name, asLook(look));
   run.players[id] = p;
-  // the camp's axe and pickaxe go on the new player's hand bar
-  if (!isSplit(run)) giveTools(run, p);
+  // a starting axe and pickaxe (Tool Memory) go on the new player's hand bar
+  if (!isSplit(run)) {
+    const st = Math.min(6, modsOf(run).startTool);
+    giveTools(run, p, st, st);
+  }
   // an own-camps world: a newcomer gets a camp of their own (a Soulstone on the next free site, with the same
   // starting gifts the host's camp had) and starts beside it. Someone coming back keeps theirs.
   const camp = ensureCamp(run, id);
@@ -69,7 +72,8 @@ export function addPlayer(run: Run, id: string, name: string, look: Look | numbe
       if (m.startGen > 0) for (const g of GENS.slice(0, 4)) camp.gens[g.id] = m.startGen;
       if (m.startTool > 0) camp.axe = camp.pick = Math.min(6, m.startTool);
     }
-    giveTools(run, p);
+    const st = Math.min(6, modsOf(run, camp).startTool);
+    giveTools(run, p, st, st);
     p.x = camp.x + 0.5;
     p.y = camp.y + 4.5;
     return p;
@@ -127,7 +131,7 @@ export function pickHeirlooms(run: Run, p: PlayerState): Item[] {
   if (n <= 0) return [];
   // what is worn, and the weapon in hand (or else the best one on the hand bar)
   const worn = SLOTS.map((s) => p.eq[s]).filter((x): x is Item => !!x);
-  const bar = (p.bar ?? []).map((h) => (h?.k === 'item' ? h.it : null)).filter((x): x is Item => !!x);
+  const bar = (p.bar ?? []).map((h) => (h?.k === 'item' ? h.it : null)).filter((x): x is Item => !!x && BASE[x.b]?.slot === 'weapon');
   const hand = heldWeapon(p) ?? bar.sort((a, b) => itemPower(b) - itemPower(a))[0];
   if (hand && !worn.includes(hand)) worn.push(hand);
   worn.sort((a, b) => (BASE[b.b]?.slot === 'weapon' ? 1e18 : 0) + itemPower(b) - ((BASE[a.b]?.slot === 'weapon' ? 1e18 : 0) + itemPower(a)));

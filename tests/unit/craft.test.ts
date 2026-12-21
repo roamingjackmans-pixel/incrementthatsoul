@@ -3,7 +3,7 @@ import { newRun } from '../../src/core/ascend';
 import { craft, qualityCap, recipeCost, recipeSouls, reroll, rerollCost, rollItem, rollQuality, salvage, salvageAll, temper, temperCost } from '../../src/core/craft';
 import { pieceCost } from '../../src/core/build';
 import { buyPath, sps } from '../../src/core/economy';
-import { landsOpen } from '../../src/core/price';
+import { landsOpen, priceCap } from '../../src/core/price';
 import { step } from '../../src/core/sim';
 import { BIOMES } from '../../src/data/biomes';
 import { itemStats } from '../../src/core/mods';
@@ -204,15 +204,36 @@ describe('prices measured against income', () => {
     expect(recipeSouls(run, RECIPE.sword2!)).toBeGreaterThanOrEqual(3.6e8);
     expect(min('sword3')).toBeCloseTo(B.cost.min[3]!, 5);
     expect(min('sword4')).toBeCloseTo(B.cost.min[3]! * B.cost.beyond, 5);
-    expect(min('sword0')).toBeCloseTo(B.cost.min[0]!, 5);
+    // an older land's gear levels off toward its cap instead of its minutes of income
+    expect(recipeSouls(run, RECIPE.sword0!)).toBeLessThanOrEqual(Math.max(Math.round(RECIPE.sword0!.souls * B.cost.souls), Math.round(priceCap(0, 1))));
     // the anvil and building scale the same way; walls and floors never do
     expect(temperCost(run, rollItem(run, 'sword2', 0)).souls).toBeGreaterThan(1e8);
-    expect(pieceCost(run, 'forge').souls).toBe(Math.round(6e5 * 60 * B.cost.min[0]! * B.cost.piece.Stations!));
     expect(pieceCost(run, 'chest2').souls).toBe(Math.round(6e5 * 60 * B.cost.min[2]! * B.cost.piece.store!));
     expect(pieceCost(run, 'wallStone').souls).toBe(0);
     // with no income yet, the listed price stands
     const early = fresh();
     expect(recipeSouls(early, RECIPE.sword2!)).toBe(Math.round(RECIPE.sword2!.souls * B.cost.souls));
+  });
+
+  it('a Workbench costs about its minutes of income at first, then levels off toward 500 souls and never passes it', () => {
+    const run = fresh();
+    const at = (inc: number): number => {
+      run.flags.inc_me = inc;
+      return pieceCost(run, 'bench').souls;
+    };
+    const mins = 60 * B.cost.min[1]! * B.cost.piece.Stations!;
+    expect(at(0.2)).toBeGreaterThan(0.2 * mins * 0.95);
+    let last = 0;
+    for (const inc of [1, 3, 10, 30, 100, 1e3, 1e5, 1e9]) {
+      const s = at(inc);
+      expect(s).toBeGreaterThanOrEqual(last);
+      expect(s).toBeLessThanOrEqual(500);
+      last = s;
+    }
+    expect(at(1e9)).toBeGreaterThan(495);
+    // gear of the land you are in still costs its minutes of income
+    run.flags.inc_me = 6e5;
+    expect(recipeSouls(run, RECIPE.sword0!) / 6e5 / 60).toBeCloseTo(B.cost.min[1]!, 5);
   });
 
   it('the income behind prices drifts toward the real one instead of jumping', () => {

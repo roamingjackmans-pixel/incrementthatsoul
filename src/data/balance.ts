@@ -206,6 +206,8 @@ export const B = {
    *  tempering, re-rolling and lighting a spirit home. Read through recipeCost / recipeSouls / pieceCost / temperCost /
    *  rerollCost. Materials round up. */
   cost: {
+    /** gear and tools in a shared camp: the souls price × this, by players online (1, 2, 3, 4) */
+    share: [1, 1 / 2, 1 / 3, 1 / 4],
     mats: 3,
     souls: 2,
     /** ...or at least this many minutes of the camp's income (auto-breakers' souls a second), by how far ahead of
@@ -213,6 +215,9 @@ export const B = {
     min: [1, 4, 20, 60],
     /** and this many times more for each land further */
     beyond: 3,
+    /** things of your own land and older ones level off toward this many souls × weight (× B.gear.soulsGrow a land):
+     *  a Workbench (Stations 0.5) toward 500 */
+    cap0: 1000,
     /** seconds the income behind prices takes to catch up (so shown prices drift instead of jumping) */
     smooth: 60,
     /** share of those minutes, by recipe group (gear of your own land: 4 minutes x 1) */

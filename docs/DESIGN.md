@@ -279,7 +279,11 @@ picked up and a toast says so.
 Tool power per hit is 1.2 x 2.4^tier (a Battleaxe in hand chops 1.5x). Yields are multiplied by gathering. Nodes regrow
 after 10 minutes, except under a floor or a piece, or inside a room: there they never grow back. Tools: Flint (by hand:
 wood and stone), then Copper, Iron, Moonsilver, Frostite, Emberite at the Workbench (6 bars and 6 wood of the tier
-below, a core of the boss before that, plus Souls). Planters grow their land's herb: one per 75 s, up to 8.
+below, a core of the boss before that, plus Souls). Each axe and pickaxe is an item of its own: whoever makes it keeps it,
+anyone can make as many as they like (a partner's axe never stops you making yours), and it can be taken off the hand bar
+into the backpack, kept in a chest, or salvaged on its own (its tier in Soul Shards and a quarter of its Souls; never by
+the bulk "Salvage" buttons). Tools have no quality or rolls and can't be tempered. The camp still remembers the best tier
+anyone has made (achievements, hints). Planters grow their land's herb: one per 75 s, up to 8.
 
 ## Crafting and rolled gear
 
@@ -342,12 +346,21 @@ Ward Totem 0.5, storage chests 0.4, the Rift Gate and Soul Cannon 1, other usefu
 doors and floors nothing (only their listed price). A crafting discount (Path of Craft, the Echo tree) comes off the
 listed price, never the minutes. Taking a piece down gives back its materials and its listed Souls only.
 
+**Levelling off.** Things of older lands, and buildings of your own land, start at those minutes of income but bend
+over toward a cap and never pass it: cap = 1,000 Souls × 34^land × their share (a Workbench, Stations 0.5: 500). Price
+= cap × (1 − e^(−minutes-price / cap)), so early on a Workbench costs most of its minutes, then climbs toward 500 Souls
+and stays just under it. Gear of your own land and everything of lands ahead keep their full minutes.
+
+**Co-op share.** In a shared camp (one purse) gear and tools cost the purse ½, ⅓ or ¼ of their Souls with 2, 3 or 4
+players online (`B.cost.share`): each player needs their own. Materials are not shared out. Own-camps worlds pay full
+price from each camp's own purse.
+
 ## The hand bar and the backpack
 
-- **Hand bar:** 8 slots, keys 1-8 (and the pad) switch between them. A slot holds a weapon, the axe or the pickaxe.
+- **Hand bar:** 8 slots, keys 1-8 (and the pad) switch between them. A slot holds a weapon, an axe or a pickaxe.
   Only what is in hand counts: its weapon stats, or its tool tier for gathering. An empty hand fights with fists.
-  Armour, the off-hand, trinket and charm are always worn. A new tool goes to the first free slot; a new weapon to a
-  free slot, else the backpack.
+  Armour, the off-hand, trinket and charm are always worn. A new tool or weapon goes to the first free slot, else the
+  backpack. The camera leans 0.36 of a tile toward where you aim (0.27 up and down).
 - **Backpack:** 24 slots. A piece of gear takes one; a material takes one per stack (wood, stone, ore 50; bars, drops 30;
   herbs 40; shards 99; draughts, food, elixirs 10; relics 5; trophies 1). What is on the hand bar or worn takes none.
   Materials are each player's own. Gathering, drops, treasure, planter harvests and crafting all need room.

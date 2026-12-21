@@ -1,6 +1,6 @@
 # Balance report
 
-Wall-clock time of this `npm run balance` run: **1 min 53 s** (21 campaigns spread over 6 test files that Vitest runs in parallel; the hard limit is 10 minutes, and each file times out at 10 minutes).
+Wall-clock time of this `npm run balance` run: **1 min 31 s** (21 campaigns spread over 6 test files that Vitest runs in parallel; the hard limit is 10 minutes, and each file times out at 10 minutes).
 
 A bot plays whole campaigns of the Soulstone economy with the game's own functions (sps, strikePower, genCost,
 buyGen, buyUpgrade, buyPath, choosePact, echoGain, flee, startUniverse, buyEcho, craft, temper, reroll,
@@ -18,37 +18,37 @@ Paths share one price ladder: the n-th rank owned (in any Path) costs 400 × 10^
 
 ## Headline
 
-- **Hours to a win-capable state** (stone shattered and a way to beat Mister Hush in hand): median **58.7 h** over 12 campaigns (6 strategies × 2 seeds), range 50.9–63.0 h.
-- **The stone shatters** in universe 6–7; 3 of 12 campaigns break it in universe 6, 4.2–9.7 h into that universe (its hunt lasts about 11.4 h).
-- **Every strategy is viable**: the furthest strategy average is +13% from the median (target ±25%).
-- **Mister Hush cannot be beaten in universe 1**: the Soulstone never breaks there (while it stands he takes no damage), and even if he could be hurt the strongest universe-1 bot would need 1.5e4 hours of uninterrupted hitting.
-- **Order matters**: keeping the Paths in step instead of one at a time changes first-universe souls by +1.0 / +0.1 / -4.9 orders of magnitude (might / legion / craft) but only -5% / -7% / -3% on the whole campaign; buying the Echo tree in a poor order changes the whole campaign by +18% / +23% / +19%.
+- **Hours to a win-capable state** (stone shattered and a way to beat Mister Hush in hand): median **58.1 h** over 12 campaigns (6 strategies × 2 seeds), range 50.4–62.2 h.
+- **The stone shatters** in universe 6–7; 3 of 12 campaigns break it in universe 6, 4.0–9.7 h into that universe (its hunt lasts about 11.4 h).
+- **Every strategy is viable**: the furthest strategy average is +12% from the median (target ±25%).
+- **Mister Hush cannot be beaten in universe 1**: the Soulstone never breaks there (while it stands he takes no damage), and even if he could be hurt the strongest universe-1 bot would need 1.7e4 hours of uninterrupted hitting.
+- **Order matters**: keeping the Paths in step instead of one at a time changes first-universe souls by +1.2 / -0.5 / -3.5 orders of magnitude (might / legion / craft) but only -1% / +6% / +2% on the whole campaign; buying the Echo tree in a poor order changes the whole campaign by +16% / +24% / +17%.
 
 ## Hours per universe, per strategy (seed 1)
 
 | strategy | U1 | U2 | U3 | U4 | U5 | U6 | U7 | stone shatters | win-capable at | route | Hush: slay s / hit % |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| craft-focus | 6.6 | 8.6 | 9.7 | 8.5 | 9.0 | 11.4 | 5.5★ | U7 at 5.5 h | 59.3 h | slay | 79 / 20 |
-| craft-spread | 6.5 | 7.5 | 9.6 | 9.2 | 8.5 | 11.2 | 5.2★ | U7 at 5.2 h | 57.7 h | banish | 189 / 20 |
-| legion-focus | 6.7 | 8.6 | 9.0 | 8.7 | 8.7 | 9.7★ |  | U6 at 9.7 h | 51.3 h | slay | 129 / 30 |
-| legion-spread | 6.6 | 8.6 | 9.5 | 8.8 | 8.7 | 8.7★ |  | U6 at 8.7 h | 51.0 h | banish | 137 / 27 |
-| might-focus | 6.7 | 8.3 | 9.7 | 9.0 | 8.8 | 11.4 | 8.9★ | U7 at 8.9 h | 63.0 h | slay | 118 / 19 |
-| might-spread | 6.6 | 8.6 | 9.7 | 9.0 | 9.2 | 11.4 | 5.4★ | U7 at 5.4 h | 59.8 h | slay | 100 / 17 |
+| craft-focus | 6.6 | 8.6 | 9.7 | 8.7 | 8.2 | 11.4 | 4.2★ | U7 at 4.2 h | 57.4 h | banish | 276 / 26 |
+| craft-spread | 6.4 | 8.0 | 9.5 | 8.8 | 8.7 | 11.4 | 5.7★ | U7 at 5.7 h | 58.7 h | banish | 170 / 19 |
+| legion-focus | 6.6 | 8.8 | 9.3 | 8.5 | 8.2 | 9.5★ |  | U6 at 9.5 h | 51.0 h | banish | 223 / 30 |
+| legion-spread | 6.6 | 8.6 | 9.2 | 8.2 | 8.7 | 9.2★ |  | U6 at 9.2 h | 50.4 h | banish | 291 / 38 |
+| might-focus | 6.7 | 8.3 | 9.7 | 8.7 | 8.5 | 11.4 | 5.7★ | U7 at 5.7 h | 59.0 h | banish | 142 / 35 |
+| might-spread | 6.6 | 8.6 | 9.7 | 8.5 | 8.3 | 11.4 | 5.4★ | U7 at 5.4 h | 58.5 h | banish | 266 / 20 |
 
 ★ the universe where Mister Hush was beaten (hours until the win); t: left by tearing a way out (no Rift Gate yet).
 
-Mean hours of the universes the bots left (every main campaign): U1 6.6 h · U2 8.4 h · U3 9.5 h · U4 8.8 h · U5 8.8 h · U6 11.4 h.
+Mean hours of the universes the bots left (every main campaign): U1 6.6 h · U2 8.5 h · U3 9.4 h · U4 8.6 h · U5 8.4 h · U6 11.4 h.
 
 ## Strategies against each other (both seeds)
 
 | strategy | total h (mean) | vs median | stone shatters | souls earned in U1 | U1 hours to 1e20 stone damage |
 |---|---|---|---|---|---|
-| craft-focus | 59.6 | +2% | U7, U7 | 1.0e22 | 4.7 |
-| craft-spread | 58.0 | -1% | U7, U7 | 4.9e17 | not reached |
-| legion-focus | 54.6 | -7% | U6, U7 | 2.4e22 | 3.4 |
-| legion-spread | 50.9 | -13% | U6, U6 | 2.4e22 | 4.5 |
-| might-focus | 62.7 | +7% | U7, U7 | 1.5e21 | 4.0 |
-| might-spread | 59.5 | +1% | U7, U7 | 1.5e22 | 4.7 |
+| craft-focus | 57.5 | -1% | U7, U7 | 1.7e22 | 3.8 |
+| craft-spread | 58.8 | +1% | U7, U7 | 3.8e19 | not reached |
+| legion-focus | 50.9 | -12% | U6, U6 | 1.1e23 | 3.7 |
+| legion-spread | 53.7 | -7% | U6, U7 | 2.5e22 | 4.5 |
+| might-focus | 60.6 | +4% | U7, U7 | 1.6e21 | 3.9 |
+| might-spread | 59.8 | +3% | U7, U7 | 2.6e22 | 4.1 |
 
 ## How much order changes things
 
@@ -57,18 +57,18 @@ step, the main one a little ahead. Every rank, in whichever Path, makes the next
 
 | lean | U1 souls, focus → spread | U1 hours to 1e20 stone damage, focus → spread | whole campaign, focus → spread |
 |---|---|---|---|
-| might | 1.5e21 → 1.5e22 (+1.0 orders) | 4.0 → 4.7 (+16%) | 62.7 → 59.5 h (-5%) |
-| legion | 2.4e22 → 2.4e22 (+0.1 orders) | 3.4 → 4.5 (+32%) | 54.6 → 50.9 h (-7%) |
-| craft | 1.0e22 → 4.9e17 (-4.9 orders) | 4.7 → – (–) | 59.6 → 58.0 h (-3%) |
+| might | 1.6e21 → 2.6e22 (+1.2 orders) | 3.9 → 4.1 (+5%) | 60.6 → 59.8 h (-1%) |
+| legion | 1.1e23 → 2.5e22 (-0.5 orders) | 3.7 → 4.5 (+20%) | 50.9 → 53.7 h (+6%) |
+| craft | 1.7e22 → 3.8e19 (-3.5 orders) | 3.8 → – (–) | 57.5 → 58.8 h (+2%) |
 
 **Echo tree order.** The spread bots again, but buying Echo Chamber (more Echoes) and Soul Memory late and the combat
 nodes first:
 
 | strategy | good order | poor order | difference |
 |---|---|---|---|
-| craft-spread | 57.7 h (stone U7) | 68.2 h (stone U8) | +18% |
-| legion-spread | 51.0 h (stone U6) | 62.9 h (stone U7) | +23% |
-| might-spread | 59.8 h (stone U7) | 71.1 h (stone U8) | +19% |
+| craft-spread | 58.7 h (stone U7) | 68.2 h (stone U8) | +16% |
+| legion-spread | 50.4 h (stone U6) | 62.5 h (stone U7) | +24% |
+| might-spread | 58.5 h (stone U7) | 68.7 h (stone U8) | +17% |
 
 Within a universe the order changes a great deal. Over a whole campaign the Echo tree pulls every build toward the
 same end point, so the Path order alone moves the finish by only a few percent; a poor Echo order can cost a universe.
@@ -92,29 +92,29 @@ Prices are the larger of the listed price × 2 and 1 / 4 / 20 / 60 minutes of in
 
 | run | total h | stone shatters | hours per universe |
 |---|---|---|---|
-| legion-spread, casual (25% at the stone, 2 strikes/s) | 60.8 | U7 at 7.5 h | 6.6 / 8.6 / 9.0 / 8.5 / 9.2 / 11.4 / 7.5 |
-| legion-spread on difficulty 1 | 58.8 | U6 at 11.3 h | 9.3 / 11.2 / 8.8 / 9.0 / 9.2 / 11.3 |
-| legion-spread on difficulty 7 | 40.9 | U6 at 6.8 h | 4.9 / 6.3 / 7.2 / 7.6 / 8.0 / 6.8 |
-| legion-spread, keen (60% at the stone, 6 strikes/s) | 49.1 | U6 at 6.5 h | 6.6 / 8.6 / 9.7 / 9.2 / 8.5 / 6.5 |
-| might-focus, casual (25% at the stone, 2 strikes/s) | 70.0 | U8 at 5.0 h | 6.7 / 8.3 / 9.7 / 9.2 / 8.2 / 11.4 / 11.4 / 5.0 |
-| might-focus, keen (60% at the stone, 6 strikes/s) | 58.2 | U7 at 4.6 h | 6.7 / 8.6 / 9.5 / 8.8 / 8.7 / 11.4 / 4.6 |
+| legion-spread, casual (25% at the stone, 2 strikes/s) | 59.8 | U7 at 8.5 h | 6.6 / 8.5 / 8.2 / 8.2 / 8.3 / 11.4 / 8.5 |
+| legion-spread on difficulty 1 | 58.4 | U6 at 11.7 h | 9.3 / 11.5 / 9.2 / 8.7 / 8.0 / 11.7 |
+| legion-spread on difficulty 7 | 47.0 | U7 at 4.7 h | 4.8 / 6.2 / 7.2 / 7.6 / 8.0 / 8.4 / 4.7 |
+| legion-spread, keen (60% at the stone, 6 strikes/s) | 49.0 | U6 at 7.1 h | 6.6 / 8.6 / 9.5 / 8.5 / 8.7 / 7.1 |
+| might-focus, casual (25% at the stone, 2 strikes/s) | 69.1 | U8 at 5.0 h | 6.7 / 8.0 / 9.5 / 9.2 / 7.8 / 11.4 / 11.4 / 5.0 |
+| might-focus, keen (60% at the stone, 6 strikes/s) | 57.8 | U7 at 4.6 h | 6.6 / 8.3 / 9.3 / 8.8 / 8.7 / 11.4 / 4.6 |
 
 ## Detail: one campaign (legion-spread, seed 1)
 
 | U | hours | left by | Echoes | souls earned | stone | bosses | Path ranks m/l/c | Pacts | weapon tier, mean quality | damage/s | health | achievements |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| 1 | 6.6 | rift | 3.2e3 | 2.3e22 | 1.4e-21% | 6 | 6/8/6 | idle, engine, foundry, tide | 5, 2.0 | 8.9e3 | 1.0e4 | 0 |
-| 2 | 8.6 | rift | 7.3e5 | 7.4e30 | 4.3e-13% | 6 | 8/12/8 | idle, engine, foundry, tide | 5, 2.7 | 7.0e5 | 3.9e5 | 106 |
-| 3 | 9.5 | rift | 9.3e7 | 4.6e37 | 3.5e-6% | 6 | 12/12/11 | idle, engine, foundry, tide | 7, 5.9 | 3.9e8 | 3.0e7 | 143 |
-| 4 | 8.8 | rift | 9.9e8 | 1.0e42 | 7.3e-2% | 6 | 12/12/12 | idle, engine, foundry, tide | 7, 5.7 | 1.6e10 | 3.2e8 | 164 |
-| 5 | 8.7 | rift | 2.8e9 | 1.4e44 | 1.1e1% | 6 | 12/12/12 | idle, engine, foundry, tide | 7, 5.6 | 3.2e10 | 6.8e8 | 174 |
-| 6 | 8.7 | win | 2.0e10 | 1.4e45 | shattered | 6 | 12/12/12 | idle, engine, foundry, tide | 7, 5.6 | 1.9e11 | 1.8e9 | 182 |
+| 1 | 6.6 | rift | 3.2e3 | 2.3e22 | 1.4e-21% | 6 | 6/8/6 | idle, engine, foundry, tide | 5, 2.6 | 1.3e4 | 1.3e4 | 0 |
+| 2 | 8.6 | rift | 7.2e5 | 7.2e30 | 4.6e-13% | 6 | 8/12/8 | idle, engine, foundry, tide | 5, 2.4 | 4.3e5 | 3.7e5 | 107 |
+| 3 | 9.2 | rift | 9.1e7 | 4.1e37 | 3.1e-6% | 6 | 12/12/11 | idle, engine, foundry, tide | 7, 5.6 | 6.9e8 | 3.3e7 | 144 |
+| 4 | 8.2 | rift | 9.5e8 | 8.2e41 | 5.8e-2% | 6 | 12/12/12 | idle, engine, foundry, tide | 7, 5.7 | 1.8e10 | 3.7e8 | 165 |
+| 5 | 8.7 | rift | 2.4e9 | 7.3e43 | 4.9e0% | 6 | 12/12/12 | idle, engine, foundry, tide | 7, 5.9 | 8.2e10 | 1.4e9 | 175 |
+| 6 | 9.2 | win | 2.1e10 | 1.6e45 | shattered | 6 | 12/12/12 | idle, engine, foundry, tide | 7, 6.0 | 9.0e10 | 1.4e9 | 184 |
 
 ## Mister Hush
 
 - While the cursed stone stands he takes no damage and heals 4% of his health a second.
-- Once it has shattered he has 3.0e13 health on Normal. The bots' damage at that point would slay him in 79–224 s of uninterrupted hitting, and one of his slams takes 17–30% of their health, so the fight needs dodging.
-- In universe 1 the bots deal 6.3e2–4.8e5 damage a second and have 3.4e3–2.7e5 health: one of his blows kills them, and they could not dent him even if the stone let them.
+- Once it has shattered he has 3.0e13 health on Normal. The bots' damage at that point would slay him in 135–291 s of uninterrupted hitting, and one of his slams takes 19–39% of their health, so the fight needs dodging.
+- In universe 1 the bots deal 4.2e3–4.3e5 damage a second and have 7.3e3–1.9e5 health: one of his blows kills them, and they could not dent him even if the stone let them.
 - The Soul Cannon costs 20 minutes of the auto-breakers per shot (34% of his health); the banishing rite takes 180 s at the clean stone with all six shrines lit.
 
 ## Caveats
@@ -127,4 +127,4 @@ Prices are the larger of the listed price × 2 and 1 / 4 / 20 / 60 minutes of in
   that moves the finish.
 - Achievements are the real ones, fed by the bot's economy plus a steady trickle of the counters a person piles up
   (kills, trees, steps...) that the bot does not simulate one by one.
-- Campaign time summed over all runs: 561 s.
+- Campaign time summed over all runs: 470 s.

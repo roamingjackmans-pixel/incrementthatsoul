@@ -42,9 +42,20 @@ export function minutesFor(land: number, open: number): number {
   return m[m.length - 1]! * Math.pow(B.cost.beyond, rel + 2 - m.length);
 }
 
-/** the least a thing of land `land` costs, at `weight` times the gear price (B.cost.group / B.cost.piece) */
-export function priceFloor(run: Run, who: string | null | undefined, land: number, weight: number): number {
+/** the least a thing of land `land` costs, at `weight` times the gear price (B.cost.group / B.cost.piece). Things of
+ *  lands ahead, and gear of your own land, cost their minutes of income. Things of older lands (and buildings of your
+ *  own land, `easeOwn`) start at their minutes of income but level off toward a cap for their land
+ *  (B.cost.cap0 × B.gear.soulsGrow^land × weight) and never pass it: early on a Workbench is a minute or two of souls,
+ *  soon after it is a few hundred souls, next to nothing. */
+export function priceFloor(run: Run, who: string | null | undefined, land: number, weight: number, easeOwn = false): number {
   if (!(weight > 0)) return 0;
   const ec = econOf(run, who);
-  return incomeRef(run, ec) * 60 * minutesFor(land, landsOpen(run)) * weight;
+  const open = landsOpen(run);
+  const f = incomeRef(run, ec) * 60 * minutesFor(land, open) * weight;
+  if (land > open - 1 || (land === open - 1 && !easeOwn)) return f;
+  return ease(f, priceCap(land, weight));
 }
+/** the most a thing of an open land ever costs */
+export const priceCap = (land: number, weight: number): number => B.cost.cap0 * Math.pow(B.gear.soulsGrow, Math.max(0, land)) * weight;
+/** rises like `f` at first, then bends over toward `cap` without reaching it */
+export const ease = (f: number, cap: number): number => (cap > 0 ? cap * (1 - Math.exp(-f / cap)) : f);

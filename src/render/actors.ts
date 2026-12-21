@@ -564,7 +564,7 @@ export function iconUrl(id: string): string {
   if (u) return u;
   const p = new Pen(16, 16);
   const base = BASE[id];
-  if (base) gearIcon(p, base.kind, base.tier);
+  if (base && !base.tool) gearIcon(p, base.kind, base.tier);
   else if (id === 'souls') {
     p.ell(8, 9, 4.4, 4.6, '#a24cf0');
     p.tri(5, 6, 11, 6, 8, 1, '#a24cf0');

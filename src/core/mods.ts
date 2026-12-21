@@ -188,6 +188,7 @@ export function itemPower(it: Item): number {
 
 export function itemName(it: Item): string {
   const base = BASE[it.b];
+  if (base?.tool) return base.name;
   const q = QUALITY[it.q] ?? QUALITY[1]!;
   const pre = it.a[0] ? AFFIX[it.a[0][0]]?.name + ' ' : '';
   return `${q.name} ${pre}${base?.name ?? it.b}${it.l ? ` +${it.l}` : ''}`;

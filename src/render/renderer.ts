@@ -430,9 +430,9 @@ export class Renderer {
     const me = run.players[v.me];
     const seed = run.world.seed;
     if (me) {
-      // the camera leans a little toward where you are aiming
-      const tx = me.x + me.ax * 1.2;
-      const ty = me.y - 0.4 + me.ay * 0.9;
+      // the camera leans a little toward where you are aiming (0.3 of what it was: the owner found it too much)
+      const tx = me.x + me.ax * 0.36;
+      const ty = me.y - 0.4 + me.ay * 0.27;
       const k = Math.min(1, v.dt * 9);
       if (Math.abs(tx - this.camX) > 30 || Math.abs(ty - this.camY) > 30) {
         this.camX = tx;
@@ -718,8 +718,8 @@ export class Renderer {
       const hs = heroSprite(typeof p.look === 'object' && p.look ? p.look : asLook(p.look), dir, fr, tier('chest'), tier('helm'), tier('legs'));
       // what is in their hand: a weapon, or a tool (drawn in their camp's tool tier)
       const hd = held(p);
-      const tl = hd?.k === 'tool' ? hd.tool : null;
-      const wb = hd?.k === 'item' ? BASE[hd.it.b] ?? null : tl ? { kind: tl === 'axe' ? 'axe' : 'pick', tier: Math.max(0, econOf(run, id)[tl] - 1) } : null;
+      const hb = hd ? BASE[hd.it.b] : undefined;
+      const wb = hb?.tool ? { kind: hb.tool === 'axe' ? 'axe' : 'pick', tier: Math.max(0, hb.tier - 1) } : hb ?? null;
       const ws = wb ? weaponSprite(wb.kind, wb.tier) : null;
       const blink = p.inv > 0 && p.roll <= 0 && Math.floor(time * 14) % 2 === 0;
       const mine = id === v.me;

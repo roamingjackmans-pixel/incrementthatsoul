@@ -83,7 +83,9 @@ export function migrate(raw: Partial<Profile>): Profile {
     r.world.nhp ??= {};
     r.world.used ??= {};
     // version 3: a Map Table may carry a chart (Piece.m); older pieces simply have none
-    r.v = Math.max(r.v ?? 0, 3);
+    // version 4: axes and pickaxes are items; a hand-bar `{ k: 'tool' }` slot becomes one of the camp's tier (pack.ts
+    // ensurePlayer, which runs on every step, so a guest's world from an older host is fixed too)
+    r.v = Math.max(r.v ?? 0, 4);
     for (const id in r.players) {
       const pl = r.players[id]!;
       pl.stats ??= {};

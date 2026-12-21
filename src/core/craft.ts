@@ -4,8 +4,8 @@ import { B, tierSouls } from '../data/balance';
 import { AFFIXES, BASE, LUCK_STEP, QUALITY, QUALITY_W } from '../data/items';
 import { PIECE } from '../data/pieces';
 import { RECIPE, type Recipe, type Station } from '../data/recipes';
-import { econOf, knowsRecipe, mayUse, pay } from './camp';
-import { BAR, canSpend, ensurePlayer, gain, giveTool, matSlots, packAfter, packCap, packFree, packUsed, spend } from './pack';
+import { econOf, isSplit, knowsRecipe, mayUse, pay } from './camp';
+import { BAR, canSpend, ensurePlayer, gain, matSlots, packAfter, packCap, packFree, packUsed, spend, toolItem } from './pack';
 import { itemLevel } from './level';
 import { modsOf, playerStats } from './mods';
 import { priceFloor } from './price';
@@ -42,7 +42,15 @@ export function recipeSouls(run: Run, r: Recipe, who?: string | null): number {
   const floor = r.souls > 0 || r.group !== 'Food' ? priceFloor(run, who, recipeLand(r), B.cost.group[r.group] ?? 1) : 0;
   // your crafting discount (Path of Craft, the Echo tree) is off the listed price; the minutes of income stand whatever
   // the build
-  return Math.round(Math.max(r.souls * B.cost.souls * modsOf(run, econOf(run, who)).craftCost, floor));
+  return Math.round(Math.max(r.souls * B.cost.souls * modsOf(run, econOf(run, who)).craftCost, floor) * shareOf(run, r));
+}
+/** gear and tools are made for one person, but a shared camp's purse pays for everyone's: with more players online
+ *  each piece costs that much less (B.cost.share). An own-camps world pays from each camp's own purse. */
+export function shareOf(run: Run, r: Recipe): number {
+  if (!(r.out.gear || r.out.axe || r.out.pick) || isSplit(run)) return 1;
+  let n = 0;
+  for (const id in run.players) if (run.players[id]!.on) n++;
+  return B.cost.share[Math.max(1, Math.min(B.cost.share.length, n)) - 1]!;
 }
 /** what the anvil asks for a piece of gear: a share of crafting it again (B.cost.temper / reroll) */
 function anvilSouls(run: Run, it: Item, who: string | null | undefined, share: number, base: number): number {
@@ -67,8 +75,6 @@ export function craftBlock(run: Run, p: PlayerState, r: Recipe, n = 1, stations?
   if (!knowsRecipe(run, p.id, r.id)) return 'You have not found what this needs yet.';
   const ec = econOf(run, p.id);
   if (!(stations ?? stationsNear(run, p)).has(r.station)) return r.station === 'bench' ? 'Needs a Workbench nearby.' : r.station === 'forge' ? 'Needs a Forge nearby.' : r.station === 'pot' ? 'Needs an Alchemy Pot nearby.' : 'Needs a Soul Anvil nearby.';
-  if (r.out.axe && ec.axe >= r.out.axe) return 'You already have one as good.';
-  if (r.out.pick && ec.pick >= r.out.pick) return 'You already have one as good.';
   // materials come from the backpack and storage chests nearby
   if (!canSpend(run, p, recipeCost(run, r, p.id), n)) return 'Not enough materials.';
   if (ec.souls < recipeSouls(run, r, p.id) * n) return 'Not enough souls.';
@@ -81,8 +87,8 @@ function roomAfter(run: Run, p: PlayerState, r: Recipe, n: number): boolean {
   ensurePlayer(run, p);
   const sim = packAfter(run, p, recipeCost(run, r, p.id), n);
   const cap = Math.max(packCap(run, p), packUsed(run, p));
-  if (r.out.gear) {
-    if (BASE[r.out.gear]?.slot === 'weapon' && p.bar.includes(null)) return true;
+  if (r.out.gear || r.out.axe || r.out.pick) {
+    if ((r.out.axe || r.out.pick || BASE[r.out.gear!]?.slot === 'weapon') && p.bar.includes(null)) return true;
     return p.bag.length + 1 + matSlots(sim) <= packCap(run, p);
   }
   if (r.out.mat) {
@@ -134,7 +140,7 @@ export function rollItem(run: Run, baseId: string, luck: number, minQ = 0, who?:
   return withRng(run, 'craft', (r) => {
     const q = Math.min(QUALITY.length - 1, Math.max(minQ, rollQuality(run, luck, r.next(), who)));
     const rolls = base.stats.map(() => r.next());
-    const pool = AFFIXES.filter((a) => !a.slots || a.slots.includes(base.slot)).filter((a) => !base.stats.some((s) => s[0] === a.stat && base.slot !== 'weapon'));
+    const pool = AFFIXES.filter((a) => !a.slots || a.slots.includes(base.slot as Slot)).filter((a) => !base.stats.some((s) => s[0] === a.stat && base.slot !== 'weapon'));
     const a: [string, number][] = [];
     for (let i = 0; i < QUALITY[q]!.aff && pool.length; i++) {
       const j = r.int(pool.length);
@@ -175,14 +181,16 @@ export function craft(run: Run, p: PlayerState, id: string, n: number, fx: Fx[])
     if (it.r.every((v) => v < 0.1)) bump(p.stats, 'worst');
     if ((p.stats.crafts ?? 0) === 1 && it.q >= 4) bump(p.stats, 'firstEpic');
     fx.push({ t: 'item', p: p.id, uid: it.uid }, { t: 'sfx', n: it.q >= 4 ? 'craftBig' : 'craft' });
-  } else if (r.out.axe) {
-    ec.axe = r.out.axe;
-    giveTool(p, 'axe');
-    fx.push({ t: 'toast', msg: `${r.name} made. Tougher trees will fall.`, p: p.id }, { t: 'sfx', n: 'craft' });
-  } else if (r.out.pick) {
-    ec.pick = r.out.pick;
-    giveTool(p, 'pick');
-    fx.push({ t: 'toast', msg: `${r.name} made. Better ore will break.`, p: p.id }, { t: 'sfx', n: 'craft' });
+  } else if (r.out.axe || r.out.pick) {
+    // a tool is the maker's own: it goes on a free hand-bar slot (else the backpack); the camp remembers its best tier
+    const tool = r.out.axe ? 'axe' : 'pick';
+    const k = (r.out.axe ?? r.out.pick)!;
+    if (k > ec[tool]) ec[tool] = k;
+    const it = toolItem(run, tool, k);
+    const free = p.bar.indexOf(null);
+    if (free >= 0) p.bar[free] = { k: 'item', it };
+    else p.bag.push(it);
+    fx.push({ t: 'toast', msg: `${r.name} made. ${tool === 'axe' ? 'Tougher trees will fall.' : 'Better ore will break.'}`, p: p.id }, { t: 'sfx', n: 'craft' });
   } else if (r.out.mat) {
     gain(run, p, r.out.mat, (r.out.n ?? 1) * n, fx);
     bump(p.stats, 'brews', n);
@@ -199,16 +207,16 @@ export function equip(p: PlayerState, uid: number): boolean {
   const it = p.bag[i]!;
   const slot = BASE[it.b]?.slot;
   if (!slot) return false;
-  if (slot === 'weapon' && Array.isArray(p.bar)) {
-    const inHand = p.bar[p.hand] ?? null;
-    const at = !inHand || inHand.k === 'item' ? p.hand : p.bar.indexOf(null) >= 0 ? p.bar.indexOf(null) : p.hand;
+  if ((slot === 'weapon' || slot === 'tool') && Array.isArray(p.bar)) {
+    // into the slot in hand (what was there goes back into the backpack)
+    const at = p.hand;
     const old = p.bar[at] ?? null;
     p.bag.splice(i, 1);
-    if (old?.k === 'item') p.bag.push(old.it);
+    if (old) p.bag.push(old.it);
     p.bar[at] = { k: 'item', it };
-    p.hand = at;
     return true;
   }
+  if (slot === 'tool') return false;
   const old = p.eq[slot];
   p.bag.splice(i, 1);
   if (old) p.bag.push(old);
@@ -234,6 +242,8 @@ export function unequip(run: Run, p: PlayerState, slot: Slot): boolean {
 
 function salvageValue(it: Item): { shards: number; souls: number } {
   const tier = BASE[it.b]?.tier ?? 0;
+  // a tool gives back shards by its tier and a quarter of its souls
+  if (BASE[it.b]?.tool) return { shards: tier, souls: Math.round((RECIPE[it.b]?.souls ?? 0) * B.cost.souls * 0.25) };
   return { shards: 1 + Math.floor(tier / 2) + it.q + it.l, souls: Math.round(tierSouls(tier) * 0.2 * (1 + it.q * 0.25)) };
 }
 
@@ -252,7 +262,8 @@ export function salvage(run: Run, p: PlayerState, uid: number): boolean {
 /** salvage everything unlocked in the bag at or below a quality */
 export function salvageAll(run: Run, p: PlayerState, q: number): number {
   let n = 0;
-  for (const it of [...p.bag]) if (!it.k && it.q <= q && salvage(run, p, it.uid)) n++;
+  // (tools are never salvaged in bulk: only one at a time, on purpose)
+  for (const it of [...p.bag]) if (!it.k && it.q <= q && !BASE[it.b]?.tool && salvage(run, p, it.uid)) n++;
   return n;
 }
 
@@ -266,7 +277,7 @@ export function temperCost(run: Run, it: Item, who?: string | null): { souls: nu
 
 export function temper(run: Run, p: PlayerState, uid: number, fx: Fx[]): boolean {
   const it = findItem(p, uid);
-  if (!it || it.l >= B.gear.temperMax || !stationsNear(run, p).has('anvil')) return false;
+  if (!it || BASE[it.b]?.tool || it.l >= B.gear.temperMax || !stationsNear(run, p).has('anvil')) return false;
   const c = temperCost(run, it, p.id);
   const ec = econOf(run, p.id);
   if (!canSpend(run, p, { shard: c.shards }) || !pay(ec, c.souls)) {
@@ -289,7 +300,7 @@ export function rerollCost(run: Run, it: Item, who?: string | null): { souls: nu
 /** roll a piece again: same base and temper, new quality, stats and affixes */
 export function reroll(run: Run, p: PlayerState, uid: number, fx: Fx[]): boolean {
   const it = findItem(p, uid);
-  if (!it || !stationsNear(run, p).has('anvil')) return false;
+  if (!it || BASE[it.b]?.tool || !stationsNear(run, p).has('anvil')) return false;
   const c = rerollCost(run, it, p.id);
   const ec = econOf(run, p.id);
   if (!canSpend(run, p, { shard: c.shards }) || !pay(ec, c.souls)) {

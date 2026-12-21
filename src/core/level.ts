@@ -9,6 +9,7 @@ import type { Enemy, Item, PlayerState, Run } from './types';
 /** a piece of gear's level: its tier's land, its quality, and a little from tempering */
 export function itemLevel(it: Item | null | undefined): number {
   if (!it) return 0;
+  if (BASE[it.b]?.tool) return toolLevel(BASE[it.b]!.tier);
   const tier = BASE[it.b]?.tier ?? 0;
   return B.level.perLand * tier + B.level.item.base + (it.q ?? 1) + Math.floor((it.l ?? 0) * B.level.item.temper);
 }
@@ -24,7 +25,6 @@ export function playerLevel(run: Run, p: PlayerState): number {
   let hand = 0;
   const h = Array.isArray(p.bar) ? p.bar[p.hand] : p.eq?.weapon ? { k: 'item' as const, it: p.eq.weapon } : null;
   if (h?.k === 'item') hand = itemLevel(h.it);
-  else if (h?.k === 'tool') hand = toolLevel(econOf(run, p.id)[h.tool]);
   let sum = hand;
   for (const s of LEVEL_SLOTS) sum += itemLevel(p.eq?.[s]);
   return Math.floor(sum / (1 + LEVEL_SLOTS.length));

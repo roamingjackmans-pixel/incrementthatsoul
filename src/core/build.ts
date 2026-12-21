@@ -234,7 +234,7 @@ export function pieceCost(_run: Run, id: string, _who?: string | null): { mats: 
     if (d) land = Math.max(land, Number(d[1]));
   }
   const share = B.cost.piece[id] ?? (def.store !== undefined ? B.cost.piece.store : undefined) ?? B.cost.piece[def.cat] ?? 0;
-  const floor = priceFloor(_run, _who, land, share!);
+  const floor = priceFloor(_run, _who, land, share!, true);
   return { mats, souls: Math.round(Math.max((def.souls ?? 0) * B.cost.souls, floor)) };
 }
 

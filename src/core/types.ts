@@ -20,8 +20,8 @@ export interface Item {
   k?: 1;
 }
 
-/** one hand-bar slot: a weapon item, or a tool (which means "my camp's best axe / pickaxe": tools are tiers) */
-export type Hand = { k: 'item'; it: Item } | { k: 'tool'; tool: 'axe' | 'pick' };
+/** one hand-bar slot: a weapon, an axe or a pickaxe (all items; older saves had `{ k: 'tool' }`, see ensurePlayer) */
+export type Hand = { k: 'item'; it: Item };
 
 /** what a storage chest holds (Run.world.store, by the chest's tile key) */
 export interface Store {
@@ -417,8 +417,8 @@ export type Intent =
   | { t: 'guild'; op: 'invite' | 'accept' | 'leave'; id?: string }
   /** hold hand-bar slot i (0..7) */
   | { t: 'hand'; i: number }
-  /** put a backpack weapon (uid) or a tool into hand-bar slot i; with neither, empty slot i into the backpack */
-  | { t: 'bar'; i: number; uid?: number; tool?: 'axe' | 'pick' }
+  /** put a backpack weapon or tool (uid) into hand-bar slot i; without one, empty slot i into the backpack */
+  | { t: 'bar'; i: number; uid?: number }
   /** put into the storage chest at x, y: n of material m (all of it without n), one item, or everything that fits */
   | { t: 'store'; x: number; y: number; m?: string; n?: number; uid?: number; all?: 1 }
   /** take from the storage chest at x, y: n of material m (all that fits without n), one item, or everything that fits */

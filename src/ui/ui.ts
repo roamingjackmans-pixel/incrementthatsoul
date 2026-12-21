@@ -11,7 +11,7 @@ import { UNIVERSE_NAMES } from '../data/story';
 import { econOf, heldOf, kingMortal, mayUse, stoneOf } from '../core/camp';
 import { pactReady, sps, stonePct, strikePower, upCost, upgradeUnlocked } from '../core/economy';
 import { itemName, playerStats } from '../core/mods';
-import { heldWeapon, packCap, packUsed } from '../core/pack';
+import { bestTool, heldWeapon, packCap, packUsed } from '../core/pack';
 import { enemyLevel, playerLevel } from '../core/level';
 import { QUALITY } from '../data/items';
 import { interactTarget, type Target } from '../core/sim';
@@ -155,7 +155,7 @@ export class UI {
         const ec = econOf(run, p.id);
         return `${ec.ups.length}|${ec.pacts.length}|${pactReady(run, p.id)}|${UPGRADES.reduce((a, u) => a + (upgradeUnlocked(run, u, p.id) ? 1 : 0), 0)}|${Object.keys(ec.gens).length}`;
       }
-      case 'gear': return `${p.bag.length}|${p.bag.map((i) => i.uid + (i.k ?? 0) + i.l * 7 + i.q).join()}|${Object.values(p.eq).map((i) => (i ? i.uid + i.l : 0)).join()}|${p.food.length}|${p.hand}|${(p.bar ?? []).map((x) => (!x ? 0 : x.k === 'tool' ? x.tool : x.it.uid + x.it.l)).join()}|${Object.keys(p.mats ?? {}).length}|${p.packUp ?? 0}`;
+      case 'gear': return `${p.bag.length}|${p.bag.map((i) => i.uid + (i.k ?? 0) + i.l * 7 + i.q).join()}|${Object.values(p.eq).map((i) => (i ? i.uid + i.l : 0)).join()}|${p.food.length}|${p.hand}|${(p.bar ?? []).map((x) => (!x ? 0 : x.it.uid + x.it.l)).join()}|${Object.keys(p.mats ?? {}).length}|${p.packUp ?? 0}`;
       case 'craft': {
         const ec = econOf(run, p.id);
         // a new material held can make a new recipe show
@@ -408,18 +408,18 @@ export class UI {
       const p = app.me;
       if (!r || !p || !Array.isArray(p.bar)) return;
       const ec = econOf(r, p.id);
-      const sig = `${p.hand}|${p.bar.map((x) => (!x ? '' : x.k === 'tool' ? x.tool + ec[x.tool] : `${x.it.b}:${x.it.uid}:${x.it.l}`)).join(',')}`;
+      const sig = `${p.hand}|${p.bar.map((x) => (!x ? '' : `${x.it.b}:${x.it.uid}:${x.it.l}`)).join(',')}`;
       if (sig === handSig) return;
       handSig = sig;
       handBtns.forEach(([b, im], i) => {
         const x = p.bar[i] ?? null;
         b.classList.toggle('on', i === p.hand);
         b.classList.toggle('empty', !x);
-        const name = !x ? 'empty (bare hands)' : x.k === 'tool' ? (x.tool === 'axe' ? `Axe, tier ${ec.axe}` : `Pickaxe, tier ${ec.pick}`) : itemName(x.it);
+        const name = !x ? 'empty (bare hands)' : itemName(x.it);
         b.title = `${i + 1}: ${name}`;
         b.setAttribute('aria-label', `Hand slot ${i + 1}: ${name}`);
-        b.style.borderColor = x?.k === 'item' && i !== p.hand ? QUALITY[x.it.q]!.c : '';
-        if (x) im.src = x.k === 'tool' ? iconUrl(`${x.tool}_${Math.max(1, ec[x.tool])}`) : iconUrl(x.it.b);
+        b.style.borderColor = x && !BASE[x.it.b]?.tool && i !== p.hand ? QUALITY[x.it.q]!.c : '';
+        if (x) im.src = iconUrl(x.it.b);
       });
     });
     this.hud.appendChild(h('div', { id: 'h-bottom' }, handBox,
@@ -557,7 +557,7 @@ export class UI {
     // something far above you close by
     const pl = playerLevel(run, p);
     if (run.enemies.some((e) => e.hp > 0 && !e.boss && Math.hypot(e.x - p.x, e.y - p.y) < 9 && enemyLevel(run, e) - pl >= B.level.red)) return 'A red level means it is 5 or more levels above you: you will barely scratch it, and it hits far harder. Come back in better gear.';
-    if (!ec.axe) return 'Craft an axe and a pickaxe at the Workbench: better tools open up better trees and ore.';
+    if (!bestTool(p, 'axe')) return 'Craft an axe and a pickaxe at the Workbench: better tools open up better trees and ore.';
     if (!has('forge') && run.t > 420) return 'The Forge needs a Briar Heart. Mini-bosses guard dens around this land (orange on your map once seen); their hearts also wake the land’s boss.';
     if (!has('bed') && run.t < 1500) return 'Build a Bed so you wake up at home, and a Campfire to heal and keep the dark back.';
     if (run.hunt < 0.03 && run.t > 240 && run.t < 420) return 'The bar at the top is Mister Hush hunting you. When he arrives, you cannot hurt him. Not yet.';

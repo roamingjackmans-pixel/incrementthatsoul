@@ -12,7 +12,7 @@ import { incomeRef, tickIncome } from './price';
 import { mergeCharts } from './chart';
 import { SEALED, build, indoors, outsideSpot, pieceIndex, planterReady, removePiece, rooms, sealNodes } from './build';
 import { craft, equip, fitLevel, reroll, rollItem, salvage, salvageAll, temper, unequip } from './craft';
-import { BAR, barPut, canCarry, canSpend, ensurePack, ensurePlayer, gain, giveTools, heldTool, heldWeapon, nagFull, packFree, roomFor, spend, storeIn, takeOut } from './pack';
+import { BAR, barPut, bestTool, canCarry, canSpend, ensurePack, ensurePlayer, gain, giveTools, heldTool, heldWeapon, nagFull, packFree, roomFor, spend, storeIn, takeOut } from './pack';
 import { HOST, econOf, guildIntent, heldOf, kingMortal, lairKnown, learnLair, liveEcons, mayUse, pay, stoneList, stoneOf } from './camp';
 import { addSouls, buyGen, buyPath, buyUpgrade, choosePact, sps, strike, strikePower, tickEconomy } from './economy';
 import { modsOf, playerStats, shrineWeak, type Mods, type PStats } from './mods';
@@ -574,14 +574,14 @@ export function hitNode(run: Run, p: PlayerState, st: PStats, x: number, y: numb
   let power = 0;
   let hp = 0;
   if (o === O.tree) {
-    if (axe < tier) return deny(ec.axe >= tier ? 'Take your axe in hand (keys 1-8) to chop these.' : `These trees need a better axe (tier ${tier}).`);
+    if (axe < tier) return deny(bestTool(p, 'axe') >= tier ? 'Take your axe in hand (keys 1-8) to chop these.' : `These trees need a better axe (tier ${tier}).`);
     power = 1.2 * Math.pow(2.4, axe) * (st.weapon.kind === 'axe' ? 1.5 : 1);
     hp = 5 * Math.pow(2.4, tier);
   } else if (o === O.rock) {
     power = 1.2 * Math.pow(2.4, pick);
     hp = 6 * Math.pow(2.4, tier);
   } else {
-    if (pick < tier + 1) return deny(ec.pick >= tier + 1 ? 'Take your pickaxe in hand (keys 1-8) to break ore.' : ec.pick === 0 ? 'You need a pickaxe to break ore.' : `This ore needs a better pickaxe (tier ${tier + 1}).`);
+    if (pick < tier + 1) return deny(bestTool(p, 'pick') >= tier + 1 ? 'Take your pickaxe in hand (keys 1-8) to break ore.' : bestTool(p, 'pick') === 0 ? 'You need a pickaxe to break ore.' : `This ore needs a better pickaxe (tier ${tier + 1}).`);
     power = 1.2 * Math.pow(2.4, pick);
     hp = 9 * Math.pow(2.4, tier);
   }
@@ -1725,7 +1725,7 @@ function applyIntent(run: Run, p: PlayerState, it: Intent, fx: Fx[]): void {
       if (i >= 0 && i < BAR) p.hand = i;
       break;
     }
-    case 'bar': barPut(run, p, it.i, { uid: it.uid, tool: it.tool }, fx) && fx.push({ t: 'sfx', n: 'equip' }); break;
+    case 'bar': barPut(run, p, it.i, { uid: it.uid }, fx) && fx.push({ t: 'sfx', n: 'equip' }); break;
     case 'store': storeIn(run, p, it.x, it.y, it, fx); break;
     case 'take': takeOut(run, p, it.x, it.y, it, fx); break;
     case 'debug': {
@@ -1743,7 +1743,7 @@ function applyIntent(run: Run, p: PlayerState, it: Intent, fx: Fx[]): void {
       else if (it.k === 'god') run.flags.god = n;
       else if (it.k === 'tools') {
         ec.axe = ec.pick = n;
-        giveTools(run, p);
+        giveTools(run, p, n, n);
       }
       else if (it.k === 'bosses') for (let i = 0; i < n && i < 6; i++) run.bosses[BIOMES[i]!.boss] = 1;
       else if (it.k === 'shrines') for (let i = 0; i < n && i < 6; i++) run.shrines[BIOMES[i]!.id] = 1;

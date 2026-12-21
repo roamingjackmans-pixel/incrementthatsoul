@@ -1,6 +1,6 @@
 // What can be crafted, where, and from what. Gear recipes are built from the tier tables so a new tier is one row.
 import { GEAR_TIERS, tierSouls } from './balance';
-import { BASES, type BaseDef } from './items';
+import { BASES, TOOL_NAMES as TOOL, type BaseDef } from './items';
 import { BIOMES } from './biomes';
 
 export type Station = 'hand' | 'bench' | 'forge' | 'pot' | 'anvil';
@@ -61,7 +61,6 @@ for (const b of BASES) {
     cost: withCore(gearCost(b), b.tier, b.slot === 'weapon' || b.kind === 'chest' ? 2 : 1), souls: Math.round(tierSouls(b.tier) * (SOUL_MUL[b.kind] ?? 1)), out: { gear: b.id },
   });
 }
-const TOOL = ['', 'Flint', 'Copper', 'Iron', 'Moonsilver', 'Frostite', 'Emberite'];
 for (let k = 1; k <= 6; k++) {
   // a tool of tier k opens land k-1's trees and ore: past the first it needs the boss of the land before that
   const cost: Record<string, number> = k === 1 ? { wood0: 8, stone: 6 } : withCore({ [`bar${k - 2}`]: 6, [`wood${k - 2}`]: 6 }, k - 1, 1);

@@ -2,15 +2,16 @@
 import { describe, expect, it } from 'vitest';
 import { addPlayer, newRun } from '../../src/core/ascend';
 import { lairKnown } from '../../src/core/camp';
-import { craft, craftBlock, recipeCost, rollItem } from '../../src/core/craft';
+import { craft, craftBlock, recipeCost, recipeSouls, rollItem } from '../../src/core/craft';
 import { playerStats } from '../../src/core/mods';
-import { BAR, chestsNear, ensurePack, giveTools, haveMat, heldTool, heldWeapon, matSlots, packCap, packUsed, stackOf, storeUsed } from '../../src/core/pack';
+import { BAR, bestTool, chestsNear, ensurePack, giveTools, haveMat, heldTool, heldWeapon, matSlots, packCap, packUsed, stackOf, storeUsed } from '../../src/core/pack';
 import { hitNode, step } from '../../src/core/sim';
 import type { Fx, Input, Intent, Run } from '../../src/core/types';
 import { biomeAt, C, fixedPois, genAt, key, O, objAt, omenPois, waterAt } from '../../src/core/world';
 import { B } from '../../src/data/balance';
 import { BIOMES } from '../../src/data/biomes';
 import { RECIPE } from '../../src/data/recipes';
+import { BASE } from '../../src/data/items';
 
 const DT = 1 / 60;
 const world = (split: 0 | 1 = 0, seed = 4242): Run => {
@@ -50,9 +51,9 @@ describe('the hand bar', () => {
     // tools: owned, but they count only in hand
     run.axe = 2;
     run.pick = 2;
-    giveTools(run, p);
-    const ai = p.bar.findIndex((h) => h?.k === 'tool' && h.tool === 'axe');
-    const pi = p.bar.findIndex((h) => h?.k === 'tool' && h.tool === 'pick');
+    giveTools(run, p, 2, 2);
+    const ai = p.bar.findIndex((h) => BASE[h?.it.b ?? '']?.tool === 'axe');
+    const pi = p.bar.findIndex((h) => BASE[h?.it.b ?? '']?.tool === 'pick');
     expect(ai).toBeGreaterThanOrEqual(0);
     expect(pi).toBeGreaterThanOrEqual(0);
     expect(heldTool(run, p, 'axe')).toBe(0);
@@ -70,9 +71,7 @@ describe('the hand bar', () => {
   it('chops faster with the axe in hand, and ore needs the pickaxe in hand', () => {
     const run = world();
     const p = run.players.me!;
-    run.axe = 1;
-    run.pick = 1;
-    giveTools(run, p);
+    giveTools(run, p, 1, 1);
     const st = playerStats(run, p);
     const [tx, ty] = findObj(run, O.tree);
     // bare hands still chop a tier-0 tree, slowly
@@ -80,7 +79,7 @@ describe('the hand bar', () => {
     hitNode(run, p, st, tx, ty, O.tree, []);
     const bare = 5 - (run.world.nhp[key(tx, ty)] ?? 0);
     delete run.world.nhp[key(tx, ty)];
-    p.hand = p.bar.findIndex((h) => h?.k === 'tool' && h.tool === 'axe');
+    p.hand = p.bar.findIndex((h) => BASE[h?.it.b ?? '']?.tool === 'axe');
     hitNode(run, p, st, tx, ty, O.tree, []);
     const withAxe = 5 - (run.world.nhp[key(tx, ty)] ?? 0);
     expect(withAxe).toBeGreaterThan(bare * 1.8);
@@ -90,7 +89,7 @@ describe('the hand bar', () => {
     hitNode(run, p, st, ox, oy, O.ore, fx);
     expect(run.world.nhp[key(ox, oy)]).toBeUndefined();
     expect(fx.some((f) => f.t === 'toast' && /pickaxe in hand/.test(f.msg))).toBe(true);
-    p.hand = p.bar.findIndex((h) => h?.k === 'tool' && h.tool === 'pick');
+    p.hand = p.bar.findIndex((h) => BASE[h?.it.b ?? '']?.tool === 'pick');
     hitNode(run, p, st, ox, oy, O.ore, []);
     expect(run.world.nhp[key(ox, oy)] !== undefined || run.world.gone[key(ox, oy)] !== undefined).toBe(true);
   });
@@ -101,7 +100,93 @@ describe('the hand bar', () => {
     run.souls = 1e9;
     for (const [m, n] of Object.entries(recipeCost(run, RECIPE.axe_1!))) p.mats[m] = n;
     expect(craft(run, p, 'axe_1', 1, [])).toBe(true);
-    expect(p.bar.some((h) => h?.k === 'tool' && h.tool === 'axe')).toBe(true);
+    expect(p.bar.some((h) => BASE[h?.it.b ?? '']?.tool === 'axe')).toBe(true);
+  });
+
+  it('tools are your own: made again and again, taken off the bar, salvaged one at a time, never in bulk', () => {
+    const run = world();
+    const p = run.players.me!;
+    run.souls = 1e9;
+    const stock = (): void => {
+      for (const [m, n] of Object.entries(recipeCost(run, RECIPE.axe_1!))) p.mats[m] = (p.mats[m] ?? 0) + n;
+    };
+    stock();
+    expect(craft(run, p, 'axe_1', 1, [])).toBe(true);
+    stock();
+    expect(craft(run, p, 'axe_1', 1, [])).toBe(true);
+    const axes = p.bar.filter((h) => BASE[h?.it.b ?? '']?.tool === 'axe');
+    expect(axes).toHaveLength(2);
+    expect(run.axe).toBe(1);
+    // off the bar into the backpack
+    const i = p.bar.findIndex((h) => BASE[h?.it.b ?? '']?.tool === 'axe');
+    const uid = p.bar[i]!.it.uid;
+    act(run, ['me', { t: 'bar', i }]);
+    expect(p.bar[i]).toBeNull();
+    expect(p.bag.some((it) => it.uid === uid)).toBe(true);
+    // bulk salvage leaves it; salvaging it on its own takes it
+    act(run, ['me', { t: 'salvageAll', q: 7 }]);
+    expect(p.bag.some((it) => it.uid === uid)).toBe(true);
+    act(run, ['me', { t: 'salvage', uid }]);
+    expect(p.bag.some((it) => it.uid === uid)).toBe(false);
+    // back on the bar from the backpack
+    stock();
+    expect(craft(run, p, 'axe_1', 1, [])).toBe(true);
+    const j = p.bar.findIndex((h) => BASE[h?.it.b ?? '']?.tool === 'axe');
+    const u2 = p.bar[j]!.it.uid;
+    act(run, ['me', { t: 'bar', i: j }]);
+    act(run, ['me', { t: 'bar', i: 7, uid: u2 }]);
+    expect(p.bar[7]?.it.uid).toBe(u2);
+  });
+
+  it('in a shared camp, gear and tools cost the purse 1/2, 1/3, 1/4 with 2, 3, 4 players on; potions do not', () => {
+    const run = world();
+    const gear = RECIPE.sword2!;
+    const pot = RECIPE.potion1!;
+    const one = recipeSouls(run, gear, 'me');
+    const potOne = recipeSouls(run, pot, 'me');
+    addPlayer(run, 'b', 'B', 0);
+    expect(recipeSouls(run, gear, 'me') / one).toBeCloseTo(1 / 2, 2);
+    addPlayer(run, 'c', 'C', 0);
+    expect(recipeSouls(run, gear, 'me') / one).toBeCloseTo(1 / 3, 2);
+    addPlayer(run, 'd', 'D', 0);
+    expect(recipeSouls(run, gear, 'me') / one).toBeCloseTo(1 / 4, 2);
+    expect(recipeSouls(run, RECIPE.pick_3!, 'me') / recipeSouls(run, RECIPE.pick_3!, 'me')).toBe(1);
+    expect(recipeSouls(run, pot, 'me')).toBe(potOne);
+    // someone who left does not count
+    run.players.d!.on = 0;
+    expect(recipeSouls(run, gear, 'me') / one).toBeCloseTo(1 / 3, 2);
+    // a Soulstone each (own camps): full price, as alone
+    const split = newRun({ seed: 77, universe: 1, diff: 4, echo: {}, achN: 0, hostId: 'me', name: 'Me', look: 0 });
+    split.split = 1;
+    const solo = recipeSouls(split, gear, 'me');
+    addPlayer(split, 'b', 'B', 0);
+    addPlayer(split, 'c', 'C', 0);
+    expect(recipeSouls(split, gear, 'me')).toBe(solo);
+  });
+
+  it("an older save's tool slots become axes and pickaxes of the camp's tier", () => {
+    const run = world();
+    const p = run.players.me!;
+    run.axe = 3;
+    run.pick = 0;
+    (p.bar as unknown[])[5] = { k: 'tool', tool: 'axe' };
+    (p.bar as unknown[])[6] = { k: 'tool', tool: 'pick' };
+    ensurePack(run);
+    expect(p.bar[5]?.it.b).toBe('axe_3');
+    expect(p.bar[6]).toBeNull();
+  });
+
+  it('in co-op, a second player can make their own axe after the first one has', () => {
+    const run = world();
+    addPlayer(run, 'you', 'You', 0);
+    const me = run.players.me!;
+    const you = run.players.you!;
+    run.souls = 1e9;
+    for (const q of [me, you]) for (const [m, n] of Object.entries(recipeCost(run, RECIPE.axe_1!))) q.mats[m] = n;
+    expect(craft(run, me, 'axe_1', 1, [])).toBe(true);
+    expect(craft(run, you, 'axe_1', 1, [])).toBe(true);
+    expect(bestTool(you, 'axe')).toBe(1);
+    expect(bestTool(me, 'axe')).toBe(1);
   });
 });
 
@@ -256,7 +341,7 @@ describe('older saves', () => {
     expect(run.world.pieces[ks[0]!]?.id).toBe('chest');
     expect(p.bar[0]).toEqual({ k: 'item', it: sword });
     expect(p.eq.weapon).toBeNull();
-    expect(p.bar.some((h) => h?.k === 'tool' && h.tool === 'axe')).toBe(true);
+    expect(p.bar.some((h) => BASE[h?.it.b ?? '']?.tool === 'axe')).toBe(true);
     expect(p.mats).toEqual({});
     expect(p.packUp).toBe(0);
     // only once

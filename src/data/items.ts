@@ -46,12 +46,15 @@ export const WEAPONS: Record<WeaponKind, WeaponDef> = {
 export interface BaseDef {
   id: string;
   name: string;
-  slot: Slot;
+  /** 'tool': an axe or pickaxe, carried on the hand bar like a weapon */
+  slot: Slot | 'tool';
   tier: number;
   kind: string;
   /** [stat, value at Common with a middle roll] */
   stats: [Stat, number][];
   weapon?: WeaponKind;
+  /** an axe or a pickaxe (tier = the tool tier, 1..6) */
+  tool?: 'axe' | 'pick';
 }
 
 const W: [WeaponKind, string[]][] = [
@@ -79,7 +82,15 @@ for (let t = 0; t < GEAR_TIERS; t++) {
     { id: `charm${t}`, name: `${T} Soul Charm`, slot: 'charm', tier: t, kind: 'charm', stats: [['click', 10 + t * 8], ['gen', 4 + t * 3], ['luck', 2 + t * 1.5]] },
   );
 }
-export const BASE: Record<string, BaseDef> = Object.fromEntries(BASES.map((b) => [b.id, b]));
+export const TOOL_NAMES = ['', 'Flint', 'Copper', 'Iron', 'Moonsilver', 'Frostite', 'Emberite'];
+/** axes and pickaxes: items each player makes and carries (no stats, no quality; never dropped by creatures) */
+export const TOOL_BASES: BaseDef[] = [];
+for (let k = 1; k < TOOL_NAMES.length; k++)
+  TOOL_BASES.push(
+    { id: `axe_${k}`, name: `${TOOL_NAMES[k]} Wood Axe`, slot: 'tool', tier: k, kind: 'tool', tool: 'axe', stats: [] },
+    { id: `pick_${k}`, name: `${TOOL_NAMES[k]} Pickaxe`, slot: 'tool', tier: k, kind: 'tool', tool: 'pick', stats: [] },
+  );
+export const BASE: Record<string, BaseDef> = Object.fromEntries([...BASES, ...TOOL_BASES].map((b) => [b.id, b]));
 
 export const QUALITY = [
   { name: 'Crude', mul: 0.8, aff: 0, c: '#9a9088' },

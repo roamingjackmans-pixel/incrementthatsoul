@@ -15,7 +15,7 @@ import { comfort, itemName, itemPower, itemStats, modsOf, pathRank, playerStats 
 import { econOf, knowsPiece, knowsRecipe, mayUse } from '../core/camp';
 import { C, W, key, unkey } from '../core/world';
 import { SLOTS, type Item, type PlayerState, type Run, type Slot, type Store } from '../core/types';
-import { haveMat, heldWeapon, packCap, packUsed, stackOf, storeCap, storeUsed } from '../core/pack';
+import { handable, haveMat, heldWeapon, packCap, packUsed, stackOf, storeCap, storeUsed } from '../core/pack';
 import { itemLevel, playerLevel } from '../core/level';
 import { iconUrl, spriteUrl } from '../render/actors';
 import { floorSprite, pieceSprite } from '../render/sprites';
@@ -204,8 +204,20 @@ function statLine(s: Stat, v: number): string {
   return n;
 }
 
+/** what a piece is compared against: the weapon in hand, or what is worn in its slot (tools: nothing) */
+function wornIn(p: PlayerState, it: Item): Item | null {
+  const s = BASE[it.b]?.slot;
+  return !s || s === 'tool' ? null : s === 'weapon' ? heldWeapon(p) : p.eq[s];
+}
+
 export function itemCard(it: Item, vs?: Item | null): HTMLElement {
   const base = BASE[it.b]!;
+  if (base.tool) {
+    const what = base.tool === 'axe' ? 'chops trees' : 'breaks rock and ore';
+    return h('div', { class: 'itemcard' }, h('h4', { text: base.name }),
+      h('div', { class: 'dim', style: 'font-size:.8rem;margin-bottom:4px' }, h('b', { class: 'lvtag', text: `Level ${itemLevel(it)}` }), ` · ${base.tool === 'axe' ? 'Axe' : 'Pickaxe'}, tier ${base.tier}`),
+      h('div', { class: 'dim', style: 'font-size:.8rem', text: `In hand, it ${what} up to tier ${base.tier}. It is yours alone: everyone makes their own.` }));
+  }
   const q = QUALITY[it.q]!;
   const el = h('div', { class: 'itemcard' }, h('h4', { style: `color:${q.c}`, text: itemName(it) }),
     h('div', { class: 'dim', style: 'font-size:.8rem;margin-bottom:4px' }, h('b', { class: 'lvtag', text: `Level ${itemLevel(it)}` }), ` · ${TIER_NAMES[base.tier]} · ${base.slot}${base.weapon ? ` · ${WEAPONS[base.weapon].name}` : ''} · power ${fmt(itemPower(it))}`));
@@ -243,9 +255,9 @@ const gear: PanelFn = (ui, app) => {
   const sel = p.bag.find((i) => i.uid === selUid) ?? Object.values(p.eq).find((i) => i?.uid === selUid) ?? onBar(selUid) ?? null;
   const worn = sel ? Object.values(p.eq).includes(sel) : false;
   const inBar = sel ? onBar(sel.uid) === sel : false;
-  const isWeapon = (it: Item): boolean => BASE[it.b]?.slot === 'weapon';
-  // what a weapon is compared against: the one in your hand
-  const versus = (it: Item): Item | null => (isWeapon(it) ? heldWeapon(p) : p.eq[BASE[it.b]!.slot]);
+  // weapons and tools go on the hand bar
+  const isWeapon = (it: Item): boolean => handable(it);
+  const versus = (it: Item): Item | null => wornIn(p, it);
   const pick = (it: Item | null): void => {
     ui.state.gearSel = it?.uid;
     ui.refresh();
@@ -253,13 +265,12 @@ const gear: PanelFn = (ui, app) => {
   const itemBtn = (it: Item, k: string): HTMLElement => h('button', { class: 'it', style: `border-color:${QUALITY[it.q]!.c}`, 'data-k': k, 'aria-label': itemName(it), tip: () => itemCard(it, worn || onBar(it.uid) === it ? null : versus(it)),
     click: () => pick(it), ondblclick: () => app.intent({ t: 'equip', uid: it.uid }) }, img(iconUrl(it.b), 32), it.l ? h('small', { text: `+${it.l}` }) : null, it.k ? h('span', { class: 'lk', text: '🔒' }) : null, sel === it ? h('small', { style: 'left:3px;right:auto;color:#ffd84a', text: '●' }) : null);
   // the hand bar: pick a weapon below, then a slot to put it there; or take a slot in hand
-  const tools = (['axe', 'pick'] as const).filter((t) => ec[t] > 0 && !bar.some((b) => b?.k === 'tool' && b.tool === t));
   const handRow = h('div', { class: 'hands' }, bar.map((x, i) => {
-    const label = !x ? 'Empty' : x.k === 'tool' ? (x.tool === 'axe' ? `Axe ${ec.axe}` : `Pickaxe ${ec.pick}`) : itemName(x.it);
-    const icon = !x ? null : x.k === 'tool' ? img(iconUrl(`${x.tool}_${Math.max(1, ec[x.tool])}`), 32) : img(iconUrl(x.it.b), 32);
+    const label = !x ? 'Empty' : itemName(x.it);
+    const icon = !x ? null : img(iconUrl(x.it.b), 32);
     return h('div', { class: 'col center', style: 'gap:2px' },
-      h('button', { class: `it ${i === p.hand ? 'sel' : ''} ${x ? '' : 'empty'}`, style: x?.k === 'item' ? `border-color:${QUALITY[x.it.q]!.c}` : '', 'data-k': `bar-${i + 1}`, 'aria-label': `Hand slot ${i + 1}: ${label}`,
-        tip: x?.k === 'item' ? () => itemCard(x.it) : label,
+      h('button', { class: `it ${i === p.hand ? 'sel' : ''} ${x ? '' : 'empty'}`, style: x && !BASE[x.it.b]?.tool ? `border-color:${QUALITY[x.it.q]!.c}` : '', 'data-k': `bar-${i + 1}`, 'aria-label': `Hand slot ${i + 1}: ${label}`,
+        tip: x ? () => itemCard(x.it) : label,
         click: () => {
           // a weapon picked from the backpack goes into this slot; otherwise this slot is taken in hand (or picked to look at)
           if (sel && isWeapon(sel) && !inBar && !worn) {
@@ -270,10 +281,6 @@ const gear: PanelFn = (ui, app) => {
         } }, icon ?? '', h('small', { style: 'left:3px;right:auto;top:1px;bottom:auto', text: String(i + 1) })),
       i === p.hand ? h('span', { class: 'good', style: 'font-size:.68rem', text: 'in hand' }) : h('span', { class: 'dim', style: 'font-size:.68rem', text: x ? '' : 'empty' }));
   }));
-  const toolBtns = tools.length ? h('div', { class: 'row wrap' }, tools.map((t) => h('button', { class: 'small', 'data-k': `bar-${t}`, text: `Put the ${t === 'axe' ? 'axe' : 'pickaxe'} on your hand bar`, click: () => {
-    const free = bar.findIndex((b) => !b);
-    app.intent({ t: 'bar', i: free >= 0 ? free : p.hand, tool: t });
-  } }))) : null;
   const slots = h('div', { class: 'slots' }, ARMOUR.map((sl) => {
     const it = p.eq[sl];
     return h('div', { class: 'col center', style: 'gap:2px' }, it ? itemBtn(it, `eq-${sl}`) : h('button', { class: 'it empty', disabled: true, text: '—' }), h('span', { class: 'dim', style: 'font-size:.7rem', text: SLOT_NAME[sl] }));
@@ -293,7 +300,7 @@ const gear: PanelFn = (ui, app) => {
     const shards = haveMat(run, p, 'shard');
     actions.append(itemCard(sel, worn || inBar ? null : versus(sel)),
       h('div', { class: 'row wrap' },
-        worn ? h('button', { text: 'Take off', 'data-k': 'a-off', click: () => app.intent({ t: 'unequip', slot: BASE[sel.b]!.slot }) })
+        worn ? h('button', { text: 'Take off', 'data-k': 'a-off', click: () => app.intent({ t: 'unequip', slot: BASE[sel.b]!.slot as Slot }) })
           : inBar ? h('button', { text: 'Back to the backpack', 'data-k': 'a-unbar', click: () => {
             app.intent({ t: 'bar', i: bar.findIndex((b) => b?.k === 'item' && b.it.uid === sel.uid) });
             pick(null);
@@ -305,7 +312,7 @@ const gear: PanelFn = (ui, app) => {
           app.intent({ t: 'salvage', uid: sel.uid });
           pick(null);
         } }) : null),
-      h('div', { class: 'row wrap' },
+      BASE[sel.b]?.tool ? '' : h('div', { class: 'row wrap' },
         h('button', { 'data-k': 'a-temper', disabled: !anvil || sel.l >= 10 || ec.souls < tc.souls || shards < tc.shards, tip: anvil ? 'Make every stat on it 6% stronger. Up to +10.' : 'Stand by a Soul Anvil.', click: () => app.intent({ t: 'temper', uid: sel.uid }) }, `Temper · ${fmt(tc.souls)} souls, ${tc.shards} shards`),
         h('button', { 'data-k': 'a-reroll', disabled: !anvil || ec.souls < rc.souls || shards < rc.shards, tip: anvil ? 'Roll every stat again. The quality stays.' : 'Stand by a Soul Anvil.', click: () => app.intent({ t: 'reroll', uid: sel.uid }) }, `Re-roll · ${fmt(rc.souls)} souls, ${rc.shards} shards`)));
   } else actions.appendChild(h('p', { class: 'dim', text: 'Pick a piece to see what it rolled. Double-click a weapon to take it in hand, or armour to put it on.' }));
@@ -325,7 +332,7 @@ const gear: PanelFn = (ui, app) => {
       h('div', { class: 'col' },
         h('h3', { style: 'margin:0', text: 'Hand bar' }),
         h('div', { class: 'dim', style: 'font-size:.8rem', text: `Keys 1–8 (or the wheel) switch what is in your hand. Only the weapon or tool in your hand counts: an axe for trees, a pickaxe for ore.` }),
-        handRow, toolBtns,
+        handRow,
         h('h3', { style: 'margin:6px 0 0', text: 'Worn' }), slots, stats, food),
       h('div', { class: 'col' },
         h('div', { class: 'row' }, h('h3', { class: `grow ${used >= cap ? 'bad' : ''}`, text: `Backpack ${used}/${cap}` }),
@@ -436,7 +443,7 @@ const craft: PanelFn = (ui, app) => {
   const list = h('div', { class: 'grid ups', style: 'margin-top:8px' });
   // show what you could make now, plus the next tier to aim for
   const top = Math.min(7, ec.forge + 1 + (ec.pick > ec.forge ? 1 : 0));
-  const rows = RECIPES.filter((r) => here(r) && r.group === tab && r.tier <= Math.max(1, top) && !(r.out.axe && ec.axe >= r.out.axe) && !(r.out.pick && ec.pick >= r.out.pick));
+  const rows = RECIPES.filter((r) => here(r) && r.group === tab && r.tier <= Math.max(1, top));
   // a recipe shows only once you have held every material it needs
   const known = rows.filter((r) => knowsRecipe(run, p.id, r.id));
   const hidden = rows.length - known.length;
@@ -463,7 +470,7 @@ const craft: PanelFn = (ui, app) => {
     h('p', { class: 'dim', style: 'margin:0 0 6px;font-size:.85rem', text: STATION_NOTE[at] }),
     groups.length > 1 ? tabEl : null, known.length ? list : h('p', { class: 'dim', text: 'Nothing here yet.' }),
     hidden ? h('p', { class: 'dim', style: 'font-size:.82rem', text: `${hidden} more ${hidden === 1 ? 'recipe' : 'recipes'} here will show once you have held every material ${hidden === 1 ? 'it needs' : 'they need'}.` }) : null, tab === 'Weapons' || tab === 'Armour' || tab === 'Trinkets' ? odds : null,
-    app.lastItem ? h('div', { class: 'card', style: 'margin-top:8px' }, h('div', { class: 'dim', text: 'You just made:' }), itemCard(app.lastItem, BASE[app.lastItem.b]!.slot === 'weapon' ? (heldWeapon(p) === app.lastItem ? null : heldWeapon(p)) : p.eq[BASE[app.lastItem.b]!.slot] === app.lastItem ? null : p.eq[BASE[app.lastItem.b]!.slot])) : null,
+    app.lastItem ? h('div', { class: 'card', style: 'margin-top:8px' }, h('div', { class: 'dim', text: 'You just made:' }), itemCard(app.lastItem, wornIn(p, app.lastItem) === app.lastItem ? null : wornIn(p, app.lastItem))) : null,
   ]);
 };
 

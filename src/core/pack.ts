@@ -1,8 +1,8 @@
 // The hand bar, the backpack and storage chests.
 //
-// Hand bar: 8 slots (keys 1-8). A slot holds a weapon item or a tool; tools are the camp's tiers (econ.axe / econ.pick),
-// so a tool slot means "my best axe / pickaxe". Only the held slot counts: its weapon fights, its tool gathers. Armour,
-// off-hand, trinket and charm are worn and always count.
+// Hand bar: 8 slots (keys 1-8). A slot holds an item: a weapon, an axe or a pickaxe. Tools are items each player makes
+// (as many as they like) and can salvage; econ.axe / econ.pick only remember the best tier the camp has made. Only the
+// held slot counts: its weapon fights, its tool gathers. Armour, off-hand, trinket and charm are worn and always count.
 //
 // Backpack: every player carries gear (one slot each) and materials (one slot per stack) in B.pack.base slots plus
 // what treasure chests added. A full backpack picks nothing up.
@@ -49,23 +49,48 @@ export function ensurePlayer(run: Run, p: PlayerState): void {
       p.bar[0] = { k: 'item', it: w };
       p.eq.weapon = null;
     }
-    giveTools(run, p);
+    const ec = econOf(run, p.id);
+    giveTools(run, p, ec.axe, ec.pick);
   }
   while (p.bar.length < BAR) p.bar.push(null);
+  // older saves: a tool slot meant "the camp's best axe / pickaxe"; now it is an axe or pickaxe of that tier
+  for (let i = 0; i < p.bar.length; i++) {
+    const old = p.bar[i] as unknown as { k?: string; tool?: 'axe' | 'pick' } | null;
+    if (old?.k !== 'tool') continue;
+    const tier = old.tool === 'axe' || old.tool === 'pick' ? econOf(run, p.id)[old.tool] : 0;
+    p.bar[i] = tier > 0 ? { k: 'item', it: toolItem(run, old.tool!, tier) } : null;
+  }
   if (!(p.hand >= 0 && p.hand < BAR)) p.hand = 0;
 }
 
-/** put the camp's axe and pickaxe on the bar (first free slots) if they are not there yet */
-export function giveTools(run: Run, p: PlayerState): void {
-  const ec = econOf(run, p.id);
-  if (ec.axe > 0) giveTool(p, 'axe');
-  if (ec.pick > 0) giveTool(p, 'pick');
+/** a new axe or pickaxe of a tier */
+export function toolItem(run: Run, tool: 'axe' | 'pick', tier: number): Item {
+  return { uid: run.nextId++, b: `${tool}_${Math.max(1, Math.min(6, Math.floor(tier)))}`, q: 1, r: [], a: [], l: 0 };
 }
-export function giveTool(p: PlayerState, tool: 'axe' | 'pick'): boolean {
-  if (!Array.isArray(p.bar) || p.bar.some((h) => h?.k === 'tool' && h.tool === tool)) return false;
+/** what goes on the hand bar: weapons and tools */
+export const handable = (it: Item): boolean => BASE[it.b]?.slot === 'weapon' || BASE[it.b]?.slot === 'tool';
+/** the best axe / pickaxe a player carries, on the bar or in the backpack (0 = none) */
+export function bestTool(p: PlayerState, tool: 'axe' | 'pick'): number {
+  let n = 0;
+  const see = (it: Item | null | undefined): void => {
+    const b = it ? BASE[it.b] : undefined;
+    if (b?.tool === tool && b.tier > n) n = b.tier;
+  };
+  for (const h of p.bar ?? []) see(h?.it);
+  for (const it of p.bag ?? []) see(it);
+  return n;
+}
+/** give a player an axe and a pickaxe of these tiers (a starting gift), unless they carry one as good */
+export function giveTools(run: Run, p: PlayerState, axe: number, pick: number): void {
+  giveTool(run, p, 'axe', axe);
+  giveTool(run, p, 'pick', pick);
+}
+export function giveTool(run: Run, p: PlayerState, tool: 'axe' | 'pick', tier: number): boolean {
+  if (!Array.isArray(p.bar) || !(tier > 0) || bestTool(p, tool) >= tier) return false;
+  const it = toolItem(run, tool, tier);
   const i = p.bar.indexOf(null);
-  if (i < 0) return false;
-  p.bar[i] = { k: 'tool', tool };
+  if (i >= 0) p.bar[i] = { k: 'item', it };
+  else p.bag.push(it);
   return true;
 }
 
@@ -80,9 +105,9 @@ export function heldWeapon(p: PlayerState): Item | null {
   return h?.k === 'item' && BASE[h.it.b]?.slot === 'weapon' ? h.it : null;
 }
 /** the axe / pickaxe tier in hand (0 = bare hands) */
-export function heldTool(run: Run, p: PlayerState, tool: 'axe' | 'pick'): number {
-  const h = held(p);
-  return h?.k === 'tool' && h.tool === tool ? econOf(run, p.id)[tool] : 0;
+export function heldTool(_run: Run, p: PlayerState, tool: 'axe' | 'pick'): number {
+  const b = BASE[held(p)?.it.b ?? ''];
+  return b?.tool === tool ? b.tier : 0;
 }
 
 export const packCap = (_run: Run, p: PlayerState): number => B.pack.base + (p.packUp ?? 0);
@@ -290,8 +315,8 @@ export function takeOut(run: Run, p: PlayerState, x: number, y: number, o: { m?:
 
 // ------------------------------------------------------------------ the hand bar
 
-/** the bar intent: put a backpack weapon (or one already on the bar) or a tool into slot i; with neither, empty slot i */
-export function barPut(run: Run, p: PlayerState, i: number, o: { uid?: number; tool?: 'axe' | 'pick' }, fx: Fx[]): boolean {
+/** the bar intent: put a backpack weapon or tool (or one already on the bar) into slot i; without one, empty slot i */
+export function barPut(run: Run, p: PlayerState, i: number, o: { uid?: number }, fx: Fx[]): boolean {
   ensurePlayer(run, p);
   i = Math.floor(i);
   if (!(i >= 0 && i < BAR)) return false;
@@ -306,33 +331,15 @@ export function barPut(run: Run, p: PlayerState, i: number, o: { uid?: number; t
       return true;
     }
     const b = p.bag.findIndex((it) => it.uid === o.uid);
-    if (b < 0 || BASE[p.bag[b]!.b]?.slot !== 'weapon') return false;
+    if (b < 0 || !handable(p.bag[b]!)) return false;
     const it = p.bag.splice(b, 1)[0]!;
-    if (old?.k === 'item') p.bag.push(old.it);
+    if (old) p.bag.push(old.it);
     p.bar[i] = { k: 'item', it };
     return true;
   }
-  if (o.tool === 'axe' || o.tool === 'pick') {
-    if (!(econOf(run, p.id)[o.tool] > 0)) {
-      fx.push({ t: 'toast', msg: o.tool === 'axe' ? 'You have no axe yet.' : 'You have no pickaxe yet.', p: p.id });
-      return false;
-    }
-    const j = p.bar.findIndex((h) => h?.k === 'tool' && h.tool === o.tool);
-    if (j === i) return true;
-    if (j >= 0) p.bar[j] = old;
-    else if (old?.k === 'item') {
-      if (packFree(run, p) < 1) return nagFull(run, p, fx), false;
-      p.bar[i] = null;
-      p.bag.push(old.it);
-    }
-    p.bar[i] = { k: 'tool', tool: o.tool };
-    return true;
-  }
   if (!old) return false;
-  if (old.k === 'item') {
-    if (packFree(run, p) < 1) return nagFull(run, p, fx), false;
-    p.bag.push(old.it);
-  }
+  if (packFree(run, p) < 1) return nagFull(run, p, fx), false;
+  p.bag.push(old.it);
   p.bar[i] = null;
   return true;
 }
