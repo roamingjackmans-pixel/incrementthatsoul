@@ -7,6 +7,7 @@ import { spawnEnemy } from '../../src/core/sim';
 import type { Input } from '../../src/core/types';
 import { C, key } from '../../src/core/world';
 import { Session } from '../../src/game/session';
+import { PRESETS, lookCode } from '../../src/data/looks';
 import type { Link, RoomMember } from '../../src/net/room';
 
 class Relay {
@@ -86,7 +87,8 @@ class FakeLink {
 
 const still = (): Input => ({ mx: 0, my: 0, ax: 0, ay: -1, atk: false, sprint: false });
 
-function room(split: 0 | 1 = 0) {
+/** a host and one guest; `made`: the guest has already made their character (most tests skip the maker) */
+function room(split: 0 | 1 = 0, made = true) {
   const relay = new Relay();
   const profile = newProfile();
   const run = startUniverse(profile, 'me', 1, 9001);
@@ -97,7 +99,7 @@ function room(split: 0 | 1 = 0) {
   host.hostOn(hostLink as unknown as Link);
   const guestLink = new FakeLink(relay, 'g1', false);
   relay.join(guestLink);
-  const guest = Session.guest(guestLink as unknown as Link, 'g1', 'Friend', 3);
+  const guest = Session.guest(guestLink as unknown as Link, 'g1', 'Friend', PRESETS[3]!);
   /** play `secs` seconds at 60 frames a second on both machines */
   const play = (secs: number): void => {
     for (let i = 0; i < Math.round(secs * 60); i++) {
@@ -107,12 +109,55 @@ function room(split: 0 | 1 = 0) {
       guest.advance(1 / 60);
     }
   };
+  if (made) {
+    play(0.6);
+    guest.intent({ t: 'look', code: lookCode(PRESETS[3]!), name: 'Friend' });
+    play(0.3);
+  }
   return { relay, host, guest, play };
 }
 
 describe('co-op over a laggy relay', () => {
+  it('someone new to the world makes their character first, then steps in looking like it', () => {
+    const { host, guest, play } = room(0, false);
+    play(0.6);
+    const g = host.run.players.g1!;
+    expect(g.wait).toBe(1);
+    expect(g.on).toBe(0);
+    expect(guest.player?.wait).toBe(1);
+    // walking before they are in does nothing
+    const x = g.x;
+    guest.input = { ...still(), mx: 1 };
+    play(0.5);
+    expect(host.run.players.g1!.x).toBe(x);
+    guest.input = still();
+    const look = { ...PRESETS[5]!, hair: 'afro', extra: 'cape' };
+    guest.intent({ t: 'look', code: lookCode(look), name: 'Wren' });
+    play(0.6);
+    const h = host.run.players.g1!;
+    expect(h.wait).toBeUndefined();
+    expect(h.on).toBe(1);
+    expect(h.name).toBe('Wren');
+    expect(lookCode(h.look)).toBe(lookCode(look));
+    // the host's picture of everyone carries the look back to the guest
+    expect(lookCode(guest.run.players.g1!.look)).toBe(lookCode(look));
+    expect(guest.run.players.g1!.on).toBe(1);
+  });
+
+  it('a friend on a copy of the game from before the maker steps straight in', () => {
+    const { host, relay, play } = room();
+    const old = new FakeLink(relay, 'g2', false);
+    relay.join(old);
+    old.sendHost({ t: 'hello', name: 'Oldie', look: 2 });
+    play(0.6);
+    const g = host.run.players.g2!;
+    expect(g.wait).toBeUndefined();
+    expect(g.on).toBe(1);
+    expect(g.look).toEqual(PRESETS[2]);
+  });
+
   it('a guest says hello and gets the whole world', () => {
-    const { host, guest, play } = room();
+    const { host, guest, play } = room(0, false);
     expect(guest.ready).toBe(false);
     play(0.6);
     expect(guest.ready).toBe(true);
@@ -278,7 +323,7 @@ describe('co-op edge cases', () => {
   });
 
   it('a guest knocking on a full world is told so instead of watching it without a body', () => {
-    const { host, guest, play } = room();
+    const { host, guest, play } = room(0, false);
     for (const id of ['a', 'b', 'c']) addPlayer(host.run, id, id, 0);
     play(1);
     expect(guest.closed).not.toBe('');
@@ -297,7 +342,7 @@ describe('co-op edge cases', () => {
   });
 
   it('nothing a guest presses before the world arrives is sent', () => {
-    const { host, guest, play } = room();
+    const { host, guest, play } = room(0, false);
     host.run.souls = 1000;
     guest.intent({ t: 'gen', id: 'sprite', n: 1 });
     play(0.6);

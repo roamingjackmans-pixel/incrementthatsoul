@@ -14,7 +14,9 @@ import { stones } from '../core/economy';
 import { chargeLane, laneAngles, lockOf, wedgeFrom, wedgeR } from '../core/sim';
 import type { Fx, Run, Settings } from '../core/types';
 import { C, CH, NODE, O, W, biomeAt, blightEdge, chunkAt, clock, darkness, poisNear, ringDist, unkey, vnoise } from '../core/world';
-import { childSprite, creatureSprite, heroSprite, weaponSprite } from './actors';
+import { childSprite, creatureSprite, weaponSprite } from './actors';
+import { heroSprite } from './hero';
+import { asLook } from '../data/looks';
 import { Pen, cached, glowSprite, hashN, type Sprite } from './pen';
 import { makeCanvas } from './pixel';
 import {
@@ -712,7 +714,8 @@ export class Renderer {
       const flip = side && p.ax < 0;
       const fr = p.roll > 0 ? 3 : p.mv ? 1 + (Math.floor(time * (p.mv === 2 ? 11 : 8)) & 1) : 0;
       const tier = (slot: 'chest' | 'helm' | 'legs'): number => (p.eq[slot] ? (BASE[p.eq[slot]!.b]?.tier ?? 0) : -1);
-      const hs = heroSprite(p.look, dir, fr, tier('chest'), tier('helm'), tier('legs'));
+      // (an older host's world can still carry a preset number)
+      const hs = heroSprite(typeof p.look === 'object' && p.look ? p.look : asLook(p.look), dir, fr, tier('chest'), tier('helm'), tier('legs'));
       // what is in their hand: a weapon, or a tool (drawn in their camp's tool tier)
       const hd = held(p);
       const tl = hd?.k === 'tool' ? hd.tool : null;

@@ -294,3 +294,42 @@ test('a storage chest holds what you carry', async ({ page }, info) => {
   await page.evaluate(() => { (window as any).__its.run.players.me.x += 12; });
   await expect(page.getByRole('heading', { name: 'Oak Chest' })).toHaveCount(0);
 });
+
+test('you make your character, and change it later at a Mirror', async ({ page }, info) => {
+  test.skip(info.project.name !== 'desktop', 'one size is enough');
+  await page.goto('./?debug');
+  await page.evaluate(() => localStorage.clear());
+  await page.reload();
+  await page.getByRole('button', { name: 'New game' }).click();
+  await page.locator('[data-k="mk-tab-Hair"]').click();
+  await page.locator('[data-k="mk-hair-next"]').click();
+  await page.locator('[data-k="mk-hairCol-teal"]').click();
+  // the choice keeps focus so a gamepad can keep pressing
+  await expect(page.locator('[data-k="mk-hairCol-teal"]')).toBeFocused();
+  await page.locator('[data-k="mk-tab-Extras"]').click();
+  await page.locator('[data-k="mk-extra-next"]').click();
+  await page.getByRole('button', { name: 'Begin' }).click();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#h-souls')).toBeVisible();
+  const look = () => page.evaluate(() => (window as any).__its.run.players.me.look);
+  expect(await look()).toMatchObject({ hair: 'messy', hairCol: 'teal', extra: 'scarf' });
+  // a Mirror next to you opens the maker on your look
+  await page.evaluate(async () => {
+    const w = (window as any).__its;
+    const path = '/games/incrementthatsoul/src/core/world.ts';
+    const world = await import(/* @vite-ignore */ path);
+    const me = w.run.players.me;
+    w.run.world.pieces[world.key(1030, 1030)] = { id: 'mirror', hp: 60, o: 'me' };
+    w.run.world.rev++;
+    me.x = 1030.5;
+    me.y = 1031.6;
+  });
+  await expect(page.locator('#h-prompt')).toContainText('Change your look', { timeout: 5000 });
+  await page.keyboard.press('KeyE');
+  await expect(page.getByRole('dialog', { name: 'Mirror' })).toBeVisible();
+  await page.locator('[data-k="mk-tab-Hair"]').click();
+  await page.locator('[data-k="mk-hair-next"]').click();
+  await page.getByRole('button', { name: 'Keep this look' }).click();
+  await expect.poll(async () => (await look()).hair).toBe('slick');
+  expect(await page.evaluate(() => (window as any).__its.profile.look.hair)).toBe('slick');
+});

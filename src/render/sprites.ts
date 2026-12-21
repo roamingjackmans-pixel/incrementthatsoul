@@ -744,6 +744,17 @@ const PIECE_DRAW: Record<string, { w: number; h: number; ax: number; ay: number;
     p.tri(7, 13, 5, 18, 9, 18, '#a24cf0');
     p.px(7, 15, '#fbe3ff');
   } },
+  mirror: { w: 14, h: 24, ax: 7, ay: 23, o: WOOD.o, d: (p) => {
+    p.rect(2, 20, 10, 3, WOOD.a);
+    p.rect(2, 20, 10, 1, WOOD.l);
+    p.ell(7, 10, 5.5, 8.6, WOOD.d);
+    p.ell(7, 10, 4.3, 7.4, '#a9c6dc');
+    p.ell(7.6, 11.4, 3.2, 5.4, '#8fb0ca');
+    p.line(4, 7, 7, 3, '#f4fbff');
+    p.px(5, 9, '#f4fbff');
+    p.px(9, 15, '#d8ecfa');
+    p.px(7, 1, '#ffd84a');
+  } },
   toybox: { w: 14, h: 14, ax: 7, ay: 13, o: WOOD.o, d: (p) => {
     p.rect(1, 5, 12, 8, '#4f7fa8');
     p.rect(1, 5, 12, 1, '#8fbbe0');

@@ -2,19 +2,20 @@
 // rules at 60 steps a second; guests move themselves, send what they want to do, and mirror what the host sends:
 // a small "dyn" picture 12 times a second (where everything is) and a whole copy of the rest once a second.
 import { B } from '../data/balance';
+import { asLook, lookCode } from '../data/looks';
 import { addPlayer } from '../core/ascend';
 import { campOf } from '../core/camp';
 import { playerStats } from '../core/mods';
 import { idleStep, movePlayer, startRoll, step } from '../core/sim';
-import type { Enemy, Fx, Input, Intent, PlayerState, Run, Shot } from '../core/types';
+import type { Enemy, Fx, Input, Intent, Look, PlayerState, Run, Shot } from '../core/types';
 import { NO_INPUT } from '../core/types';
 import { key } from '../core/world';
 import type { Link } from '../net/room';
 
 const DT = 1 / 60;
 
-/** id, x, y, ax, ay, hp, st, dead, inv, roll, sw, mv, cd, scd, pcd, look, then, in an own-camps world, the souls in that player's camp (older hosts and the host's own row leave it off: the host's camp travels as Dyn.s) */
-type PRow = [string, number, number, number, number, number, number, number, number, number, number, number, number, number, number, number, number?, number?];
+/** id, x, y, ax, ay, hp, st, dead, inv, roll, sw, mv, cd, scd, pcd, look (lookCode; a preset number from older hosts), then, in an own-camps world, the souls in that player's camp (older hosts and the host's own row leave it off: the host's camp travels as Dyn.s) */
+type PRow = [string, number, number, number, number, number, number, number, number, number, number, number, number, number, number, string | number, number?, number?];
 type ERow = [number, string, number, number, number, number, number, string, number, number, number, number, number, number, number, number, number, number, number];
 /** id, x, y, vx, vy, owner, kind, radius, life, then a blast's fuse or how far a shockwave spreads */
 type SRow = [number, number, number, number, number, string, string, number, number, number?];
@@ -52,10 +53,10 @@ interface Bye {
 interface Crossing {
   t: 'crossing';
 }
-type GuestMsg = { t: 'hello'; name: string; look: number } | { t: 'scene'; on: 0 | 1 } | { t: 'in'; i: [number, number, number, number, number, number, number, number] } | { t: 'it'; it: Intent };
+type GuestMsg = { t: 'hello'; name: string; look: string | number } | { t: 'scene'; on: 0 | 1 } | { t: 'in'; i: [number, number, number, number, number, number, number, number] } | { t: 'it'; it: Intent };
 
 /** intent fields that must be text; every other field must be a finite number */
-const TEXT = new Set(['t', 'id', 'key', 'slot', 'k', 'op']);
+const TEXT = new Set(['t', 'id', 'key', 'slot', 'k', 'op', 'code', 'name']);
 function sane(it: Record<string, unknown>): boolean {
   for (const k in it) if (TEXT.has(k) ? typeof it[k] !== 'string' : !Number.isFinite(it[k])) return false;
   return true;
@@ -144,8 +145,10 @@ export class Session {
 
   private setOn(id: string, on: boolean): void {
     const p = this.run.players[id];
-    if (p && p.on !== (on ? 1 : 0)) {
-      p.on = on ? 1 : 0;
+    // someone still making their character stays out of the world while they are online
+    const want = on && !p?.wait ? 1 : 0;
+    if (p && p.on !== want) {
+      p.on = want;
       if (!on) {
         delete this.inputs[id];
         delete this.scenes[id];
@@ -155,7 +158,7 @@ export class Session {
   }
 
   /** visit a friend's world (the link must already have joined their room) */
-  static guest(link: Link, me: string, name: string, look: number): Session {
+  static guest(link: Link, me: string, name: string, look: Look): Session {
     const blank = { players: {}, enemies: [], shots: [], world: { seed: 0, gone: {}, nhp: {}, floors: {}, pieces: {}, used: {}, rev: 0 }, t: 0 } as unknown as Run;
     const s = new Session(blank, me);
     s.mode = 'guest';
@@ -165,7 +168,7 @@ export class Session {
     link.onSignal = (_from, m) => s.fromHost(m as Dyn | Full | Bye);
     link.onHostAway = (away) => (s.hostAway = away);
     link.onClosed = (why) => (s.closed = why || 'The host closed the game.');
-    link.sendHost({ t: 'hello', name, look } satisfies GuestMsg);
+    link.sendHost({ t: 'hello', name, look: lookCode(look) } satisfies GuestMsg);
     return s;
   }
 
@@ -263,18 +266,26 @@ export class Session {
   private fromGuest(from: string, msg: GuestMsg): void {
     if (!msg || typeof msg !== 'object' || !this.link) return;
     if (msg.t === 'hello') {
-      const count = Object.values(this.run.players).filter((p) => p.on).length;
+      const count = Object.values(this.run.players).filter((p) => p.on || p.wait).length;
       if (!this.run.players[from] && count >= B.net.maxPlayers) {
         this.link.sendTo(from, { t: 'bye', why: 'That world is full.' } satisfies Bye);
         return;
       }
-      addPlayer(this.run, from, String(msg.name ?? 'Friend').slice(0, 16) || 'Friend', Number(msg.look) | 0);
+      // someone new to this world makes their character before they step into it (src/ui/maker.ts). A copy of the game
+      // from before the maker says hello with a preset number and has no maker: it steps straight in.
+      const fresh = !this.run.players[from];
+      const np = addPlayer(this.run, from, String(msg.name ?? 'Friend').slice(0, 16) || 'Friend', asLook(msg.look));
+      if (fresh && typeof msg.look === 'string') {
+        np.wait = 1;
+        np.on = 0;
+      }
       this.link.sendTo(from, this.full(true));
       this.onGuestsChanged?.();
       return;
     }
     const p = this.run.players[from];
-    if (!p || !p.on) return;
+    const finishing = !!p?.wait && msg.t === 'it' && (msg.it as { t?: unknown } | undefined)?.t === 'look';
+    if (!p || (!p.on && !finishing)) return;
     if (msg.t === 'scene') {
       if (msg.on) this.scenes[from] ??= this.now;
       else delete this.scenes[from];
@@ -311,7 +322,7 @@ export class Session {
       for (const id in run.players) {
         const p = run.players[id]!;
         if (!p.on) continue;
-        const row: PRow = [id, r2(p.x), r2(p.y), r2(p.ax), r2(p.ay), Math.round(p.hp), Math.round(p.st), r2(p.dead), r2(p.inv), r2(p.roll), r2(p.sw), p.mv, r2(p.cd), r2(p.scd), r2(p.pcd), p.look, p.hand ?? 0];
+        const row: PRow = [id, r2(p.x), r2(p.y), r2(p.ax), r2(p.ay), Math.round(p.hp), Math.round(p.st), r2(p.dead), r2(p.inv), r2(p.roll), r2(p.sw), p.mv, r2(p.cd), r2(p.scd), r2(p.pcd), lookCode(p.look), p.hand ?? 0];
         const camp = campOf(run, id);
         if (camp) row.push(camp.souls);
         P.push(row);
@@ -396,7 +407,7 @@ export class Session {
       p.cd = row[12];
       p.scd = row[13];
       p.pcd = row[14];
-      p.look = row[15];
+      if (row[15] !== lookCode(p.look)) p.look = asLook(row[15]);
       const camp = campOf(run, row[0]);
       if (camp && Number.isFinite(row[17])) camp.souls = row[17]!;
       // which hand-bar slot each player holds (my own switch shows at once, so a picture older than it is ignored)

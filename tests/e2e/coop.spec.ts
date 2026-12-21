@@ -2,7 +2,7 @@
 // Needs Shoallhell's server on :3031 (npm run dev starts it); skipped when it isn't running.
 import { expect, test, type Browser, type Page } from '@playwright/test';
 
-type Its = { run: { souls: number; players: Record<string, { on: number; x: number; y: number; name: string }> } | null; app: { session: { mode: string } | null } };
+type Its = { run: { souls: number; players: Record<string, { on: number; x: number; y: number; name: string; wait?: number; look: { hair: string } }> } | null; app: { session: { mode: string } | null } };
 const its = (page: Page) => page.evaluate(() => (window as unknown as { __its: Its }).__its.run);
 
 async function player(browser: Browser, name: string): Promise<Page> {
@@ -44,9 +44,20 @@ test('host and guest share a world', async ({ browser, page }, info) => {
   await guest.getByRole('textbox', { name: 'Room code' }).fill(code);
   await guest.getByRole('button', { name: 'Join', exact: true }).click();
 
-  // the guest gets the whole world, and the host sees the guest arrive
+  // the guest gets the whole world, but is new to it: they make their character first while the world goes on
   await expect.poll(async () => Object.keys((await its(guest))?.players ?? {}).length, { timeout: 20000 }).toBe(2);
+  await expect(guest.getByRole('dialog', { name: 'Make your character' })).toBeVisible({ timeout: 10000 });
+  expect(Object.values((await its(host))!.players).filter((p) => p.on).length).toBe(1);
+  await guest.click('[data-k="mk-tab-Hair"]');
+  await guest.click('[data-k="mk-hair-next"]');
+  await guest.getByRole('textbox', { name: 'Your name' }).fill('Wren');
+  await guest.getByRole('button', { name: 'Step in' }).click();
+  // the host sees them arrive, with the name and hair they chose
   await expect.poll(async () => Object.values((await its(host))!.players).filter((p) => p.on).length, { timeout: 20000 }).toBe(2);
+  const arrived = Object.entries((await its(host))!.players).find(([id]) => id !== 'me')![1];
+  expect(arrived.name).toBe('Wren');
+  expect(arrived.look.hair).toBe('messy');
+  await expect(guest.getByRole('dialog', { name: 'Make your character' })).toHaveCount(0);
 
   // the guest walks; the host sees it
   const before = await host.evaluate(() => {

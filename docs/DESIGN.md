@@ -354,7 +354,7 @@ Damaged pieces are repaired with interact.
 | Walls | Timber (250), Stone (900), Iron (4,000), Voidsteel (60,000) walls; Door, Iron Gate (enemies can't pass); Fence |
 | Stations | Workbench, Forge, Alchemy Pot, Soul Anvil (needs Old Bramblehide) |
 | Useful | Campfire, Torch, Soul Lamp, Bed, six storage chests, Waystone, Ward Totem, Planter, Rift Gate, Soul Cannon |
-| Cosy | Table, Chair, Hide Rug, Banner, Bookshelf, Flower Pot, Well, Soul Statue, Toy Box, Trophy Stand, Scarecrow, Quiet Bell |
+| Cosy | Table, Chair, Hide Rug, Banner, Bookshelf, Flower Pot, Well, Soul Statue, Toy Box, Trophy Stand, Scarecrow, Mirror, Quiet Bell |
 
 - **Floors** make you walk 12% faster.
 - **Comfort:** each *different* cosy piece (stations, campfire, lamp, bed, chest, Moonsilver Tiles and all Cosy pieces)
@@ -367,6 +367,26 @@ Damaged pieces are repaired with interact.
 - **Campfires** triple out-of-combat healing within 4.5 tiles.
 - **Waystones:** stand by one and pick another on the map to travel there.
 - **Ward Totem:** no wild spawns within 18 tiles.
+- **Mirror:** stand by one (within 3 tiles) to open the character maker and change how you look.
+
+## Your character
+
+Heroes are drawn from 20 choices, made in the character maker (src/ui/maker.ts, options in src/data/looks.ts): body
+(masculine or feminine), build (average, slim, broad), height (average, short, tall), 14 skin tones (four of them
+fantasy colours), ears (round, pointed, long, cat ears, little horns), eyes (6 shapes, 9 colours), brows, nose, mouth,
+face marks (freckles, rosy cheeks, scar, eyepatch, war paint, cheek rune, stitches), 14 hair styles in 14 colours,
+8 beards, 7 outfits in 15 colours, 9 trouser colours, an extra (scarf, cape, flower, bandana, glasses, earrings,
+satchel), and a left arm and right leg (hook hand, wooden, clockwork, bandaged, tattooed, tied sleeve; peg leg,
+clockwork, bandaged). The preview turns and walks; "Surprise me" rolls a whole character. Heroes stay 18 x 26 pixels
+like before. Armour recolours the clothes; a helmet hides the top of the hair, not what hangs below it, and horns
+poke through.
+
+- **A new game** makes the character on its first screen, with your name and the difficulty.
+- **A friend's world, the first time you join it:** the maker opens before you step in. The world goes on for everyone
+  else; you are not in it (not drawn, not counted, not hurt) until you press Step in, and the host then says you have
+  joined. Coming back to the same world later skips the maker: you keep the character you made there.
+- **Later:** build a Mirror and use it.
+- Your last character is kept in your save and is where the next new world's maker starts.
 
 ## Combat
 
@@ -427,6 +447,8 @@ Each achievement held adds 0.4% to all Souls (counted when a universe starts).
   Everything else a guest does (strike, craft, build, buy...) is sent as an intent. Debug intents from guests are ignored.
 - The host sends a small "dyn" picture 12 times a second (players, enemies, shots, Souls, hunt, Mister Hush) and a full copy
   of the rest once a second; the world map goes with it when it changes, and every 30 s.
+- Someone new to a world makes their character first (see Your character); the host keeps them out of the world until
+  their look arrives.
 - Gear, the hand bar, the backpack and its materials, food buffs and the bed are always each player's own. Only the host can open the Rift Gate or leave
   the universe.
 

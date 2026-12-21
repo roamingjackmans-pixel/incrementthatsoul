@@ -10,7 +10,9 @@ import { addPlayer, flee, newProfile, recordWin, startUniverse, type FleeHow } f
 import { buildBlock } from './core/build';
 import { kingMortal, stoneOf } from './core/camp';
 import { FILES, backupBook, bookSec, eraseFile, fileKey, filesMeta, loadBook, loadProfile, saveBook, saveProfile, setActiveFile, slotKey, type Book } from './core/save';
-import type { Fx, Intent, Item, PlayerState, Profile, Run } from './core/types';
+import type { Fx, Intent, Item, Look, PlayerState, Profile, Run } from './core/types';
+import { lookCode } from './data/looks';
+import { dropDraft } from './ui/maker';
 import { C, biomeAt, isNight, key } from './core/world';
 import { Session } from './game/session';
 import { Controls, type Press } from './game/input';
@@ -53,7 +55,7 @@ export class App {
   private gainSfx = 0;
   private ghost: BuildGhost | null = null;
   private vig: HTMLElement;
-  private guestLook = new Map<string, [string, number]>();
+  private guestLook = new Map<string, [string, Look | number]>();
   /** hosting when we left a universe: friends come along into the next */
   private carryGuests = false;
   /** seconds the mouse has been held on the Soulstone (first held strike comes after a short wait) */
@@ -426,7 +428,8 @@ export class App {
     }
     seen['cut_' + id] = 1;
     this.profile.life.scenes = Object.keys(seen).filter((k) => k.startsWith('cut_')).length;
-    this.cut.play(id, this.profile.look, () => {
+    // a guest's scenes show the character they made for this world
+    this.cut.play(id, this.me?.look ?? this.profile.look, () => {
       this.onPanel();
       then();
     });
@@ -713,6 +716,10 @@ export class App {
       this.ui.toast(`“${lines[Math.floor(Math.random() * lines.length)]}”`);
     } else if (t.key === 'station') this.ui.open('craft', { at: [t.x, t.y] });
     else if (t.key === 'store') this.ui.open('chest', { at: [t.x, t.y] });
+    else if (t.key === 'mirror') {
+      dropDraft(this.ui, 'mirror');
+      this.ui.open('maker', { mode: 'mirror' });
+    }
     else if (t.key === 'rift') {
       if (this.session?.mode === 'guest') this.ui.toast('Only the host can open the Rift Gate.');
       else this.ui.open('rift', { how: 'rift' });
@@ -779,10 +786,27 @@ export class App {
   }
 
   /** things the rules flag for the page to act on */
+  /** the character maker is done: tell the world, and keep it as the look the next new world starts from */
+  finishLook(look: Look, name: string): void {
+    const nm = name.trim().slice(0, 16);
+    this.profile.look = look;
+    if (nm) this.profile.name = nm;
+    this.lookSent = performance.now();
+    this.intent({ t: 'look', code: lookCode(look), name: nm });
+    this.save();
+  }
+  private lookSent = -1e9;
+
   private watch(): void {
     const s = this.session!;
     const run = s.run;
     if (s.mode === 'guest') {
+      // new to this world: make a character before stepping in (the host lets us in once it has our look)
+      const me = s.ready ? s.player : undefined;
+      if (me?.wait && this.ui.panel !== 'maker' && !this.cut.playing && performance.now() - this.lookSent > 3000) {
+        dropDraft(this.ui, 'join');
+        this.ui.open('maker', { mode: 'join' });
+      }
       if (s.closed) {
         const why = s.closed;
         s.closed = '';
@@ -902,7 +926,7 @@ export class App {
         if (r) r.flags.debug = 1;
         this.intent({ t: 'debug', k, n });
       },
-      cut: (id: string) => this.cut.play(id, this.profile.look),
+      cut: (id: string) => this.cut.play(id, this.me?.look ?? this.profile.look),
       open: (name: Parameters<UI['open']>[0], arg?: unknown) => this.ui.open(name, arg),
       newGame: () => this.newGame(),
       biome: (x: number, y: number) => BIOMES[Math.min(5, biomeAt(this.run?.world.seed ?? 0, x, y))]!.name,

@@ -4,7 +4,10 @@
 import { BIOMES } from '../data/biomes';
 import { ENEMY } from '../data/enemies';
 import { CUTSCENES, type Actor, type Bg, type Shot } from '../data/story';
-import { childSprite, creatureSprite, heroSprite } from '../render/actors';
+import { childSprite, creatureSprite } from '../render/actors';
+import { heroSprite } from '../render/hero';
+import { PRESETS } from '../data/looks';
+import type { Look } from '../core/types';
 import { makeCanvas, mix } from '../render/pixel';
 import { type Sprite, hashN } from '../render/pen';
 import { hutSprite, pieceSprite, stoneSprite, treeSprite } from '../render/sprites';
@@ -96,7 +99,7 @@ function actorSprite(a: Actor, t: number, i: number): { s: Sprite; sc: number } 
   const fr = Math.floor(t * 4) % 2;
   const who = a.who;
   if (who === 'hero') return { s: heroSprite(heroLook, a.flip ? 3 : 1, a.to !== undefined ? fr : 0, -1, -1, -1), sc: 2 };
-  if (who === 'villager') return { s: heroSprite((i * 3 + 5) % 8, a.flip ? 3 : 1, a.to !== undefined ? fr : 0, -1, -1, -1), sc: 2 };
+  if (who === 'villager') return { s: heroSprite(PRESETS[(i * 3 + 5) % 8]!, a.flip ? 3 : 1, a.to !== undefined ? fr : 0, -1, -1, -1), sc: 2 };
   if (who === 'child') return { s: childSprite(i % 3, false), sc: 2 };
   if (who === 'ghost') return { s: childSprite(i % 3, true), sc: 2 };
   if (who === 'stone') return { s: stoneSprite(2, false), sc: 1.5 };
@@ -109,7 +112,7 @@ function actorSprite(a: Actor, t: number, i: number): { s: Sprite; sc: number } 
   return { s: a.flip ? cs.sf : cs.s, sc: id === 'king' ? 1 : def.boss ? 1 : 2 };
 }
 
-let heroLook = 0;
+let heroLook: Look = PRESETS[0]!;
 
 export class CutscenePlayer {
   private el: HTMLElement | null = null;
@@ -141,7 +144,7 @@ export class CutscenePlayer {
   }
 
   /** play a scene (queued behind any scene already showing); `then` runs when it ends or is skipped */
-  play(id: string, look: number, then: () => void = () => {}): void {
+  play(id: string, look: Look, then: () => void = () => {}): void {
     if (!CUTSCENES[id]) {
       then();
       return;

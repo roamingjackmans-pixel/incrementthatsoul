@@ -16,6 +16,8 @@ export interface PieceDef {
   /** counts toward Comfort */
   comfort?: 1;
   station?: 'bench' | 'forge' | 'pot' | 'anvil';
+  /** stand by it to change how you look */
+  mirror?: 1;
   door?: 1;
   wall?: 1;
   /** a boss that must have fallen in this universe */
@@ -73,6 +75,7 @@ export const PIECES: PieceDef[] = [
   P({ id: 'toybox', name: 'Toy Box', cat: 'Cosy', layer: 'obj', solid: false, hp: 40, cost: { wood0: 6, dropB0: 2 }, desc: 'For when they come home.', comfort: 1 }),
   P({ id: 'trophy', name: 'Trophy Stand', cat: 'Cosy', layer: 'obj', solid: true, hp: 200, cost: { wood1: 6, bar0: 2 }, desc: 'Shows off what you have beaten.', comfort: 1 }),
   P({ id: 'scarecrow', name: 'Scarecrow', cat: 'Cosy', layer: 'obj', solid: true, hp: 60, cost: { wood0: 4, dropB0: 2 }, desc: 'The crows are not impressed.', comfort: 1 }),
+  P({ id: 'mirror', name: 'Mirror', cat: 'Cosy', layer: 'obj', solid: true, hp: 60, cost: { wood0: 6, stone: 6 }, desc: 'Stand by it to change how you look.', mirror: 1, comfort: 1 }),
   P({ id: 'bell', name: 'Quiet Bell', cat: 'Cosy', layer: 'obj', solid: true, hp: 200, cost: { bar2: 6, wood2: 4 }, desc: 'It never rings. That is the point.', comfort: 1 }),
 ];
 export const PIECE: Record<string, PieceDef> = Object.fromEntries(PIECES.map((p) => [p.id, p]));

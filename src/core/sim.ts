@@ -3,6 +3,7 @@
 import { B, tierSouls } from '../data/balance';
 import { BIOMES, matName } from '../data/biomes';
 import { DIFFS } from '../data/economy';
+import { asLook } from '../data/looks';
 import { ELITE, ELITES, ENEMIES, ENEMY, type Atk, type EnemyDef } from '../data/enemies';
 import { BASES } from '../data/items';
 import { PIECE } from '../data/pieces';
@@ -15,7 +16,7 @@ import { HOST, econOf, guildIntent, heldOf, kingMortal, lairKnown, learnLair, li
 import { addSouls, buyGen, buyPath, buyUpgrade, choosePact, sps, strike, strikePower, tickEconomy } from './economy';
 import { modsOf, playerStats, shrineWeak, type Mods, type PStats } from './mods';
 import { Rng, hash32, hashStr } from './rng';
-import type { Enemy, Fx, Input, Intent, PlayerState, Run, Shot } from './types';
+import type { Enemy, Fx, Input, Intent, Look, PlayerState, Run, Shot } from './types';
 import { C, NODE, O, biomeAt, blocked, clock, genAt, isBlighted, isNight, key, objAt, poiByKey, poisNear, slide } from './world';
 
 const bump = (o: Record<string, number>, k: string, n = 1): void => {
@@ -48,7 +49,7 @@ const autoAcc = new Map<string, number>();
 
 export const SPAWN: [number, number] = [C + 0.5, C + 4.5];
 
-export function newPlayer(id: string, name: string, look: number): PlayerState {
+export function newPlayer(id: string, name: string, look: Look): PlayerState {
   return {
     id, name, look, x: SPAWN[0], y: SPAWN[1], ax: 0, ay: -1, hp: B.player.hp, st: B.player.st, dead: 0, inv: 2, roll: 0, rx: 0, ry: 0, cd: 0, scd: 0, pcd: 0, sw: 0, mv: 0,
     eq: { weapon: null, offhand: null, helm: null, chest: null, legs: null, trinket: null, charm: null }, bag: [], food: [], bed: null, stats: {}, sb: B.stone.cap, ht: -99, on: 1, guild: '', ginv: [],
@@ -1448,6 +1449,31 @@ function usePoi(run: Run, p: PlayerState, full: string, fx: Fx[]): void {
   }
 }
 
+/** a new look and name: a newcomer's first (who then steps into the world), or anyone's at a Mirror they may use */
+function setLook(run: Run, p: PlayerState, code: string, name: string, fx: Fx[]): void {
+  if (!p.wait) {
+    let near = false;
+    const px = Math.floor(p.x);
+    const py = Math.floor(p.y);
+    for (let y = py - 3; y <= py + 3 && !near; y++)
+      for (let x = px - 3; x <= px + 3 && !near; x++) {
+        const pc = run.world.pieces[key(x, y)];
+        if (pc && PIECE[pc.id]?.mirror && mayUse(run, p.id, pc)) near = true;
+      }
+    if (!near) return;
+  }
+  p.look = asLook(String(code ?? ''));
+  const nm = String(name ?? '').trim().slice(0, 16);
+  if (nm) p.name = nm;
+  if (p.wait) {
+    delete p.wait;
+    p.on = 1;
+    p.inv = 2;
+    fx.push({ t: 'toast', msg: `${p.name} has joined.` });
+  }
+  fx.push({ t: 'sfx', n: 'build', x: p.x });
+}
+
 function useTile(run: Run, p: PlayerState, x: number, y: number, fx: Fx[]): void {
   x = Math.floor(x);
   y = Math.floor(y);
@@ -1566,6 +1592,7 @@ function applyIntent(run: Run, p: PlayerState, it: Intent, fx: Fx[]): void {
     case 'build': build(run, p, it.id, it.x, it.y, fx); break;
     case 'remove': removePiece(run, p, it.x, it.y, fx); break;
     case 'use': useTile(run, p, it.x, it.y, fx); break;
+    case 'look': setLook(run, p, it.code, it.name, fx); break;
     case 'poi': usePoi(run, p, it.key, fx); break;
     case 'tp': {
       const tx = Math.floor(it.x);
@@ -1688,7 +1715,8 @@ export function step(run: Run, inputs: Record<string, Input>, intents: [string, 
   }
   for (const [pid, it] of intents) {
     const p = run.players[pid];
-    if (p && p.on) applyIntent(run, p, it, fx);
+    // a newcomer still making their character may only finish it
+    if (p && (p.on || (p.wait && it.t === 'look'))) applyIntent(run, p, it, fx);
   }
   for (const id in run.players) stepPlayer(run, run.players[id]!, inputs[id] ?? IDLE, dt, fx, m);
   trackPace(run, dt);
@@ -1785,6 +1813,7 @@ export function interactTarget(run: Run, p: PlayerState): Target | null {
         else if (pc.id === 'tele') offer({ kind: 'tele', label: 'Travel', x, y });
         else if (pc.id === 'cannon') offer({ kind: 'cannon', label: 'Feed the Soul Cannon', x, y });
         else if (pc.id === 'rift') offer({ kind: 'tile', label: 'Rift Gate', x, y, key: 'rift' });
+        else if (def?.mirror) offer({ kind: 'tile', label: 'Change your look', x, y, key: 'mirror' });
         else if (def?.store !== undefined) {
           if (mayUse(run, p.id, pc)) offer({ kind: 'tile', label: 'Open chest', x, y, key: 'store' });
         } else if (def?.station) offer({ kind: 'tile', label: def.name, x, y, key: 'station' });

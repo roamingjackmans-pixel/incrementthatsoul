@@ -9,7 +9,8 @@ import { FILES, hasFile, loadProfile } from '../core/save';
 import type { Profile } from '../core/types';
 import { ApiError, Api, getToken, setToken, type FriendsView } from '../net/api';
 import { statusText } from '../net/sync';
-import { LOOKS, heroSprite, iconUrl, spriteUrl } from '../render/actors';
+import { iconUrl } from '../render/actors';
+import { draftOf, dropDraft, maker, makerBody } from './maker';
 import { fmt, fmtTime } from '../render/text';
 import { h, img, live, liveText } from './dom';
 import { win, type PanelFn, type UI } from './ui';
@@ -107,18 +108,19 @@ const saves: PanelFn = (ui, app) => {
   ]);
 };
 
+// (maker.ts imports ui.ts, which imports this file: reach it only when the window opens)
+const makerPanel: PanelFn = (...a) => maker(...a);
+
 const newgame: PanelFn = (ui, app) => {
   const p = app.profile;
   const name = h('input', { value: p.name === 'Wanderer' && app.sync.user ? app.sync.user.name : p.name, maxlength: 16, 'aria-label': 'Your name', style: 'width:220px' });
   name.addEventListener('input', () => (p.name = name.value.trim().slice(0, 16) || 'Wanderer'));
-  const looks = h('div', { class: 'looks' }, LOOKS.map((l, i) => h('button', { class: p.look === i ? 'on' : '', 'aria-label': l.name, 'data-k': `look-${i}`, click: () => {
-    p.look = i;
-    ui.refresh();
-  } }, h('img', { src: spriteUrl(`hero-ui-${i}`, heroSprite(i, 1, 0, -1, -1, -1)), width: 48, height: 63, style: 'image-rendering:pixelated', alt: '' }))));
-  return win(ui, 'A new beginning', '', [
+  const draft = draftOf(ui, 'new', p.look);
+  const looks = makerBody(ui, draft);
+  return win(ui, 'A new beginning', 'wide', [
     h('div', { class: 'col' },
       h('div', { class: 'row wrap' }, h('b', { text: 'Your name' }), name),
-      h('b', { text: 'Your look' }), looks,
+      h('b', { text: 'Your character' }), looks,
       h('b', { text: 'How hard should it be?' }),
       h('div', { class: 'dim', style: 'font-size:.85rem', text: 'You can pick again each time you start a new universe. Winning on a harder setting also counts for every easier one.' }),
       diffPicker(app, ui),
@@ -126,6 +128,8 @@ const newgame: PanelFn = (ui, app) => {
       h('div', { class: 'row', style: 'justify-content:flex-end;margin-top:6px' }, h('button', { text: 'Back', 'data-back': '1', click: () => ui.open('title') }),
         h('button', { class: 'go', 'data-first': '1', text: 'Begin', click: () => {
           p.name = name.value.trim().slice(0, 16) || 'Wanderer';
+          p.look = { ...draft };
+          dropDraft(ui, 'new');
           app.newGame();
         } }))),
   ], { noClose: true });
@@ -467,5 +471,5 @@ const winPanel: PanelFn = (ui, app) => {
   ], { noClose: true });
 };
 
-export const MENUS = { title, saves, newgame, menu, settings, account, coop, invite, rift, ascend, note, win: winPanel };
+export const MENUS = { title, saves, newgame, menu, settings, account, coop, invite, rift, ascend, note, win: winPanel, maker: makerPanel };
 export { live };

@@ -2,27 +2,28 @@
 import { B } from '../data/balance';
 import { DIFFS, ECHO, ECHOES, GENS, type EchoDef } from '../data/economy';
 import { BASE } from '../data/items';
+import { PRESETS, asLook } from '../data/looks';
 import { itemPower, modsOf } from './mods';
 import { ensureCamp, isSplit } from './camp';
 import { giveTools, heldWeapon } from './pack';
 import { hash32 } from './rng';
 import { newPlayer } from './sim';
-import { SLOTS, type Item, type PlayerState, type Profile, type Run, type Settings } from './types';
+import { SLOTS, type Item, type Look, type PlayerState, type Profile, type Run, type Settings } from './types';
 import { newWorld } from './world';
 
-export const PROFILE_VERSION = 2;
-export const RUN_VERSION = 1;
+export const PROFILE_VERSION = 3;
+export const RUN_VERSION = 2;
 
 export const DEFAULT_SETTINGS: Settings = { music: 0.5, sfx: 0.7, shake: true, motion: true, numbers: true, zoom: 0, light: true, assist: true, hints: true };
 
 export function newProfile(): Profile {
   return {
-    v: PROFILE_VERSION, updated: 0, salt: 0, name: 'Wanderer', look: 0, run: null, echoes: 0, echoTotal: 0, echo: {}, universes: 0, wins: {}, shattered: 0, ach: {}, life: {}, heir: [], seen: {},
+    v: PROFILE_VERSION, updated: 0, salt: 0, name: 'Wanderer', look: { ...PRESETS[0]! }, run: null, echoes: 0, echoTotal: 0, echo: {}, universes: 0, wins: {}, shattered: 0, ach: {}, life: {}, heir: [], seen: {},
     settings: { ...DEFAULT_SETTINGS }, diff: 4, split: 0, totals: { runs: 0, sec: 0 },
   };
 }
 
-export function newRun(o: { seed: number; universe: number; diff: number; echo: Record<string, number>; achN: number; hostId: string; name: string; look: number; heir?: Item[] }): Run {
+export function newRun(o: { seed: number; universe: number; diff: number; echo: Record<string, number>; achN: number; hostId: string; name: string; look: Look | number; heir?: Item[] }): Run {
   const run: Run = {
     v: RUN_VERSION, seed: o.seed >>> 0, universe: o.universe, diff: o.diff, t: 0, souls: 0, earned: 0, stone: 0, clean: 0, gens: {}, ups: [], pacts: [], mats: {}, axe: 0, pick: 0, forge: 0, hunt: 0, king: 0, won: '',
     bosses: {}, shrines: {}, freed: 0, spirits: 0, raids: 0, ritual: 0, flags: {}, world: newWorld(o.seed >>> 0), players: {}, enemies: [], shots: [], nextId: 1, rng: {}, echo: { ...o.echo }, achN: o.achN, dayOff: B.day.len * 0.12, stats: {},
@@ -46,15 +47,15 @@ export function newRun(o: { seed: number; universe: number; diff: number; echo: 
   return run;
 }
 
-export function addPlayer(run: Run, id: string, name: string, look: number): PlayerState {
+/** someone joins: a newcomer gets the look they bring; someone coming back keeps the one they made in this world */
+export function addPlayer(run: Run, id: string, name: string, look: Look | number): PlayerState {
   const old = run.players[id];
   if (old) {
-    old.on = 1;
+    old.on = old.wait ? 0 : 1;
     old.name = name;
-    old.look = look;
     return old;
   }
-  const p = newPlayer(id, name, look);
+  const p = newPlayer(id, name, asLook(look));
   run.players[id] = p;
   // the camp's axe and pickaxe go on the new player's hand bar
   if (!isSplit(run)) giveTools(run, p);

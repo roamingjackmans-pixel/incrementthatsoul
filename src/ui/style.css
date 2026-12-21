@@ -134,7 +134,18 @@ button.card.afford{border-color:#6f9a4a}
 .echo button{flex-direction:column;align-items:flex-start;min-height:92px;font-size:.82rem}
 .echo button.max{border-color:#7ff6ff}.echo button.lock{opacity:.4}
 .diffs{grid-template-columns:repeat(2,1fr)}
-.looks{display:flex;gap:6px;flex-wrap:wrap}.looks button{padding:4px;min-width:56px}
+/* the character maker */
+.maker{display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap}
+.mk-left{display:flex;flex-direction:column;align-items:center;gap:8px}
+.mk-hero{image-rendering:pixelated;background:rgba(0,0,0,.28);border:2px solid #6b4a24;border-radius:8px;padding:8px}
+.mk-right{flex:1;min-width:300px;display:flex;flex-direction:column;gap:10px}
+.mk-rows{display:flex;flex-direction:column;gap:6px}
+.mk-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-height:36px}
+.mk-label{width:104px;opacity:.75;font-size:.9rem}
+.mk-val{min-width:150px;text-align:center}
+.mk-sw{display:flex;flex-wrap:wrap;gap:5px;flex:1}
+.mk-sw .sw{width:32px;height:32px;min-width:0;padding:0;border-radius:7px;border:2px solid rgba(0,0,0,.45)}
+.mk-sw .sw.on{border-color:var(--gold);box-shadow:0 0 0 2px var(--gold)}
 #bigmap{width:min(70vh,100%);aspect-ratio:1;image-rendering:pixelated;border:2px solid var(--edge2);border-radius:8px;background:#0b0712;cursor:pointer}
 #buildbar{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);width:min(900px,96vw);padding:8px 10px}
 #buildbar .pieces{display:flex;gap:5px;overflow-x:auto;padding-bottom:4px}

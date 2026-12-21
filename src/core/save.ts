@@ -2,6 +2,7 @@
 // and the universe in progress). File 1 lives where the single save always did, so old saves are simply save 1.
 // A save that fails to load is never wiped: it is moved aside and a fresh one starts.
 import { DEFAULT_SETTINGS, PROFILE_VERSION, newProfile } from './ascend';
+import { asLook } from '../data/looks';
 import { hash32 } from './rng';
 import type { Profile, Run } from './types';
 
@@ -65,6 +66,8 @@ export function migrate(raw: Partial<Profile>): Profile {
   p.seen ??= {};
   p.heir ??= [];
   p.split = p.split ? 1 : 0;
+  // version 3: a look is a whole character (older saves had one of eight preset numbers)
+  p.look = asLook(p.look);
   // version 2: every save has its own world salt (older saves get one from when they were made)
   if (!p.salt && (p.updated || p.totals.sec)) p.salt = hash32(((p.updated % 0xffffffff) ^ Math.floor(p.totals.sec)) >>> 0) || 1;
   if (p.run) {
@@ -82,6 +85,7 @@ export function migrate(raw: Partial<Profile>): Profile {
       pl.stats ??= {};
       pl.food ??= [];
       pl.eq.offhand ??= null;
+      pl.look = asLook(pl.look);
     }
   }
   p.v = PROFILE_VERSION;

@@ -31,11 +31,36 @@ export interface Store {
   free?: 1;
 }
 
+/** how a hero looks: one option id for each part of the character maker (src/data/looks.ts) */
+export interface Look {
+  body: string;
+  build: string;
+  height: string;
+  skin: string;
+  ears: string;
+  arm: string;
+  leg: string;
+  eyes: string;
+  eyeCol: string;
+  brows: string;
+  nose: string;
+  mouth: string;
+  mark: string;
+  hair: string;
+  hairCol: string;
+  beard: string;
+  outfit: string;
+  cloth: string;
+  pants: string;
+  extra: string;
+}
+
 export interface PlayerState {
   id: string;
   name: string;
-  /** 0..7: which look (hair and tunic colours) */
-  look: number;
+  look: Look;
+  /** a friend who has just joined and is still making their character: not in the world until they finish */
+  wait?: 1;
   x: number;
   y: number;
   /** aim, unit vector */
@@ -326,7 +351,8 @@ export interface Profile {
   /** this save's own world key: every save grows different worlds (0 = not given one yet) */
   salt: number;
   name: string;
-  look: number;
+  /** the character you made last: a new world (yours, or a friend's you join) starts from it */
+  look: Look;
   run: Run | null;
   /** ascension */
   echoes: number;
@@ -373,6 +399,8 @@ export type Intent =
   | { t: 'build'; id: string; x: number; y: number }
   | { t: 'remove'; x: number; y: number }
   | { t: 'use'; x: number; y: number }
+  /** a new look (lookCode) and name: a newcomer's first, or at a Mirror */
+  | { t: 'look'; code: string; name: string }
   | { t: 'poi'; key: string }
   | { t: 'tp'; x: number; y: number }
   | { t: 'cannon'; x: number; y: number }
