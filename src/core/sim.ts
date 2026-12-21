@@ -433,7 +433,7 @@ function kill(run: Run, e: Enemy, p: PlayerState | null, fx: Fx[]): void {
   if (souls > 0) {
     // the killer's (shared out between the players here when nothing in particular did it)
     addSouls(run, souls, false, undefined, p?.id);
-    fx.push({ t: 'souls', x: e.x, y: e.y, n: souls });
+    fx.push({ t: 'souls', x: e.x, y: e.y, n: souls, feed: p?.id ?? '*' });
   }
   for (const [mat, chance, most] of def.drops) {
     if (R.next() >= chance) continue;

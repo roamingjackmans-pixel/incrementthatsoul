@@ -771,6 +771,10 @@ export class App {
         case 'node':
           this.sfx(f.broke ? 'nodeBreak' : f.k === 'tree' ? 'tree' : f.k === 'bush' ? 'bush' : 'rock', f.x);
           break;
+        case 'souls':
+          // souls from a kill go in the pickup list like wood from a tree
+          if (f.feed === '*' || (f.feed && f.feed === me)) this.ui.gained('souls', f.n);
+          break;
         case 'gain':
           if (!f.p || f.p === me) this.ui.gained(f.m, f.n);
           if ((!f.p || f.p === me) && this.gainSfx <= this.time) {

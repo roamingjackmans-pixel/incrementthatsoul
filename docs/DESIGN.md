@@ -333,6 +333,8 @@ listed price, never the minutes. Taking a piece down gives back its materials an
 - **Backpack:** 24 slots. A piece of gear takes one; a material takes one per stack (wood, stone, ore 50; bars, drops 30;
   herbs 40; shards 99; draughts, food, elixirs 10; relics 5; trophies 1). What is on the hand bar or worn takes none.
   Materials are each player's own. Gathering, drops, treasure, planter harvests and crafting all need room.
+- **Pickup list** (top left): each pickup shows as "+n Name" and adds up while it keeps coming; Souls from kills show
+  there too, for the killer (or everyone, when nobody in particular made the kill).
 - **Storage chests:** six, one per land (Oak, Whisperwood, Mire, Frost, Ember, Hushwold), holding 40, 60, 90, 130, 180 and
   250 slots. Put in and take out by the stack or the piece. Crafting and building draw on the backpack first, then on
   every chest you may use within 6 tiles. A chest with things in it can't be taken down, and enemies batter it but

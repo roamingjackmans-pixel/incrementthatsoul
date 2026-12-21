@@ -222,7 +222,8 @@ export interface WorldState {
 export type Fx =
   | { t: 'hit'; x: number; y: number; n: number; crit?: 1; who?: 'p' | 'e' | 's' }
   | { t: 'gain'; x: number; y: number; m: string; n: number; p?: string }
-  | { t: 'souls'; x: number; y: number; n: number }
+  /** souls freed at a spot; `feed`: whose pickup list shows them (a killer's id, '*' for everyone) */
+  | { t: 'souls'; x: number; y: number; n: number; feed?: string }
   | { t: 'die'; x: number; y: number; k: string }
   | { t: 'node'; x: number; y: number; k: string; broke?: 1 }
   | { t: 'swing'; x: number; y: number; ax: number; ay: number; k: string; r: number }

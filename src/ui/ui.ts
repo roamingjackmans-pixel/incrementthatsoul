@@ -213,7 +213,7 @@ export class UI {
         old.remove();
       }
       const num = h('b');
-      const el = h('div', { class: 'gain' }, img(iconUrl(m), 16), num, h('span', { text: MAT[m]?.name ?? m }));
+      const el = h('div', { class: 'gain' }, img(iconUrl(m), 16), num, h('span', { text: m === 'souls' ? 'Souls' : (MAT[m]?.name ?? m) }));
       row = { el, num, n: 0, timer: 0 };
       this.gainRows.set(m, row);
     }
