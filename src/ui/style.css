@@ -61,9 +61,10 @@ h2{font-size:1.25rem;color:var(--gold)}h3{font-size:1rem;color:var(--edge)}
 #h-hand .hs.empty img{visibility:hidden}
 #h-hand .hs .n{position:absolute;left:3px;top:0;font-size:.62rem;color:var(--dim)}
 #h-btns button.full{box-shadow:0 0 0 2px #ff5a5a}
-#h-bottom .slot{width:64px;text-align:center;font-size:.68rem;padding:4px}
+#h-bottom .slot{width:76px;height:84px;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;text-align:center;font-size:.68rem;padding:4px;white-space:nowrap;overflow:hidden}
+#h-bottom .slot>*{max-width:100%;overflow:hidden;text-overflow:ellipsis}
 #h-bottom .slot img{display:block;margin:0 auto 2px}
-#h-bottom .slot .bar{height:5px;min-width:0;border-width:1px}
+#h-bottom .slot .bar{height:5px;min-width:0;border-width:1px;align-self:stretch;flex:none}
 #h-prompt{left:50%;bottom:118px;transform:translateX(-50%);font-size:.95rem;white-space:nowrap}
 #h-prompt kbd,.kbd{display:inline-block;background:#f4e6c8;color:#2c1f1a;border-radius:4px;padding:1px 7px;font:inherit;font-weight:900;margin-right:6px;box-shadow:0 2px 0 #8a6a4a}
 #h-boss{left:50%;top:80px;transform:translateX(-50%);width:min(520px,50vw);text-align:center}
@@ -146,7 +147,7 @@ button.card.afford{border-color:#6f9a4a}
 .mk-sw{display:flex;flex-wrap:wrap;gap:5px;flex:1}
 .mk-sw .sw{width:32px;height:32px;min-width:0;padding:0;border-radius:7px;border:2px solid rgba(0,0,0,.45)}
 .mk-sw .sw.on{border-color:var(--gold);box-shadow:0 0 0 2px var(--gold)}
-#bigmap{width:min(70vh,100%);aspect-ratio:1;image-rendering:pixelated;border:2px solid var(--edge2);border-radius:8px;background:#0b0712;cursor:pointer}
+#bigmap{width:min(70vh,100%);aspect-ratio:1;image-rendering:pixelated;border:2px solid var(--edge2);border-radius:8px;background:#0b0712;cursor:grab;touch-action:none}
 #buildbar{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);width:min(900px,96vw);padding:8px 10px}
 #buildbar .pieces{display:flex;gap:5px;overflow-x:auto;padding-bottom:4px}
 #buildbar .pieces button{flex:none;width:64px;min-height:64px;padding:2px;font-size:.6rem;font-weight:400;display:flex;flex-direction:column;align-items:center;justify-content:flex-end}

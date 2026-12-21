@@ -48,6 +48,8 @@ export class UI {
   private barLives: (() => void)[] = [];
   /** the world and player the open window was built from (a guest's are replaced with every copy from the host) */
   private built: [unknown, unknown] = [null, null];
+  /** counts every time a window is opened (not when the open one is rebuilt) */
+  opens = 0;
   private acc = 0;
   private mapAcc = 0;
   private toasts: HTMLElement;
@@ -80,6 +82,7 @@ export class UI {
     hideTip();
     this.panel = name;
     this.arg = arg;
+    this.opens++;
     this.render();
     this.app.controls.uiOpen = true;
     this.app.onPanel();
@@ -186,6 +189,7 @@ export class UI {
       if (!MENUS_MODAL.has(this.panel)) this.back();
       else this.scrim.querySelector<HTMLElement>('[data-back]')?.click();
     } else if (p === this.panel) this.back();
+    else if ((p === 'zoomIn' || p === 'zoomOut') && this.panel === 'map') (this.state.mapZoom as ((f: number) => void) | undefined)?.(p === 'zoomIn' ? 1 / 1.6 : 1.6);
     else if (p === 'shop' || p === 'craft' || p === 'gear' || p === 'map' || p === 'feats') {
       if (!MENUS_MODAL.has(this.panel) && this.app.run) this.open(p);
     }
@@ -511,7 +515,8 @@ export class UI {
       }
     });
     // hints for new players
-    const hint = this.hud.appendChild(h('div', { id: 'h-hint', class: 'box' }));
+    // hidden until there is a hint to show (an empty box is a stray oval on screen)
+    const hint = this.hud.appendChild(h('div', { id: 'h-hint', class: 'box', style: 'display:none' }));
     let hintSig = '';
     L(() => {
       const s = !this.panel && !app.build && app.profile.settings.hints ? this.hintText() : '';

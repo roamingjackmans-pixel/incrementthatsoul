@@ -101,3 +101,7 @@ Each one is what was chosen and why. Newest at the bottom.
 **D49. Fog on the map.** The map and the corner map are dark where you have never been. Each player's fog is their own and kept in their save per world (the last six worlds), cloud-synced with it, as runs of seen and unseen cells (8 x 8 tiles each), a few hundred bytes. Owner: "make the map have fog over it anywhere you have not yet been".
 
 **D50. Signing in stays signed in.** The account server never defined where this game's saves go, so every sync failed, and the game only remembered who was signed in after a good sync: every reload looked signed out. The server now has its save routes working (with a test), and the game remembers the sign-in the moment it happens. Owner: "my sign in signs out every time i leave the page".
+
+**D51. The big map zooms.** Mouse wheel, +/− keys and buttons (for the gamepad), pinch and drag. Close in, it shows the real tiles like the corner map, painted a few chunks a frame and only where the fog has lifted, so zooming never stalls. Owner: "make it so i can zoom in on the map when i open the large one with M".
+
+**D52. Smaller HUD fixes.** The hint box started visible and empty when there was no hint (or hints were off), a stray oval above the hand bar; it now starts hidden. The skill, potion and roll boxes are one size (76 x 84 px) whatever their text. Owner: "what is that random oval in the lower part of the screen?" and "make cleave roll and potions all the same size box".

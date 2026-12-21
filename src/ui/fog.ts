@@ -147,6 +147,17 @@ export function fogMask(seed: number): HTMLCanvasElement | null {
   return fog.mask;
 }
 
+/** has any cell in the tile rectangle [x0, x1] × [y0, y1] been seen? (true before this world's fog is loaded) */
+export function fogSeenRect(seed: number, x0: number, y0: number, x1: number, y1: number): boolean {
+  if (!fog || fog.seed !== seed) return true;
+  const c0 = Math.max(0, Math.floor(x0 / STEP));
+  const c1 = Math.min(FOG_N - 1, Math.floor(x1 / STEP));
+  const r0 = Math.max(0, Math.floor(y0 / STEP));
+  const r1 = Math.min(FOG_N - 1, Math.floor(y1 / STEP));
+  for (let cy = r0; cy <= r1; cy++) for (let cx = c0; cx <= c1; cx++) if (fog.seen[cy * FOG_N + cx]) return true;
+  return false;
+}
+
 /** draw the fog over a map canvas showing tiles [x0, x0 + span) × [y0, y0 + span) */
 export function drawFog(c: CanvasRenderingContext2D, seed: number, x0: number, y0: number, span: number, size: number): void {
   const mask = fogMask(seed);

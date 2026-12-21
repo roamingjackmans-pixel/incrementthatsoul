@@ -9,7 +9,7 @@ import { ENEMY } from '../data/enemies';
 import { miniOf } from '../core/sim';
 import { C, CH, O, W, blightEdge, chunkAt, fixedPois, key, mapAt } from '../core/world';
 import { makeCanvas } from '../render/pixel';
-import { drawFog } from './fog';
+import { drawFog, fogSeenRect } from './fog';
 
 const N = 256;
 const STEP = W / N;
@@ -92,8 +92,12 @@ export function mapMarks(run: Run, me: string): MapMark[] {
 
 const COL: Record<MapMark['kind'], string> = { stone: '#e6a6ff', me: '#ffffff', friend: '#7fe0ff', tele: '#7ff0ff', lair: '#ff5a5a', den: '#ff9a3a', shrine: '#bff3ff', village: '#ffd84a', king: '#ff2a3a', bed: '#ff9ac1' };
 
-/** draw the map into a canvas. `view` = [centre x, centre y, tiles across]; the whole world when omitted */
-export function drawMap(cv: HTMLCanvasElement, run: Run, me: string, time: number, view?: [number, number, number], only?: (m: MapMark) => boolean): void {
+/** at or under this many tiles across, the big map shows the real tiles (as the corner map does) */
+export const DETAIL_SPAN = 600;
+
+/** draw the map into a canvas. `view` = [centre x, centre y, tiles across]; the whole world when omitted. Returns
+ *  false while close-up tiles are still being painted (a few each call, so zooming in never stalls a frame) */
+export function drawMap(cv: HTMLCanvasElement, run: Run, me: string, time: number, view?: [number, number, number], only?: (m: MapMark) => boolean): boolean {
   const c = cv.getContext('2d')!;
   const size = cv.width;
   c.imageSmoothingEnabled = false;
@@ -103,9 +107,14 @@ export function drawMap(cv: HTMLCanvasElement, run: Run, me: string, time: numbe
   c.fillStyle = '#0b0712';
   c.fillRect(0, 0, size, size);
   c.drawImage(baseMap(run.world.seed), x0 / STEP, y0 / STEP, span / STEP, span / STEP, 0, 0, size, size);
+  const k = size / span;
+  let done = true;
+  if (span <= DETAIL_SPAN) {
+    done = drawTiles(c, run.world.seed, x0, y0, span, size, 8);
+    drawBuilt(c, run, x0, y0, span, k);
+  }
   // where you have never been
   drawFog(c, run.world.seed, x0, y0, span, size);
-  const k = size / span;
   // the Hush creeping in
   const edge = blightEdge(run.hunt);
   c.strokeStyle = 'rgba(160,40,220,0.85)';
@@ -130,15 +139,23 @@ export function drawMap(cv: HTMLCanvasElement, run: Run, me: string, time: numbe
     c.fillStyle = m.done ? '#6a6a6a' : COL[m.kind];
     c.fillRect(px - d + 1, py - d + 1, d * 2 - 2, d * 2 - 2);
   }
+  return done;
 }
 
-/** the marker nearest a point on a whole-world map canvas (for clicks) */
-export function markAt(cv: HTMLCanvasElement, e: MouseEvent, run: Run, me: string, only?: (m: MapMark) => boolean): MapMark | null {
+/** the world point under the mouse on a map canvas showing `view` (the whole world when omitted) */
+export function mapPoint(cv: HTMLCanvasElement, e: { clientX: number; clientY: number }, view?: [number, number, number]): [number, number] {
   const r = cv.getBoundingClientRect();
-  const x = ((e.clientX - r.left) / r.width) * W;
-  const y = ((e.clientY - r.top) / r.height) * W;
+  const span = view ? view[2] : W;
+  const x0 = view ? view[0] - span / 2 : 0;
+  const y0 = view ? view[1] - span / 2 : 0;
+  return [x0 + ((e.clientX - r.left) / r.width) * span, y0 + ((e.clientY - r.top) / r.height) * span];
+}
+
+/** the marker nearest a point on a map canvas (for clicks), within about 14 screen pixels */
+export function markAt(cv: HTMLCanvasElement, e: MouseEvent, run: Run, me: string, only?: (m: MapMark) => boolean, view?: [number, number, number]): MapMark | null {
+  const [x, y] = mapPoint(cv, e, view);
   let best: MapMark | null = null;
-  let bd = 40;
+  let bd = (14 / Math.max(1, cv.getBoundingClientRect().width)) * (view ? view[2] : W);
   for (const m of mapMarks(run, me)) {
     if (only && !only(m)) continue;
     const dd = Math.hypot(m.x - x, m.y - y);
@@ -181,39 +198,41 @@ function paintChunk(seed: number, cx: number, cy: number): HTMLCanvasElement {
   return cv;
 }
 
-/** the corner map: 120 tiles around you */
-export function drawMini(cv: HTMLCanvasElement, run: Run, me: string, time: number, cx: number, cy: number): void {
-  const seed = run.world.seed;
+/** paint the real tiles of [x0, x0 + span)² into a map canvas `size` pixels across, from the kept chunk tiles. New ones
+ *  are painted for at most `budget` ms (the rest next time: returns false); chunks the fog hides wholly are skipped */
+function drawTiles(c: CanvasRenderingContext2D, seed: number, x0: number, y0: number, span: number, size: number, budget: number): boolean {
   if (seed !== miniSeed) {
     miniSeed = seed;
     miniTiles.clear();
     const hex = (s: string): number[] => [parseInt(s.slice(1, 3), 16), parseInt(s.slice(3, 5), 16), parseInt(s.slice(5, 7), 16)];
     miniPal = BIOMES.map((b) => ({ g: hex(b.pal.g1), w: hex(b.pal.w1), t: hex(b.pal.leafD), r: hex(b.pal.rockD), d: hex(b.pal.dirt) }));
   }
-  const c = cv.getContext('2d')!;
-  const size = cv.width;
-  const span = 120;
   const k = size / span;
-  const x0 = cx - span / 2;
-  const y0 = cy - span / 2;
-  c.imageSmoothingEnabled = false;
-  c.fillStyle = '#0b0712';
-  c.fillRect(0, 0, size, size);
   const start = performance.now();
+  let done = true;
   for (let ty = Math.floor(y0 / CH); ty <= Math.floor((y0 + span) / CH); ty++)
     for (let tx = Math.floor(x0 / CH); tx <= Math.floor((x0 + span) / CH); tx++) {
       if (tx < 0 || ty < 0 || tx * CH >= W || ty * CH >= W) continue;
+      // a margin of a fog cell: the fog's soft edge shows a little of what is just past it
+      if (!fogSeenRect(seed, tx * CH - 8, ty * CH - 8, (tx + 1) * CH + 8, (ty + 1) * CH + 8)) continue;
       const key2 = tx + ':' + ty;
       let tile = miniTiles.get(key2);
       if (!tile) {
-        if (performance.now() - start > 3) continue; // the rest next time
-        if (miniTiles.size > 600) miniTiles.clear();
+        if (performance.now() - start > budget) {
+          done = false;
+          continue;
+        }
+        if (miniTiles.size > 900) miniTiles.clear();
         tile = paintChunk(seed, tx, ty);
         miniTiles.set(key2, tile);
       }
       c.drawImage(tile, (tx * CH - x0) * k, (ty * CH - y0) * k, CH * k + 0.5, CH * k + 0.5);
     }
-  // what people built
+  return done;
+}
+
+/** what people built, a dot a tile */
+function drawBuilt(c: CanvasRenderingContext2D, run: Run, x0: number, y0: number, span: number, k: number): void {
   c.fillStyle = '#c08a50';
   const pk = Math.max(1, Math.round(k));
   const mark = (kk: string): void => {
@@ -225,6 +244,22 @@ export function drawMini(cv: HTMLCanvasElement, run: Run, me: string, time: numb
   };
   for (const kk in run.world.floors) mark(kk);
   for (const kk in run.world.pieces) mark(kk);
+}
+
+/** the corner map: 120 tiles around you */
+export function drawMini(cv: HTMLCanvasElement, run: Run, me: string, time: number, cx: number, cy: number): void {
+  const seed = run.world.seed;
+  const c = cv.getContext('2d')!;
+  const size = cv.width;
+  const span = 120;
+  const k = size / span;
+  const x0 = cx - span / 2;
+  const y0 = cy - span / 2;
+  c.imageSmoothingEnabled = false;
+  c.fillStyle = '#0b0712';
+  c.fillRect(0, 0, size, size);
+  drawTiles(c, seed, x0, y0, span, size, 3);
+  drawBuilt(c, run, x0, y0, span, k);
   drawFog(c, seed, x0, y0, span, size);
   const edge = blightEdge(run.hunt);
   if (Math.hypot(cx - C, cy - C) + span > edge) {

@@ -13,7 +13,7 @@ import { craftBlock, qualityCap, recipeCost, recipeSouls, rerollCost, stationsNe
 import { genCost, genMax, pactReady, pathCost, sps, strikePower, upCost, upgradeUnlocked } from '../core/economy';
 import { comfort, itemName, itemPower, itemStats, modsOf, pathRank, playerStats } from '../core/mods';
 import { econOf, knowsPiece, knowsRecipe, mayUse } from '../core/camp';
-import { key, unkey } from '../core/world';
+import { C, W, key, unkey } from '../core/world';
 import { SLOTS, type Item, type PlayerState, type Run, type Slot, type Store } from '../core/types';
 import { haveMat, heldWeapon, packCap, packUsed, stackOf, storeCap, storeUsed } from '../core/pack';
 import { itemLevel, playerLevel } from '../core/level';
@@ -21,7 +21,7 @@ import { iconUrl, spriteUrl } from '../render/actors';
 import { floorSprite, pieceSprite } from '../render/sprites';
 import { fmt } from '../render/text';
 import { h, img, live, liveText } from './dom';
-import { drawMap, markAt, type MapMark } from './map';
+import { drawMap, mapPoint, markAt, type MapMark } from './map';
 import { win, type PanelFn, type UI } from './ui';
 
 const matName = (id: string): string => MAT[id]?.name ?? id;
@@ -504,6 +504,9 @@ export function buildBar(ui: UI, app: App): HTMLElement {
 
 // ------------------------------------------------------------------ the map
 
+/** the closest the big map zooms: this many tiles across */
+const MAP_MIN = 96;
+
 const map: PanelFn = (ui, app) => {
   const run = app.run!;
   const p = app.me!;
@@ -514,13 +517,104 @@ const map: PanelFn = (ui, app) => {
   const travel = atStone && !!(ui.arg as { travel?: boolean } | null)?.travel;
   const here = (m: MapMark): boolean => Math.hypot(p.x - m.x, p.y - m.y) < 2.4;
   const only = travel ? (m: MapMark): boolean => m.kind === 'me' || (m.kind === 'tele' && !here(m)) : undefined;
-  live(() => drawMap(cv, run, app.meId, performance.now() / 1000, undefined, only));
+  // zoom: the wheel (at the pointer), + and − (keys and buttons), a pinch; drag to look around. Kept while you play,
+  // and centred on you again each time the map opens zoomed in.
+  const view = (ui.state.mapView as [number, number, number] | undefined) ?? [C, C, W];
+  ui.state.mapView = view;
+  const fit = (): void => {
+    view[2] = Math.max(MAP_MIN, Math.min(W, view[2]));
+    const half = view[2] / 2;
+    view[0] = Math.max(half, Math.min(W - half, view[0]));
+    view[1] = Math.max(half, Math.min(W - half, view[1]));
+  };
+  if (ui.state.mapFor !== ui.opens) {
+    ui.state.mapFor = ui.opens;
+    if (view[2] < W) [view[0], view[1]] = [p.x, p.y];
+  }
+  fit();
+  let pending = false;
+  const draw = (): void => {
+    pending = !drawMap(cv, run, app.meId, performance.now() / 1000, view, only);
+  };
+  const zoomAt = (wx: number, wy: number, f: number): void => {
+    const span = view[2];
+    const ns = Math.max(MAP_MIN, Math.min(W, span * f));
+    view[0] = wx - (wx - view[0]) * (ns / span);
+    view[1] = wy - (wy - view[1]) * (ns / span);
+    view[2] = ns;
+    fit();
+    draw();
+  };
+  ui.state.mapZoom = (f: number): void => zoomAt(view[0], view[1], f);
+  live(draw);
+  // close-up tiles are painted a few at a time: keep drawing until they are all in
+  const more = (): void => {
+    if (!cv.isConnected) return;
+    if (pending) draw();
+    requestAnimationFrame(more);
+  };
+  requestAnimationFrame(more);
+  cv.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    const [wx, wy] = mapPoint(cv, e, view);
+    zoomAt(wx, wy, Math.pow(1.0015, e.deltaY));
+  }, { passive: false });
+  // dragging, and pinching with two fingers
+  const ptrs = new Map<number, { x: number; y: number }>();
+  let moved = 0;
+  cv.addEventListener('pointerdown', (e) => {
+    ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    try {
+      cv.setPointerCapture(e.pointerId);
+    } catch {
+      /* a pointer the browser no longer tracks */
+    }
+    moved = 0;
+  });
+  cv.addEventListener('pointermove', (e) => {
+    const last = ptrs.get(e.pointerId);
+    if (!last) return;
+    const r = cv.getBoundingClientRect();
+    if (ptrs.size === 2) {
+      const other = [...ptrs.entries()].find(([id]) => id !== e.pointerId)![1];
+      const d0 = Math.hypot(last.x - other.x, last.y - other.y);
+      const d1 = Math.hypot(e.clientX - other.x, e.clientY - other.y);
+      if (d0 > 4 && d1 > 4) {
+        const [wx, wy] = mapPoint(cv, { clientX: (e.clientX + other.x) / 2, clientY: (e.clientY + other.y) / 2 }, view);
+        zoomAt(wx, wy, d0 / d1);
+      }
+      moved += 10;
+    } else {
+      const dx = e.clientX - last.x;
+      const dy = e.clientY - last.y;
+      moved += Math.abs(dx) + Math.abs(dy);
+      view[0] -= (dx / r.width) * view[2];
+      view[1] -= (dy / r.height) * view[2];
+      fit();
+      draw();
+    }
+    ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  });
+  const lift = (e: PointerEvent): void => void ptrs.delete(e.pointerId);
+  cv.addEventListener('pointerup', lift);
+  cv.addEventListener('pointercancel', lift);
   cv.addEventListener('mousemove', (e) => {
-    const m = markAt(cv, e, run, app.meId, only);
+    const m = markAt(cv, e, run, app.meId, only, view);
     label.textContent = m ? `${m.label}${m.done ? ' (done)' : ''}${m.kind === 'tele' && atStone ? ': click to travel' : ''}` : '';
   });
+  const zoomRow = h('div', { class: 'row', style: 'gap:6px;justify-content:center' },
+    h('button', { class: 'small', 'aria-label': 'Zoom out', text: `− (${app.controls.label('zoomOut') || '-'})`, click: () => zoomAt(view[0], view[1], 1.6) }),
+    h('button', { class: 'small', 'aria-label': 'Zoom in', text: `+ (${app.controls.label('zoomIn') || '='})`, click: () => zoomAt(view[0], view[1], 1 / 1.6) }),
+    h('button', { class: 'small', text: 'On me', click: () => {
+      if (view[2] >= W) view[2] = W / 4;
+      [view[0], view[1]] = [p.x, p.y];
+      fit();
+      draw();
+    } }),
+    h('button', { class: 'small', text: 'Whole map', click: () => zoomAt(C, C, W / view[2]) }));
   cv.addEventListener('click', (e) => {
-    const m = markAt(cv, e, run, app.meId, only);
+    if (moved > 6) return;
+    const m = markAt(cv, e, run, app.meId, only, view);
     if (m?.kind === 'tele' && atStone) {
       app.intent({ t: 'tp', x: Math.floor(m.x), y: Math.floor(m.y) });
       ui.close();
@@ -535,7 +629,7 @@ const map: PanelFn = (ui, app) => {
         app.intent({ t: 'tp', x, y });
         ui.close();
       } })));
-    return win(ui, 'Travel by Waystone', 'wide', [h('div', { class: 'row', style: 'align-items:flex-start;gap:14px' }, h('div', { class: 'col' }, cv, label), side)]);
+    return win(ui, 'Travel by Waystone', 'wide', [h('div', { class: 'row', style: 'align-items:flex-start;gap:14px' }, h('div', { class: 'col' }, cv, zoomRow, label), side)]);
   }
   const side = h('div', { class: 'col', style: 'min-width:220px' },
     h('p', { class: 'dim', style: 'margin:0', text: 'The Soulstone stands in the middle of six lands. The purple ring is the Hush, creeping in as Mister Hush gets closer.' }),
@@ -548,7 +642,7 @@ const map: PanelFn = (ui, app) => {
     } })),
     h('h3', { text: 'Lands' }),
     BIOMES.map((b) => h('div', { style: 'font-size:.85rem' }, h('span', { style: `color:${b.pal.gl}`, text: '■ ' }), b.name, run.bosses[b.boss] ? h('span', { class: 'good', text: ' · boss beaten' }) : null, run.shrines[b.id] ? h('span', { class: 'soul', text: ' · shrine lit' }) : null)));
-  return win(ui, 'Map', 'wide', [h('div', { class: 'row', style: 'align-items:flex-start;gap:14px' }, h('div', { class: 'col' }, cv, label), side)]);
+  return win(ui, 'Map', 'wide', [h('div', { class: 'row', style: 'align-items:flex-start;gap:14px' }, h('div', { class: 'col' }, cv, zoomRow, label), side)]);
 };
 
 function biomeIndex(run: Run, x: number, y: number): number {

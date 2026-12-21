@@ -187,7 +187,9 @@ a boss lair, whose woods are as thick as ever (the lair fights are tuned around 
 as you walk. Each player has their own fog for each world, kept in their save (and their account): a friend joining
 your world starts with theirs. A world played before the fog starts clear around its Soulstones, the places already
 found and your bed. Markers for things you know (found places, lairs an Omen Stone showed, Waystones, friends, Mister
-Hush) show through it.
+Hush) show through it. The big map zooms (mouse wheel at the pointer, + and − keys or buttons, a two-finger pinch) from
+the whole world down to 96 tiles across, and drags to look around; from 600 tiles across in, it shows the real tiles
+and what people built, as the corner map does. "On me" and "Whole map" buttons jump back.
 
 **Omen Stones:** two in every land, on dry open ground away from its lair. Touching one marks that land's boss lair on
 your map (M). In a shared-camp world it is marked for everyone; in an own-camps world for you and your guild.
