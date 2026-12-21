@@ -45,7 +45,7 @@ export function minutesFor(land: number, open: number): number {
 /** the least a thing of land `land` costs, at `weight` times the gear price (B.cost.group / B.cost.piece). Things of
  *  lands ahead cost their minutes of income. Things of your own land and older ones start at their minutes of income
  *  but level off toward a cap for their land (B.cost.cap0 × B.gear.soulsGrow^land × weight) and never pass it: early
- *  on a Workbench is a minute or two of souls, soon after it is a few hundred souls, next to nothing. */
+ *  on a Workbench is a minute or two of souls, later it settles just under 10,000 souls. */
 export function priceFloor(run: Run, who: string | null | undefined, land: number, weight: number): number {
   if (!(weight > 0)) return 0;
   const ec = econOf(run, who);

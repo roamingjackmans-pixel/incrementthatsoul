@@ -216,8 +216,8 @@ export const B = {
     /** and this many times more for each land further */
     beyond: 3,
     /** things of your own land and older ones level off toward this many souls × weight (× B.gear.soulsGrow a land):
-     *  a Workbench (Stations 0.5) toward 500 */
-    cap0: 1000,
+     *  a Workbench (Stations 0.5) toward 10,000 */
+    cap0: 20_000,
     /** seconds the income behind prices takes to catch up (so shown prices drift instead of jumping) */
     smooth: 60,
     /** share of those minutes, by recipe group (gear of your own land: 4 minutes x 1) */

@@ -217,7 +217,7 @@ describe('prices measured against income', () => {
     expect(recipeSouls(early, RECIPE.sword2!)).toBe(Math.round(RECIPE.sword2!.souls * B.cost.souls));
   });
 
-  it('a Workbench costs about its minutes of income at first, then levels off toward 500 souls and never passes it', () => {
+  it('a Workbench costs about its minutes of income at first, then levels off toward 10,000 souls and never passes it', () => {
     const run = fresh();
     const at = (inc: number): number => {
       run.flags.inc_me = inc;
@@ -229,10 +229,10 @@ describe('prices measured against income', () => {
     for (const inc of [1, 3, 10, 30, 100, 1e3, 1e5, 1e9]) {
       const s = at(inc);
       expect(s).toBeGreaterThanOrEqual(last);
-      expect(s).toBeLessThanOrEqual(500);
+      expect(s).toBeLessThanOrEqual(10_000);
       last = s;
     }
-    expect(at(1e9)).toBeGreaterThan(495);
+    expect(at(1e9)).toBeGreaterThan(9_900);
     // gear of the land you are in levels off the same way; the next land's costs its full minutes
     run.flags.inc_me = 6e5;
     expect(recipeSouls(run, RECIPE.sword0!)).toBeLessThanOrEqual(Math.max(Math.round(RECIPE.sword0!.souls * B.cost.souls), Math.round(priceCap(0, 1))));

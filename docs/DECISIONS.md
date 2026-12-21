@@ -126,6 +126,10 @@ Each one is what was chosen and why. Newest at the bottom.
 
 **D63. Prices level off.** Everything of your own land and older ones starts at its minutes of income, then bends toward a fixed cap for its land and never passes it (a Workbench toward 500 Souls; your own land's gear too, at the owner's choice). Only things of lands ahead keep their minutes, so D34 ("minutes of time at least when i am not even in that zone yet") still holds. Owner: "it increases somewhat fast toward 500 souls and then slowly just reaches it without passing".
 
+**D63a. Caps ×20.** The cap every Soul price levels off toward is 20 times what D63 set (a Workbench toward 10,000 Souls), for everything you craft or build with Souls. Owner: "make the max for all of the gear around 20 times what it is now ... all craftable things that need souls".
+
 **D64. The camera leans less.** The lean toward the cursor is 0.3 of what it was. Owner: "make the screen move around 70% less based on where your cursor is".
 
 **D65. A stale tab offers a reload.** Every 5 minutes, and whenever the tab comes back into view, the game checks the live page; if the game's script has changed, a "A new version is ready · Reload" button appears at the top. The owner was playing a tab from before the map zoom shipped and saw no zoom.
+
+**D66. Walls join up.** Every wall used to be the same block, so a north-south run read as a stack of separate caps. Now each wall is drawn for the walls, doors and gates beside it: an east-west run shows its face, a north-south run its top as a narrow continuous strip, and corners, T joins and crossings each get their own post. A door or gate in a north-south wall is drawn side-on. Owner: "make it so corners and vertical walls look continuous. there should also be specific assets for corners, T shapes and plus shapes".

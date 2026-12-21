@@ -831,6 +831,125 @@ for (let t = 1; t < 6; t++) {
   } };
 }
 
+// ------------------------------------------------------------------ walls that join up
+
+/** wall looks: face, top, dark, the face's pattern */
+const WALL_LOOK: Record<string, [string, string, string, 'plank' | 'brick' | 'plate']> = {
+  wallWood: [WOOD.a, WOOD.l, WOOD.d, 'plank'],
+  wallStone: ['#9a9ca6', '#b6b8c2', '#6f717c', 'brick'],
+  wallIron: ['#7e8494', '#a6acbc', '#565c6c', 'plate'],
+  wallVoid: ['#3d2a5a', '#5a3f84', '#241838', 'plate'],
+};
+/** which neighbours a wall joins: north 1, east 2, south 4, west 8 (walls and doors) */
+export const WALL_N = 1, WALL_E = 2, WALL_S = 4, WALL_W = 8;
+
+/** a wall drawn for the walls around it, so runs read as one wall: a horizontal run shows its face, a vertical run its
+ *  top as a narrow strip, and corners, T joins and crossings each get a post of their own */
+export function wallSprite(id: string, mask: number): Sprite {
+  return cached(`wall:${id}:${mask}`, () => {
+    const look = WALL_LOOK[id];
+    if (!look) return pieceSprite(id);
+    const [face, top, dark, lines] = look;
+    const N = !!(mask & WALL_N), E = !!(mask & WALL_E), S = !!(mask & WALL_S), Wd = !!(mask & WALL_W);
+    const vert = N || S;
+    const p = new Pen(16, 24);
+    const edge = tint(dark, -0.3);
+    // the top: a post in the middle (running on up / down to the walls north and south), arms east and west
+    const c0 = vert ? 4 : 0, c1 = vert ? 11 : 15;
+    const wArm = Wd || !vert, eArm = E || !vert;
+    const capTop = N ? 0 : 2;
+    const capBot = S ? 23 : 9;
+    p.rect(c0, capTop, c1 - c0 + 1, capBot - capTop + 1, top);
+    if (wArm) p.rect(0, 2, c0, 8, top);
+    if (eArm) p.rect(c1 + 1, 2, 15 - c1, 8, top);
+    // a light lip along every top edge that faces north, a dark one along the sides of the vertical strip
+    const lip = tint(top, 0.25);
+    if (!N) p.rect(c0, 2, c1 - c0 + 1, 1, lip);
+    if (wArm) p.rect(0, 2, c0, 1, lip);
+    if (eArm) p.rect(c1 + 1, 2, 15 - c1, 1, lip);
+    if (vert) {
+      p.rect(c0, wArm ? 10 : capTop, 1, capBot - (wArm ? 10 : capTop) + 1, edge);
+      p.rect(c1, eArm ? 10 : capTop, 1, capBot - (eArm ? 10 : capTop) + 1, edge);
+      if (wArm && !Wd) p.rect(0, 2, 1, 8, edge);
+      if (eArm && !E) p.rect(15, 2, 1, 8, edge);
+      if (!wArm && N && capTop === 0) p.rect(c0, 0, 1, 2, edge);
+      if (!eArm && N && capTop === 0) p.rect(c1, 0, 1, 2, edge);
+      // planks across a timber wall's top
+      if (lines === 'plank') for (let y = capTop + 3; y <= capBot; y += 4) p.rect(c0 + 1, y, c1 - c0 - 1, 1, tint(top, -0.12));
+    } else {
+      if (!Wd) p.rect(0, 2, 1, 8, edge);
+      if (!E) p.rect(15, 2, 1, 8, edge);
+    }
+    // the face under every part of the top that ends here (not under a strip running on south)
+    const faceCols: [number, number][] = [];
+    if (wArm && c0 > 0) faceCols.push([0, c0 - 1]);
+    if (!S) faceCols.push([c0, c1]);
+    if (eArm && c1 < 15) faceCols.push([c1 + 1, 15]);
+    for (const [a, b] of faceCols) {
+      p.rect(a, 10, b - a + 1, 14, face);
+      p.rect(a, 10, b - a + 1, 1, dark);
+      for (let x = a; x <= b; x++) {
+        if (lines === 'plank' && x % 4 === 3) p.rect(x, 11, 1, 13, dark);
+        else if (lines === 'brick') for (let y = 14; y < 24; y += 4) {
+          p.px(x, y, dark);
+          if (x === ((y / 4) % 2 ? 3 : 9) || x === ((y / 4) % 2 ? 11 : 1)) p.rect(x, y - 3, 1, 3, dark);
+        } else if (lines === 'plate' && x > a && x < b) p.rect(x, 12, 1, 11, tint(face, 0.12));
+      }
+      p.rect(a, 23, b - a + 1, 1, edge);
+      if (a === 0 && !Wd) p.rect(0, 10, 1, 14, edge);
+      if (b === 15 && !E) p.rect(15, 10, 1, 14, edge);
+      // where a face meets the vertical strip, a shadowed seam
+      if (vert && a > c1) p.rect(a, 10, 1, 14, edge);
+      if (vert && b < c0) p.rect(b, 10, 1, 14, edge);
+    }
+    if (id === 'wallVoid' && !S) {
+      p.px(8, 17, '#e6a6ff');
+      p.rect(7, 18, 3, 1, '#c35cff');
+    }
+    // joins: a corner gets a post, a T a post with two studs, a crossing a post with a cross
+    const arms = +N + +E + +S + +Wd;
+    const turns = vert && (E || Wd);
+    if (turns) {
+      const py = 3;
+      p.rect(5, py, 6, 6, tint(top, 0.18));
+      p.rect(5, py, 6, 1, tint(top, 0.4));
+      p.rect(5, py + 5, 6, 1, dark);
+      p.rect(5, py, 1, 6, dark);
+      p.rect(10, py, 1, 6, dark);
+      if (arms === 3) {
+        p.px(7, py + 2, dark);
+        p.px(8, py + 3, dark);
+      } else if (arms === 4) {
+        p.rect(7, py + 1, 2, 4, dark);
+        p.rect(6, py + 2, 4, 2, dark);
+      }
+    }
+    return p.sprite(8, 24);
+  });
+}
+
+/** a door or gate in a wall running north-south: seen side-on, a narrow strip with its frame */
+export function sideDoorSprite(id: string): Sprite {
+  return cached(`sidedoor:${id}`, () => {
+    const p = new Pen(16, 24);
+    const gate = id === 'gate';
+    const frame = gate ? '#565c6c' : WOOD.d;
+    const leaf = gate ? '#7e8494' : '#8a5630';
+    p.rect(4, 0, 8, 3, frame);
+    p.rect(4, 21, 8, 3, frame);
+    p.rect(5, 3, 6, 18, leaf);
+    if (gate) for (let y = 5; y < 21; y += 3) p.rect(5, y, 6, 1, '#a6acbc');
+    else {
+      p.rect(5, 3, 1, 18, '#a66c3f');
+      p.rect(8, 3, 1, 18, '#6e4325');
+      p.px(10, 12, '#ffd84a');
+    }
+    p.rect(4, 3, 1, 18, frame);
+    p.rect(11, 3, 1, 18, frame);
+    return p.sprite(8, 24);
+  });
+}
+
 export function pieceSprite(id: string): Sprite {
   return cached(`piece:${id}`, () => {
     const d = PIECE_DRAW[id];

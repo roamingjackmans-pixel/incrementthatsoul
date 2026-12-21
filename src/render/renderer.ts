@@ -13,7 +13,7 @@ import { held } from '../core/pack';
 import { stones } from '../core/economy';
 import { chargeLane, laneAngles, lockOf, wedgeFrom, wedgeR } from '../core/sim';
 import type { Fx, Run, Settings } from '../core/types';
-import { C, CH, NODE, O, W, biomeAt, blightEdge, chunkAt, clock, darkness, poisNear, ringDist, unkey, vnoise } from '../core/world';
+import { C, CH, NODE, O, W, biomeAt, blightEdge, chunkAt, clock, darkness, key, poisNear, ringDist, unkey, vnoise } from '../core/world';
 import { childSprite, creatureSprite, weaponSprite } from './actors';
 import { heroSprite } from './hero';
 import { asLook } from '../data/looks';
@@ -22,7 +22,7 @@ import { makeCanvas } from './pixel';
 import {
   altarSprite, bonesSprite, bushSprite, chestSprite, crateSprite, flameSprite, floorSprite, graveSprite, hutSprite, noteSprite, pieceSprite, rockSprite, roofSprite, ruinSprite, shrineSprite,
   stoneSprite, swingSprite, treeSprite, wellSprite,
-  denSprite, omenSprite,
+  denSprite, omenSprite, sideDoorSprite, wallSprite, WALL_E, WALL_N, WALL_S, WALL_W,
 } from './sprites';
 import { fmt, text, textC, textW } from './text';
 
@@ -411,7 +411,18 @@ export class Renderer {
       if (!l) m.set(ck, (l = []));
       l.push([x, y, id]);
     };
-    for (const k in w.pieces) put(this.pieceChunks, k, w.pieces[k]!.id);
+    // walls carry which walls they join (`wallStone#5`), and doors in a north-south wall are drawn side-on
+    const joins = (x: number, y: number): boolean => !!PIECE[w.pieces[key(x, y)]?.id ?? '']?.wall;
+    for (const k in w.pieces) {
+      const id = w.pieces[k]!.id;
+      const def = PIECE[id];
+      if (!def?.wall) put(this.pieceChunks, k, id);
+      else {
+        const [x, y] = unkey(k);
+        const m = (joins(x, y - 1) ? WALL_N : 0) | (joins(x + 1, y) ? WALL_E : 0) | (joins(x, y + 1) ? WALL_S : 0) | (joins(x - 1, y) ? WALL_W : 0);
+        put(this.pieceChunks, k, `${id}#${m}`);
+      }
+    }
     for (const k in w.floors) put(this.floorChunks, k, w.floors[k]!);
     this.roofList = [];
     for (const [k, n] of rooms(w).roof) {
@@ -607,7 +618,15 @@ export class Renderer {
         if (!l) continue;
         for (const [x, y, id] of l) {
           if (x < x0 - 1 || x > x1 + 1 || y < y0 || y > y1 + 3) continue;
-          const s = pieceSprite(id);
+          const hash = id.indexOf('#');
+          let s: Sprite;
+          if (hash < 0) s = pieceSprite(id);
+          else {
+            const base = id.slice(0, hash);
+            const m = Number(id.slice(hash + 1));
+            if (PIECE[base]?.door) s = (m & (WALL_N | WALL_S)) && !(m & (WALL_E | WALL_W)) ? sideDoorSprite(base) : pieceSprite(base);
+            else s = wallSprite(base, m);
+          }
           const px = x * T + 8 - ox;
           const py = y * T + 16 - oy;
           const flat = id === 'rug' || id === 'tele';

@@ -347,8 +347,8 @@ doors and floors nothing (only their listed price). A crafting discount (Path of
 listed price, never the minutes. Taking a piece down gives back its materials and its listed Souls only.
 
 **Levelling off.** Everything of your own land and older ones (gear, tools, buildings, the anvil) starts at those
-minutes of income but bends over toward a cap and never passes it: cap = 1,000 Souls × 34^land × their share (a Workbench, Stations 0.5: 500). Price
-= cap × (1 − e^(−minutes-price / cap)), so early on a Workbench costs most of its minutes, then climbs toward 500 Souls
+minutes of income but bends over toward a cap and never passes it: cap = 20,000 Souls × 34^land × their share (a Workbench, Stations 0.5: 10,000). Price
+= cap × (1 − e^(−minutes-price / cap)), so early on a Workbench costs most of its minutes, then climbs toward 10,000 Souls
 and stays just under it. Only things of lands ahead keep their full minutes.
 
 **Co-op share.** In a shared camp (one purse) gear and tools cost the purse ½, ⅓ or ¼ of their Souls with 2, 3 or 4
@@ -386,7 +386,7 @@ held: sweep across tiles and each one you pass over gets one (tiles where it can
 | Category | Pieces |
 |---|---|
 | Floors | Plank Floor, Flagstones, Gravel Path, Moonsilver Tiles |
-| Walls | Timber (250), Stone (900), Iron (4,000), Voidsteel (60,000) walls; Door, Iron Gate (enemies can't pass); Fence |
+| Walls | Timber (250), Stone (900), Iron (4,000), Voidsteel (60,000) walls; Door, Iron Gate (enemies can't pass); Fence. Walls join their neighbours (walls, doors and gates): a run east-west shows its face, a run north-south its top as a narrow strip, and corners, T joins and crossings each have a post of their own; a door in a north-south wall is drawn side-on |
 | Stations | Workbench, Forge, Alchemy Pot, Map Table (Whisperwood wood and creature drops), Soul Anvil (needs Old Bramblehide) |
 | Useful | Campfire, Torch, Soul Lamp, Bed, six storage chests, Waystone, Ward Totem, Planter, Rift Gate, Soul Cannon |
 | Cosy | Table, Chair, Hide Rug, Banner, Bookshelf, Flower Pot, Well, Soul Statue, Toy Box, Trophy Stand, Scarecrow, Mirror, Quiet Bell |
