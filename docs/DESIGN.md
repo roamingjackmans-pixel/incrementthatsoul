@@ -346,10 +346,10 @@ Ward Totem 0.5, storage chests 0.4, the Rift Gate and Soul Cannon 1, other usefu
 doors and floors nothing (only their listed price). A crafting discount (Path of Craft, the Echo tree) comes off the
 listed price, never the minutes. Taking a piece down gives back its materials and its listed Souls only.
 
-**Levelling off.** Things of older lands, and buildings of your own land, start at those minutes of income but bend
-over toward a cap and never pass it: cap = 1,000 Souls × 34^land × their share (a Workbench, Stations 0.5: 500). Price
+**Levelling off.** Everything of your own land and older ones (gear, tools, buildings, the anvil) starts at those
+minutes of income but bends over toward a cap and never passes it: cap = 1,000 Souls × 34^land × their share (a Workbench, Stations 0.5: 500). Price
 = cap × (1 − e^(−minutes-price / cap)), so early on a Workbench costs most of its minutes, then climbs toward 500 Souls
-and stays just under it. Gear of your own land and everything of lands ahead keep their full minutes.
+and stays just under it. Only things of lands ahead keep their full minutes.
 
 **Co-op share.** In a shared camp (one purse) gear and tools cost the purse ½, ⅓ or ¼ of their Souls with 2, 3 or 4
 players online (`B.cost.share`): each player needs their own. Materials are not shared out. Own-camps worlds pay full

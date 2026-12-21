@@ -124,7 +124,7 @@ Each one is what was chosen and why. Newest at the bottom.
 
 **D62. Gear and tools are shared out in co-op.** In a shared camp everyone's gear comes out of one purse, so a piece costs ½, ⅓ or ¼ of its Souls with 2, 3 or 4 players online. Own-camps worlds pay full price, since each camp has its own purse. Only Souls are shared out; materials are each player's own gathering. Owner: "make buying things for personal items like weapons armor and trinkets to 50% for two players, 33% for 3, and 25% for 4".
 
-**D63. Prices level off.** Things of older lands and buildings of your own land start at their minutes of income, then bend toward a fixed cap for their land and never pass it (a Workbench toward 500 Souls). Gear of your own land and of lands ahead keep their minutes, so D34 ("minutes of time at least when i am not even in that zone yet") still holds. Owner: "it increases somewhat fast toward 500 souls and then slowly just reaches it without passing".
+**D63. Prices level off.** Everything of your own land and older ones starts at its minutes of income, then bends toward a fixed cap for its land and never passes it (a Workbench toward 500 Souls; your own land's gear too, at the owner's choice). Only things of lands ahead keep their minutes, so D34 ("minutes of time at least when i am not even in that zone yet") still holds. Owner: "it increases somewhat fast toward 500 souls and then slowly just reaches it without passing".
 
 **D64. The camera leans less.** The lean toward the cursor is 0.3 of what it was. Owner: "make the screen move around 70% less based on where your cursor is".
 

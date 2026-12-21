@@ -199,7 +199,9 @@ describe('prices measured against income', () => {
     run.bosses[BIOMES[0]!.boss] = 1;
     expect(landsOpen(run)).toBe(2);
     const min = (id: string): number => recipeSouls(run, RECIPE[id]!) / 6e5 / 60;
-    expect(min('sword1')).toBeCloseTo(B.cost.min[1]!, 5);
+    // your own land's gear levels off toward its cap
+    expect(recipeSouls(run, RECIPE.sword1!)).toBeLessThanOrEqual(Math.max(Math.round(RECIPE.sword1!.souls * B.cost.souls), Math.round(priceCap(1, 1))));
+    expect(recipeSouls(run, RECIPE.sword1!)).toBeGreaterThan(priceCap(1, 1) * 0.95);
     expect(min('sword2')).toBeCloseTo(B.cost.min[2]!, 5);
     expect(recipeSouls(run, RECIPE.sword2!)).toBeGreaterThanOrEqual(3.6e8);
     expect(min('sword3')).toBeCloseTo(B.cost.min[3]!, 5);
@@ -231,9 +233,10 @@ describe('prices measured against income', () => {
       last = s;
     }
     expect(at(1e9)).toBeGreaterThan(495);
-    // gear of the land you are in still costs its minutes of income
+    // gear of the land you are in levels off the same way; the next land's costs its full minutes
     run.flags.inc_me = 6e5;
-    expect(recipeSouls(run, RECIPE.sword0!) / 6e5 / 60).toBeCloseTo(B.cost.min[1]!, 5);
+    expect(recipeSouls(run, RECIPE.sword0!)).toBeLessThanOrEqual(Math.max(Math.round(RECIPE.sword0!.souls * B.cost.souls), Math.round(priceCap(0, 1))));
+    expect(recipeSouls(run, RECIPE.sword1!) / 6e5 / 60).toBeCloseTo(B.cost.min[2]!, 5);
   });
 
   it('the income behind prices drifts toward the real one instead of jumping', () => {
