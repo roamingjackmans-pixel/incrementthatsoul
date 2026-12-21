@@ -381,8 +381,9 @@ held: sweep across tiles and each one you pass over gets one (tiles where it can
 - **Floors** make you walk 12% faster.
 - **Comfort:** each *different* cosy piece (stations, campfire, lamp, bed, chest, Moonsilver Tiles and all Cosy pieces)
   within 14 tiles of the stone is 1 point, up to 24. Each point is +2% Souls.
-- **Rooms and roofs:** floor (not Gravel Path) fully ringed by walls and doors becomes a room with a roof. While you
-  stand in any roofed room, every roof comes off (all of the house you are in, and every other building), so you see
+- **Rooms and roofs:** floor (not Gravel Path) fully ringed by walls and doors becomes a room with a roof (a bed, chest
+  or other piece standing on bare ground inside counts as floor). While you are indoors (in a room, in a doorway, or on
+  any built floor), every roof comes off (all of the house you are in, and every other building), so you see
   into every room. Nothing
   grows in a room, no enemy is ever born or lands in one (spawns, raids, helpers and Mister Hush's blink go to the nearest
   spot outside), and an enemy that ends up inside (walls built around it) is put outside at once.

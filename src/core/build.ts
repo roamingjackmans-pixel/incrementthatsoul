@@ -68,12 +68,13 @@ export interface Rooms {
 let roomRev = -1;
 let roomSeed = -1;
 let roomVal: Rooms = { inside: new Set(), roof: new Map(), count: 0 };
-/** a room is a patch of floor completely ringed by walls and doors */
+/** a room is a patch of floor completely ringed by walls and doors (a bed, chest or torch put down on bare ground
+ *  inside counts as floor: the room is still a room) */
 export function rooms(w: WorldState): Rooms {
   if (w.rev === roomRev && w.seed === roomSeed) return roomVal;
   const out: Rooms = { inside: new Set(), roof: new Map(), count: 0 };
   const isWall = (k: string): boolean => !!PIECE[w.pieces[k]?.id ?? '']?.wall;
-  const isFloor = (k: string): boolean => !!w.floors[k] && w.floors[k] !== 'floorPath' && !isWall(k);
+  const isFloor = (k: string): boolean => !isWall(k) && ((!!w.floors[k] && w.floors[k] !== 'floorPath') || !!w.pieces[k]);
   const seen = new Set<string>();
   for (const k0 in w.floors) {
     if (seen.has(k0) || !isFloor(k0)) continue;

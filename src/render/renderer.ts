@@ -797,12 +797,13 @@ export class Renderer {
     dr.sort((a, b) => a.y - b.y);
     for (const d of dr) d.f(c);
 
-    // roofs: on, unless you are standing in a roofed room; then every roof comes off, so you see into every room of
-    // the house (and every other building) at once
+    // roofs: on, unless you are indoors (in a room, in its doorway, or anywhere on a built floor); then every roof
+    // comes off, so you see into every room of the house (and every other building) at once
     if (this.roofList.length) {
       const rm = rooms(run.world);
       const at = me ? String(Math.floor(me.y) * W + Math.floor(me.x)) : '';
-      const indoors = !!me && rm.inside.has(at) && rm.roof.has(at);
+      const fl = me ? run.world.floors[at] : undefined;
+      const indoors = !!me && (rm.roof.has(at) || (!!fl && fl !== 'floorPath'));
       for (const [x, y] of this.roofList) {
         if (indoors || x < x0 || x > x1 || y < y0 || y > y1 + 1) continue;
         c.drawImage(roofSprite(y), x * T - ox, y * T - 10 - oy);

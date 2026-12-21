@@ -40,6 +40,26 @@ function house(seed = 2024): { run: Run; x0: number; y0: number } {
 }
 
 describe('a closed room', () => {
+  it('is still a room when a bed or chest stands on bare ground inside it, and a second room through a door is one too', () => {
+    const { run, x0, y0 } = house();
+    // a chest put down before the floor: no floor under it
+    delete run.world.floors[key(x0 + 1, y0 + 1)];
+    run.world.pieces[key(x0 + 1, y0 + 1)] = { id: 'chest', hp: 200 };
+    // a second room east of the first, through a door in the shared wall
+    for (let y = y0 - 1; y <= y0 + 5; y++)
+      for (let x = x0 + 5; x <= x0 + 9; x++) {
+        const k = key(x, y);
+        if (x === x0 + 5 || x === x0 + 9 || y === y0 - 1 || y === y0 + 5) run.world.pieces[k] = { id: 'wallStone', hp: 900 };
+        else run.world.floors[k] = 'floorWood';
+      }
+    run.world.pieces[key(x0 + 5, y0 + 2)] = { id: 'doorWood', hp: 200 };
+    run.world.rev++;
+    const r = rooms(run.world);
+    expect(r.count).toBe(2);
+    expect(r.inside.has(key(x0 + 1, y0 + 1))).toBe(true);
+    expect(r.roof.has(key(x0 + 5, y0 + 2))).toBe(true);
+  });
+
   it('is found, and nothing grows inside it however long it waits', () => {
     const { run, x0, y0 } = house();
     expect(rooms(run.world).count).toBe(1);
