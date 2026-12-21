@@ -21,12 +21,12 @@ export const B = {
   player: {
     hp: 100,
     st: 100,
-    stRegen: 24,
+    stRegen: 30,
     regen: 0.8,
     speed: 5.4,
     sprint: 1.4,
     sprintCost: 12,
-    rollCost: 26,
+    rollCost: 20,
     rollTime: 0.3,
     rollSpeed: 14,
     rollInv: 0.42,
@@ -84,6 +84,38 @@ export const B = {
     perUniverse: 0.6,
     /** shortest wind-up (telegraph) any attack may have, in seconds, so a person can see it and roll away */
     minWind: 0.35,
+  },
+  /** how enemy attacks are aimed (src/data/enemies.ts Atk): walking aside should not be enough, a well-timed roll is */
+  atk: {
+    /** an aimed attack follows its target until this many seconds before it lands, then holds (the telegraph turns
+     *  solid): the moment to roll */
+    lock: 0.42,
+    /** damage of the big telegraphed attacks (pounces, slams, leaps, sweeps, lanes, charges, falling blasts, shockwaves);
+     *  shots and rings stay as they are */
+    hit: 1.35,
+    /** it aims where the target will be this many seconds later, at the speed they are walking */
+    lead: 0.25,
+    /** how quickly the pace it reads off a moving target catches up, seconds */
+    pace: 0.1,
+    /** a melee pounce lands on its aim, at most this many tiles away; a sweep lunges toward its aim until it is at least
+     *  `lungeKeep` inside its reach */
+    lunge: 3.5,
+    lungeKeep: 1.9,
+    /** a pounce bites all round where it lands: its data radius plus this (times the body size) */
+    meleeReach: 0.7,
+    /** a charge turns toward its target this many radians a second as it runs */
+    chargeTurn: 6,
+    /** ...and stops once it is this many tiles past them */
+    chargePast: 2,
+    /** shots lead by their flight time, up to this */
+    shotLead: 0.8,
+    /** rain: the first blast's fuse, and each next one lands this much later */
+    fuse: 0.75,
+    fuseGap: 0.12,
+    /** a charge runs at most this many seconds (its lane is speed times this long) */
+    chargeTime: 1.2,
+    /** a shockwave ring's thickness, tiles */
+    waveW: 0.8,
   },
   king: {
     /** tuned so a well-geared player slays him in about three minutes once the Soulstone has shattered */

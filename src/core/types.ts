@@ -80,6 +80,12 @@ export interface PlayerState {
   sb: number;
   /** universe time when last hurt (no-hit feats, out-of-combat healing) */
   ht: number;
+  /** smoothed walking velocity (tiles a second) and the last position it was measured from: enemies aim where you are
+   *  heading (missing in older saves) */
+  vx?: number;
+  vy?: number;
+  lx?: number;
+  ly?: number;
   /** in the room right now (co-op guests keep their character while away) */
   on: 0 | 1;
   /** guild: '' for none, otherwise the founder's player id (own-camps worlds only; older saves lack it) */
@@ -129,6 +135,9 @@ export interface Enemy {
   wa: number;
   /** universe time it appeared (bosses: when the fight began) */
   b0: number;
+  /** swings left in the attack combo it is in, and the angle a turning pattern (a nova, a spiral) has reached */
+  n?: number;
+  pa?: number;
 }
 
 export interface Shot {
@@ -150,6 +159,12 @@ export interface Shot {
   h: number[];
   /** an enemy's shot: the level of who fired it (src/core/level.ts) */
   lv?: number;
+  /** an enemy blast on the ground (k "mark"): its whole fuse; a shockwave (k "wave"): how far it spreads */
+  fuse?: number;
+  /** an enemy volley it belongs to (each hurts a player once) */
+  g?: number;
+  /** players it can no longer hurt (a shockwave has passed them, or its volley already hit them) */
+  ph?: string[];
 }
 
 export interface Piece {
@@ -187,6 +202,9 @@ export type Fx =
   | { t: 'node'; x: number; y: number; k: string; broke?: 1 }
   | { t: 'swing'; x: number; y: number; ax: number; ay: number; k: string; r: number }
   | { t: 'boom'; x: number; y: number; r: number; c: string }
+  /** an enemy's swipe or sweep (a wedge: facing a, width w radians, reach r) and one lane of a line attack */
+  | { t: 'wedge'; x: number; y: number; a: number; w: number; r: number; c: string }
+  | { t: 'lane'; x: number; y: number; a: number; l: number; w: number; c: string }
   | { t: 'sfx'; n: string; x?: number; y?: number }
   | { t: 'toast'; msg: string; p?: string; big?: 1 }
   | { t: 'item'; p: string; uid: number }

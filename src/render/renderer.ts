@@ -11,6 +11,7 @@ import { econOf, lairKnown } from '../core/camp';
 import { enemyLevel, playerLevel } from '../core/level';
 import { held } from '../core/pack';
 import { stones } from '../core/economy';
+import { chargeLane, laneAngles, lockOf, wedgeFrom, wedgeR } from '../core/sim';
 import type { Fx, Run, Settings } from '../core/types';
 import { C, CH, NODE, O, W, biomeAt, blightEdge, chunkAt, clock, darkness, poisNear, ringDist, unkey, vnoise } from '../core/world';
 import { childSprite, creatureSprite, heroSprite, weaponSprite } from './actors';
@@ -135,6 +136,8 @@ export class Renderer {
   private floats: Floater[] = [];
   private rings: Ring[] = [];
   private arcs: Arc[] = [];
+  /** an enemy's wedge (r > 0) or lane (l > 0) just landing */
+  private flashes: { x: number; y: number; a: number; w: number; r: number; l: number; c: string; life: number }[] = [];
   private draws: Draw[] = [];
   private shakeT = 0;
   private shakeA = 0;
@@ -234,6 +237,13 @@ export class Renderer {
         }
         case 'swing':
           this.arcs.push({ x: f.x, y: f.y, a: Math.atan2(f.ay, f.ax), r: f.r, life: 0.14, wide: f.k === 'hammer' ? 6.28 : f.k === 'spear' ? 0.5 : 1.8 });
+          break;
+        case 'wedge':
+          this.flashes.push({ x: f.x, y: f.y, a: f.a, w: f.w, r: f.r, l: 0, c: f.c, life: 0.22 });
+          break;
+        case 'lane':
+          this.flashes.push({ x: f.x, y: f.y, a: f.a, w: f.w, r: 0, l: f.l, c: f.c, life: 0.22 });
+          if (st.shake) this.shake(1.5);
           break;
         case 'boom':
           this.rings.push({ x: f.x, y: f.y, r: f.r, c: f.c, life: 0.4, max: 0.4 });
@@ -470,23 +480,57 @@ export class Renderer {
         for (const [x, y, id] of l) if (x >= x0 && x <= x1 && y >= y0 && y <= y1) c.drawImage(floorSprite(id, x + y * 3), x * T - ox, y * T - oy);
       }
 
-    // warnings on the ground for attacks about to land
+    // warnings on the ground for attacks about to land: the shape follows its target, fills as it winds up, and turns
+    // solid with a white edge once its aim holds (the moment to roll)
     for (const e of run.enemies) {
       if (e.s !== 2 || e.hp <= 0) continue;
       const def = ENEMY[e.k]!;
       const a = def.atks[e.a];
       if (!a) continue;
       const pr = 1 - Math.max(0, e.t) / Math.max(0.01, e.w);
-      const big = 0.75 + 0.25 * def.size;
-      if (a.k === 'slam' || a.k === 'leap') this.warn(c, e.tx * T - ox, e.ty * T - oy, a.r * T, pr);
+      const held = e.t <= lockOf(a);
+      const ang = Math.atan2(e.ty - e.y, e.tx - e.x);
+      const ex = e.x * T - ox;
+      const ey = e.y * T - oy;
+      if (a.k === 'slam' || a.k === 'leap') this.warn(c, e.tx * T - ox, e.ty * T - oy, a.r * T, pr, undefined, held);
       else if (a.k === 'melee') {
-        const ang = Math.atan2(e.ty - e.y, e.tx - e.x);
-        const reach = Math.min(Math.hypot(e.tx - e.x, e.ty - e.y), 0.9 * big + (def.rad ?? 0));
-        this.warn(c, (e.x + Math.cos(ang) * reach) * T - ox, (e.y + Math.sin(ang) * reach) * T - oy, a.r * big * T, pr);
-      } else if (a.k === 'charge') {
-        const ang = Math.atan2(e.ty - e.y, e.tx - e.x);
-        c.fillStyle = `rgba(255,60,70,${0.2 + pr * 0.3})`;
-        for (let i = 1; i <= 8; i++) c.fillRect(Math.round((e.x + Math.cos(ang) * i) * T - ox) - 2, Math.round((e.y + Math.sin(ang) * i) * T - oy) - 1, 4, 3);
+        // a pounce: where it will land and bite
+        const [lx, ly] = wedgeFrom(e, a);
+        this.warn(c, lx * T - ox, ly * T - oy, wedgeR(e, a) * T, pr, undefined, held);
+      } else if (a.k === 'sweep') {
+        // from where its lunge will take it
+        const [lx, ly] = wedgeFrom(e, a);
+        this.wedge(c, lx * T - ox, ly * T - oy, Math.atan2(e.ty - ly, e.tx - lx), a.arc ?? 2.4, wedgeR(e, a) * T, pr, held);
+      }
+      else if (a.k === 'line') for (const la of laneAngles(a, ang)) this.lane(c, ex, ey, la, a.r * T, (a.w ?? 1.6) * T, pr, held);
+      else if (a.k === 'charge') {
+        const [len, half] = chargeLane(e, a);
+        this.lane(c, ex, ey, ang, len * T, half * 2 * T, pr, held);
+      } else if (a.k === 'wave') {
+        // where the shockwave will reach, and a ring gathering round the caster
+        c.strokeStyle = `rgba(255,60,70,${0.25 + 0.35 * pr})`;
+        c.lineWidth = 1;
+        c.beginPath();
+        c.arc(ex, ey, a.r * T, 0, 6.2832);
+        c.stroke();
+        this.warn(c, ex, ey, (0.8 + (def.rad ?? 0.5)) * T, pr);
+      } else if (a.k === 'rain') this.warn(c, e.tx * T - ox, e.ty * T - oy, (a.spread ?? 3) * T * 0.4, pr * 0.5);
+    }
+    // blasts about to fall, and shockwaves spreading
+    for (const sh of run.shots) {
+      if (sh.k === 'mark') {
+        const fu = sh.fuse ?? B.atk.fuse;
+        this.warn(c, sh.x * T - ox, sh.y * T - oy, sh.r * T, 1 - Math.max(0, sh.life) / fu, '255,110,60', sh.life <= B.atk.lock);
+      } else if (sh.k === 'wave') {
+        const fade = Math.min(1, sh.life * 3);
+        c.strokeStyle = `rgba(255,70,90,${0.85 * fade})`;
+        c.lineWidth = Math.max(2, B.atk.waveW * T);
+        c.beginPath();
+        c.arc(sh.x * T - ox, sh.y * T - oy, Math.max(1, sh.r * T), 0, 6.2832);
+        c.stroke();
+        c.strokeStyle = `rgba(255,255,255,${0.7 * fade})`;
+        c.lineWidth = 1;
+        c.stroke();
       }
     }
     if (run.ritual > 0) this.warn(c, C * T - ox, C * T - oy, 12 * T, 1 - run.ritual / B.king.ritual, '120,220,255');
@@ -714,6 +758,7 @@ export class Renderer {
     }
     // shots
     for (const s of run.shots) {
+      if (s.k === 'mark' || s.k === 'wave') continue;
       const px = Math.round(s.x * T - ox);
       const py = Math.round(s.y * T - oy);
       if (px < -8 || py < -8 || px > this.vw + 8 || py > this.vh + 8) continue;
@@ -806,6 +851,31 @@ export class Renderer {
         c.fillRect(Math.round(a.x * T - ox + Math.cos(ang) * rr), Math.round(a.y * T - oy - 7 + Math.sin(ang) * rr * 0.85), 2, 2);
       }
     }
+    for (let i = this.flashes.length - 1; i >= 0; i--) {
+      const fl = this.flashes[i]!;
+      fl.life -= v.dt;
+      if (fl.life <= 0) {
+        this.flashes.splice(i, 1);
+        continue;
+      }
+      const al = (fl.life / 0.22) * 0.7;
+      const fx0 = fl.x * T - ox;
+      const fy0 = fl.y * T - oy;
+      c.fillStyle = `rgba(${fl.c},${al})`;
+      if (fl.l > 0) {
+        c.save();
+        c.translate(fx0, fy0);
+        c.rotate(fl.a);
+        c.fillRect(0, (-fl.w * T) / 2, fl.l * T, fl.w * T);
+        c.restore();
+      } else {
+        c.beginPath();
+        if (fl.w < 6.28) c.moveTo(fx0, fy0);
+        c.arc(fx0, fy0, fl.r * T, fl.a - fl.w / 2, fl.a + fl.w / 2);
+        c.closePath();
+        c.fill();
+      }
+    }
     for (let i = this.rings.length - 1; i >= 0; i--) {
       const r = this.rings[i]!;
       r.life -= v.dt;
@@ -872,15 +942,59 @@ export class Renderer {
     return false;
   }
 
-  private warn(c: CanvasRenderingContext2D, x: number, y: number, r: number, pr: number, rgb = '255,60,70'): void {
+  /** a circle on the ground: faint at first, filling as the wind-up runs (pr 0..1); `held`: solid, white-edged */
+  private warn(c: CanvasRenderingContext2D, x: number, y: number, r: number, pr: number, rgb = '255,60,70', held = false): void {
     const s = warnSprite(rgb);
     const d = r * 2;
-    c.globalAlpha = 0.25 + 0.2 * pr;
-    c.drawImage(s, Math.round(x - r), Math.round(y - r * 0.8), Math.round(d), Math.round(d * 0.8));
+    c.globalAlpha = held ? 0.6 : 0.25 + 0.2 * pr;
+    c.drawImage(s, Math.round(x - r), Math.round(y - r), Math.round(d), Math.round(d));
     c.globalAlpha = 0.5 + 0.4 * pr;
     const ir = r * pr;
-    c.drawImage(s, Math.round(x - ir), Math.round(y - ir * 0.8), Math.round(ir * 2), Math.round(ir * 1.6));
+    c.drawImage(s, Math.round(x - ir), Math.round(y - ir), Math.round(ir * 2), Math.round(ir * 2));
     c.globalAlpha = 1;
+    if (held)
+      this.edge(c, () => {
+        c.beginPath();
+        c.arc(x, y, Math.max(1, r), 0, 6.2832);
+      });
+  }
+  /** a wedge from x, y facing `a`, `w` radians wide, `r` pixels long */
+  private wedge(c: CanvasRenderingContext2D, x: number, y: number, a: number, w: number, r: number, pr: number, held: boolean): void {
+    const path = (rr: number): void => {
+      c.beginPath();
+      if (w < 6.28) c.moveTo(x, y);
+      c.arc(x, y, Math.max(1, rr), a - w / 2, a + w / 2);
+      c.closePath();
+    };
+    c.fillStyle = `rgba(255,60,70,${held ? 0.42 : 0.14 + 0.12 * pr})`;
+    path(r);
+    c.fill();
+    c.fillStyle = 'rgba(255,60,70,0.3)';
+    path(r * pr);
+    c.fill();
+    if (held) this.edge(c, () => path(r));
+  }
+  /** a lane from x, y heading `a`, `l` pixels long and `w` wide */
+  private lane(c: CanvasRenderingContext2D, x: number, y: number, a: number, l: number, w: number, pr: number, held: boolean): void {
+    c.save();
+    c.translate(x, y);
+    c.rotate(a);
+    c.fillStyle = `rgba(255,60,70,${held ? 0.42 : 0.14 + 0.12 * pr})`;
+    c.fillRect(0, -w / 2, l, w);
+    c.fillStyle = 'rgba(255,60,70,0.3)';
+    c.fillRect(0, -w / 2, l * pr, w);
+    if (held) {
+      c.strokeStyle = 'rgba(255,255,255,0.9)';
+      c.lineWidth = 1.5;
+      c.strokeRect(0, -w / 2, l, w);
+    }
+    c.restore();
+  }
+  private edge(c: CanvasRenderingContext2D, path: () => void): void {
+    c.strokeStyle = 'rgba(255,255,255,0.9)';
+    c.lineWidth = 1.5;
+    path();
+    c.stroke();
   }
 
   /** night and gloom: a darkness sheet with holes for every light, then a little coloured glow on top */
@@ -914,7 +1028,7 @@ export class Renderer {
       if (def.glow) add(e.x, e.y - 0.5, 1.6 + def.size, def.glow);
       else if (e.k === 'king') add(e.x, e.y - 2, 3, '255,40,60');
     }
-    for (const s of run.shots) add(s.x, s.y - 0.4, 1.6, s.o === '' ? '255,90,110' : '150,230,255');
+    for (const s of run.shots) if (s.k !== 'wave') add(s.x, s.y - 0.4, s.k === 'mark' ? s.r + 0.6 : 1.6, s.o === '' ? '255,90,110' : '150,230,255');
     if (d > 0.03 && v.settings.light) {
       const lc = this.lc;
       const lw = this.light.width;

@@ -1,6 +1,6 @@
 # Balance report
 
-Wall-clock time of this `npm run balance` run: **0 min 42 s** (21 campaigns spread over 6 test files that Vitest runs in parallel; the hard limit is 10 minutes, and each file times out at 10 minutes).
+Wall-clock time of this `npm run balance` run: **0 min 40 s** (21 campaigns spread over 6 test files that Vitest runs in parallel; the hard limit is 10 minutes, and each file times out at 10 minutes).
 
 A bot plays whole campaigns of the Soulstone economy with the game's own functions (sps, strikePower, genCost,
 buyGen, buyUpgrade, buyPath, choosePact, echoGain, flee, startUniverse, buyEcho, craft, temper, reroll,
@@ -127,4 +127,4 @@ Prices are the larger of the listed price × 2 and 1 / 4 / 20 / 60 minutes of in
   that moves the finish.
 - Achievements are the real ones, fed by the bot's economy plus a steady trickle of the counters a person piles up
   (kills, trees, steps...) that the bot does not simulate one by one.
-- Campaign time summed over all runs: 217 s.
+- Campaign time summed over all runs: 206 s.

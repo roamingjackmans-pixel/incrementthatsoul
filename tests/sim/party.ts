@@ -3,14 +3,16 @@
 // easy: one player on Normal wins in a reasonable time, and four players on Impossible do not.
 //
 // The bots: each aims at the nearest enemy, closes to its weapon's reach (archers and mages keep their distance) and
-// attacks; uses its skill when something is in reach; rolls away from an attack aimed at it once it has seen the
-// wind-up (or an incoming bolt) for 0.25 s; drinks a draught below 40% health. Gear is what that land's era can make
+// attacks; uses its skill when something is in reach; rolls out of an attack about to land on it a quarter of a second
+// after its aim holds (B.atk.lock), through a shockwave just before it arrives, and across an incoming bolt; drinks a
+// draught below 40% health. A walker never rolls: like a person sidestepping, it sprints out of whatever it saw coming
+// a reaction time ago; it shows what rolling is worth. Gear is what that land's era can make
 // (the tier its ore smelts to), rolled with good luck. A fallen bot wakes at the Soulstone and needs the walk back
 // (distance / sprint speed) before it fights again.
 import { addPlayer, newRun } from '../../src/core/ascend';
 import { equip, rollItem } from '../../src/core/craft';
 import { playerStats } from '../../src/core/mods';
-import { miniOf, partyScale, spawnEnemy, step } from '../../src/core/sim';
+import { atkCovers, lockOf, miniOf, partyScale, spawnEnemy, step } from '../../src/core/sim';
 import type { Enemy, Input, Intent, PlayerState, Run } from '../../src/core/types';
 import { C, blocked, fixedPois } from '../../src/core/world';
 import { B } from '../../src/data/balance';
@@ -37,6 +39,10 @@ export interface FightResult {
   wipes: number;
   /** boss health left, 0..1 (at the end) */
   left: number;
+  /** damage each player took, in whole health bars (an average) */
+  hurt?: number;
+  /** sidestepped instead of rolling */
+  walk?: boolean;
 }
 
 /** the weapon each seat carries: a mixed party; the lone player has a sword. (Bows and staffs are left out: these bots
@@ -53,26 +59,56 @@ function gearUp(run: Run, p: PlayerState, tier: number, weapon: WeaponKind): voi
 
 interface Bot {
   seen: Map<number, number>;
+  /** never rolls */
+  still?: boolean;
+  /** never rolls: walks (sprints) out of what it sees coming instead */
+  walk?: boolean;
+  step?: [number, number] | null;
+  /** what it saw of each enemy's aim lately (a person acts on what they saw a reaction time ago) */
+  hist?: Map<number, { t: number; s: number; a: number; tx: number; ty: number }[]>;
   /** seconds of walking back from the Soulstone after a fall */
   back: number;
   wasDead: boolean;
 }
 
-/** is this enemy's wind-up (or charge) aimed at p? */
-function threat(e: Enemy, p: PlayerState): boolean {
-  const def = ENEMY[e.k]!;
-  const a = def.atks[e.a];
-  if (!a || a.k === 'summon') return false;
-  const big = 0.75 + 0.25 * def.size;
-  const dt = dist(p.x, p.y, e.tx, e.ty);
-  if (e.s === 4) return dist(p.x, p.y, e.x, e.y) < 4;
-  if (a.k === 'nova') return dist(p.x, p.y, e.x, e.y) < 9;
-  if (a.k === 'shot' || a.k === 'charge') return dt < 1.6;
-  if (a.k === 'melee') return dist(p.x, p.y, e.x, e.y) < a.r * big + (def.rad ?? 0) + 1.6;
-  return dt < a.r * (a.k === 'leap' ? 1 : big) + 1.2;
+/** is this enemy's wind-up (or charge) about to land on p, and is it time to roll? A person waits for the aim to hold
+ *  (the telegraph turns solid), takes REACT to see it, then rolls. */
+function threat(e: Enemy, p: PlayerState, early = false): boolean {
+  const a = ENEMY[e.k]!.atks[e.a];
+  if (!a) return false;
+  if (e.s === 4) {
+    // charging: is it coming this way?
+    const l = Math.hypot(e.tx, e.ty) || 1;
+    const along = ((p.x - e.x) * e.tx + (p.y - e.y) * e.ty) / l;
+    return along > -0.5 && along < 4 && Math.abs((-(p.x - e.x) * e.ty + (p.y - e.y) * e.tx) / l) < 2;
+  }
+  if (a.k === 'summon' || a.k === 'shot' || a.k === 'nova' || a.k === 'wave' || a.k === 'rain') return false;
+  if (!early && e.t > Math.min(e.w, lockOf(a)) - REACT) return false;
+  return atkCovers(e, a, p.x, p.y, 0.6);
 }
 
 function think(run: Run, p: PlayerState, bot: Bot, lair: [number, number], seat: number, intents: [string, Intent][]): Input {
+  const inp = decide(run, p, bot, lair, seat, intents);
+  if (bot.step) {
+    inp.mx = bot.step[0];
+    inp.my = bot.step[1];
+    inp.sprint = true;
+  }
+  return inp;
+}
+
+/** an enemy as the bot saw it REACT seconds ago: where it was aiming then */
+function past(bot: Bot, e: Enemy, now: number): Enemy {
+  const hist = (bot.hist ??= new Map());
+  const h = hist.get(e.id) ?? [];
+  h.push({ t: now, s: e.s, a: e.a, tx: e.tx, ty: e.ty });
+  while (h.length > 1 && h[1]!.t <= now - REACT) h.shift();
+  hist.set(e.id, h);
+  const o = h[0]!;
+  return { ...e, s: o.s, a: o.a, tx: o.tx, ty: o.ty };
+}
+
+function decide(run: Run, p: PlayerState, bot: Bot, lair: [number, number], seat: number, intents: [string, Intent][]): Input {
   const inp: Input = { mx: 0, my: 0, ax: p.ax, ay: p.ay, atk: false, sprint: false };
   if (p.dead > 0) {
     bot.wasDead = true;
@@ -99,7 +135,8 @@ function think(run: Run, p: PlayerState, bot: Bot, lair: [number, number], seat:
   let target: Enemy | null = null;
   let td = 1e9;
   let roll: [number, number] | null = null;
-  for (const e of run.enemies) {
+  for (const e1 of run.enemies) {
+    const e = bot.walk ? past(bot, e1, now) : e1;
     if (e.hp <= 0 || ENEMY[e.k]!.npc) continue;
     const d = dist(p.x, p.y, e.x, e.y);
     if (d < td) {
@@ -109,12 +146,13 @@ function think(run: Run, p: PlayerState, bot: Bot, lair: [number, number], seat:
     if (e.s !== 2 && e.s !== 4) continue;
     live.add(e.id);
     if (!bot.seen.has(e.id)) bot.seen.set(e.id, now);
-    if (roll || now - bot.seen.get(e.id)! < REACT || !threat(e, p) || (e.s === 2 && e.t > 0.3)) continue;
+    if (roll || now - bot.seen.get(e.id)! < (bot.walk || e.s === 4 ? REACT : 0) || !threat(e, p, bot.walk)) continue;
     const a = ENEMY[e.k]!.atks[e.a]!;
-    // away from where it lands, or across its line
-    const aimed = a.k === 'slam' || a.k === 'leap';
-    let rx = p.x - (aimed ? e.tx : e.x);
-    let ry = p.y - (aimed ? e.ty : e.y);
+    // away from where it lands, out of a wedge, or across a lane
+    const aimed = a.k === 'slam' || a.k === 'leap' || a.k === 'melee' || a.k === 'sweep';
+    const wedge = a.k === 'sweep';
+    let rx = p.x - (aimed && !wedge ? e.tx : e.x);
+    let ry = p.y - (aimed && !wedge ? e.ty : e.y);
     if (!aimed || Math.hypot(rx, ry) < 0.3) {
       const sd = seat % 2 ? 1 : -1;
       [rx, ry] = [-(p.y - e.y) * sd, (p.x - e.x) * sd];
@@ -127,15 +165,27 @@ function think(run: Run, p: PlayerState, bot: Bot, lair: [number, number], seat:
     live.add(k);
     if (!bot.seen.has(k)) bot.seen.set(k, now);
     if (roll || now - bot.seen.get(k)! < REACT) continue;
+    if (s.k === 'mark') {
+      // a blast about to go off under it: out
+      if ((bot.walk || s.life < 0.17) && dist(p.x, p.y, s.x, s.y) < s.r + 0.6) roll = [p.x - s.x, p.y - s.y];
+      continue;
+    }
+    if (s.k === 'wave') {
+      // a shockwave about to reach it: roll through, toward where it came from
+      const gap = dist(p.x, p.y, s.x, s.y) - s.r - B.atk.waveW / 2 - B.player.radius;
+      if (!s.ph?.includes(p.id) && gap > -0.2 && gap < (bot.walk ? 3 : s.vx * 0.12)) roll = bot.walk ? [p.x - s.x, p.y - s.y] : [s.x - p.x, s.y - p.y];
+      continue;
+    }
     const rx = p.x - s.x;
     const ry = p.y - s.y;
     const v2 = s.vx * s.vx + s.vy * s.vy || 1;
     const tc = (rx * s.vx + ry * s.vy) / v2;
-    if (tc < 0 || tc > 0.35) continue;
+    if (tc < 0 || tc > (bot.walk ? 0.6 : 0.35)) continue;
     if (Math.hypot(s.x + s.vx * tc - p.x, s.y + s.vy * tc - p.y) < s.r + 0.6) roll = [-s.vy, s.vx];
   }
   for (const k of [...bot.seen.keys()]) if (!live.has(k)) bot.seen.delete(k);
-  if (roll && p.roll <= 0 && p.st >= B.player.rollCost) intents.push([p.id, { t: 'dodge', x: roll[0], y: roll[1] }]);
+  bot.step = bot.walk ? roll : null;
+  if (roll && !bot.still && !bot.walk && p.roll <= 0 && p.st >= B.player.rollCost) intents.push([p.id, { t: 'dodge', x: roll[0], y: roll[1] }]);
   if (p.hp < st.maxHp * 0.4 && p.pcd <= 0) intents.push([p.id, { t: 'potion' }]);
   // like people, they go for the boss once it is in sight, and only swat what is right on top of them
   const boss = run.enemies.find((e) => (e.boss || ENEMY[e.k]!.mini) && e.hp > 0 && !ENEMY[e.k]!.npc);
@@ -183,7 +233,7 @@ function think(run: Run, p: PlayerState, bot: Bot, lair: [number, number], seat:
 
 /** play one lair fight: `n` players on difficulty `diff` against land `land`'s boss, its escort, and whatever the
  *  director sends while they fight */
-export function fightLair(o: { land: number; n: number; diff: number; seed: number; limit?: number; weapons?: WeaponKind[]; gear?: number; den?: boolean }): FightResult {
+export function fightLair(o: { land: number; n: number; diff: number; seed: number; limit?: number; weapons?: WeaponKind[]; gear?: number; den?: boolean; still?: boolean; walk?: boolean }): FightResult {
   const limit = o.limit ?? 600;
   const b = o.land;
   const run = newRun({ seed: o.seed, universe: 1, diff: o.diff, echo: {}, achN: 0, hostId: 'me', name: 'P0', look: 0 });
@@ -241,9 +291,10 @@ export function fightLair(o: { land: number; n: number; diff: number; seed: numb
   const esc = Math.round(4 * partyScale(run).spawn);
   const spawns = BIOMES[b]!.spawns.filter((s) => !s[2]);
   for (let i = 0; i < esc; i++) spawnEnemy(run, spawns[i % spawns.length]![0], lair[0] + Math.cos(i * 1.9) * 3, lair[1] + Math.sin(i * 1.9) * 3, b);
-  const bots: Bot[] = ids.map(() => ({ seen: new Map(), back: 0, wasDead: false }));
+  const bots: Bot[] = ids.map(() => ({ seen: new Map(), back: 0, wasDead: false, still: o.still, walk: o.walk }));
   const bossId = o.den ? miniOf(b)! : BIOMES[b]!.boss;
   const won = (): boolean => (o.den ? (run.flags[`den_${poi.key}`] ?? -1) > 0 : !!run.bosses[bossId]);
+  const hurtOf = (): number => Math.round((ids.reduce((t, id) => t + (run.players[id]!.stats.dmgTaken ?? 0) / playerStats(run, run.players[id]!).maxHp, 0) / ids.length) * 10) / 10;
   let deaths = 0;
   let wipes = 0;
   let allDown = false;
@@ -264,14 +315,14 @@ export function fightLair(o: { land: number; n: number; diff: number; seed: numb
     allDown = down;
     const boss = run.enemies.find((e) => e.k === bossId);
     if (boss) left = boss.hp / boss.mhp;
-    if (won()) return { land: b, n: o.n, diff: o.diff, seed: o.seed, gear: tier, won: true, t: Math.round(run.t), deaths, wipes, left: 0 };
+    if (won()) return { land: b, n: o.n, diff: o.diff, seed: o.seed, gear: tier, won: true, t: Math.round(run.t), deaths, wipes, left: 0, hurt: hurtOf(), walk: o.walk };
   }
-  return { land: b, n: o.n, diff: o.diff, seed: o.seed, gear: tier, won: false, t: Math.round(run.t), deaths, wipes, left: Math.round(left * 100) / 100 };
+  return { land: b, n: o.n, diff: o.diff, seed: o.seed, gear: tier, won: false, t: Math.round(run.t), deaths, wipes, left: Math.round(left * 100) / 100, hurt: hurtOf(), walk: o.walk };
 }
 
 /** the check for one land, over two seeds: one player on Normal, four on Impossible, and (for the record, not
  *  asserted) four on Normal and one on Impossible */
-export function partyCheck(land: number): { solo: FightResult[]; four: FightResult[]; imp4: FightResult[]; info: FightResult[]; under: FightResult[] } {
+export function partyCheck(land: number): { solo: FightResult[]; four: FightResult[]; imp4: FightResult[]; info: FightResult[]; under: FightResult[]; walk: FightResult[] } {
   const seeds = [1, 2];
   const solo = seeds.map((seed) => fightLair({ land, n: 1, diff: 4, seed }));
   const four = seeds.map((seed) => fightLair({ land, n: 4, diff: 4, seed }));
@@ -279,8 +330,10 @@ export function partyCheck(land: number): { solo: FightResult[]; four: FightResu
   const info = seeds.map((seed) => fightLair({ land, n: 1, diff: 9, seed }));
   // levels: one player on Normal still wearing the last land's gear (about ten levels under the boss)
   const under = land > 0 ? seeds.map((seed) => fightLair({ land, n: 1, diff: 4, seed, gear: land - 1 })) : [];
+  // dodging: one player on Normal who sidesteps instead of rolling
+  const walk = seeds.map((seed) => fightLair({ land, n: 1, diff: 4, seed, walk: true }));
   const line = (r: FightResult): string =>
-    `land ${r.land} seed ${r.seed}: ${r.n} player${r.n > 1 ? 's' : ''} on ${r.diff === 9 ? 'Impossible' : 'Normal'}${r.gear !== undefined && r.gear < r.land ? ' in the last land\'s gear' : ''}: ${r.won ? `won in ${r.t} s` : `lost (boss at ${Math.round(r.left * 100)}% after ${r.t} s)`}, ${r.deaths} deaths, ${r.wipes} wipes`;
-  console.log([...solo, ...four, ...imp4, ...info, ...under].map(line).join('\n'));
-  return { solo, four, imp4, info, under };
+    `land ${r.land} seed ${r.seed}: ${r.n} player${r.n > 1 ? 's' : ''} on ${r.diff === 9 ? 'Impossible' : 'Normal'}${r.gear !== undefined && r.gear < r.land ? ' in the last land\'s gear' : ''}${r.walk ? ', walking out of attacks' : ''}: ${r.won ? `won in ${r.t} s` : `lost (boss at ${Math.round(r.left * 100)}% after ${r.t} s)`}, ${r.deaths} deaths, ${r.wipes} wipes, took ${r.hurt} health bars`;
+  console.log([...solo, ...four, ...imp4, ...info, ...under, ...walk].map(line).join('\n'));
+  return { solo, four, imp4, info, under, walk };
 }

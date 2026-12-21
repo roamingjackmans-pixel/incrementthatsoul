@@ -16,7 +16,8 @@ const DT = 1 / 60;
 /** id, x, y, ax, ay, hp, st, dead, inv, roll, sw, mv, cd, scd, pcd, look, then, in an own-camps world, the souls in that player's camp (older hosts and the host's own row leave it off: the host's camp travels as Dyn.s) */
 type PRow = [string, number, number, number, number, number, number, number, number, number, number, number, number, number, number, number, number?, number?];
 type ERow = [number, string, number, number, number, number, number, string, number, number, number, number, number, number, number, number, number, number, number];
-type SRow = [number, number, number, number, number, string, string, number, number];
+/** id, x, y, vx, vy, owner, kind, radius, life, then a blast's fuse or how far a shockwave spreads */
+type SRow = [number, number, number, number, number, string, string, number, number, number?];
 interface Dyn {
   t: 'dyn';
   n: number;
@@ -316,7 +317,7 @@ export class Session {
         P.push(row);
       }
       const E: ERow[] = run.enemies.map((e) => [e.id, e.k, r2(e.x), r2(e.y), Math.round(e.hp), Math.round(e.mhp), e.lvl, e.el, e.s, r2(e.t), r2(e.w), e.a, r2(e.tx), r2(e.ty), e.f, r2(e.hf), r2(e.stun), e.boss, e.raid]);
-      const S: SRow[] = run.shots.map((s) => [s.id, r2(s.x), r2(s.y), r2(s.vx), r2(s.vy), s.o, s.k, s.r, r2(s.life)]);
+      const S: SRow[] = run.shots.map((s) => { const row: SRow = [s.id, r2(s.x), r2(s.y), r2(s.vx), r2(s.vy), s.o, s.k, r2(s.r), r2(s.life)]; if (s.fuse !== undefined) row.push(s.fuse); return row; });
       const d: Dyn = { t: 'dyn', n: ++this.dynN, T: run.t, s: run.souls, e: run.earned, st: run.stone, c: run.clean, h: run.hunt, k: run.king, r: run.ritual, d: run.dayOff, w: run.won, W: this.waiting(), P, E, S, fx: this.fxOut };
       link.sendAll(d);
       this.fxOut = [];
@@ -438,7 +439,7 @@ export class Session {
       this.eTarget.set(r[0], [r[2], r[3]]);
     }
     run.enemies = es;
-    run.shots = m.S.map((s): Shot => ({ id: s[0], x: s[1], y: s[2], vx: s[3], vy: s[4], dmg: 0, o: s[5], life: s[8], r: s[7], k: s[6], pierce: 0, crit: 0, h: [] }));
+    run.shots = m.S.map((s): Shot => ({ id: s[0], x: s[1], y: s[2], vx: s[3], vy: s[4], dmg: 0, o: s[5], life: s[8], r: s[7], k: s[6], pierce: 0, crit: 0, h: [], ...(Number.isFinite(s[9]) ? { fuse: s[9] } : {}) }));
     for (const f of m.fx) {
       if (f.t === 'node' && f.broke && f.k !== 'piece') run.world.gone[key(Math.floor(f.x), Math.floor(f.y))] = run.t;
       this.fxIn.push(f);
@@ -500,8 +501,13 @@ export class Session {
       }
     }
     for (const s of run.shots) {
-      s.x += s.vx * dt;
-      s.y += s.vy * dt;
+      s.life -= dt;
+      // a shockwave grows where it is; everything else flies
+      if (s.k === 'wave') s.r += s.vx * dt;
+      else {
+        s.x += s.vx * dt;
+        s.y += s.vy * dt;
+      }
     }
     if (this.now - this.sendAt >= 1 / B.net.guestHz && p) {
       this.sendAt = this.now;

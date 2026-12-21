@@ -545,6 +545,9 @@ export class UI {
     if (!onBar && !p.bag.length) return `Stand by the Workbench and press ${c.label('craft')} to craft your first weapon. Every piece rolls its own stats.`;
     if (!onBar) return `Press ${c.label('gear')} and put what you made in your hand.`;
     if (!heldWeapon(p) && run.t < 1800) return pad ? 'Press D-pad ← or → to take a weapon or tool in hand. Only what you hold counts.' : 'Press 1 to 8 to take a weapon or tool in hand. Only what you hold counts.';
+    // a fight: the first few times, how dodging works
+    if ((p.stats.dodges ?? 0) < 5 && run.enemies.some((e) => e.hp > 0 && e.s >= 1 && !ENEMY[e.k]!.npc && Math.hypot(e.x - p.x, e.y - p.y) < 10))
+      return `Red marks on the ground follow you until the last moment. When one turns solid with a white edge, roll (${c.label('dodge')}): walking out is too slow.`;
     // something far above you close by
     const pl = playerLevel(run, p);
     if (run.enemies.some((e) => e.hp > 0 && !e.boss && Math.hypot(e.x - p.x, e.y - p.y) < 9 && enemyLevel(run, e) - pl >= B.level.red)) return 'A red level means it is 5 or more levels above you: you will barely scratch it, and it hits far harder. Come back in better gear.';

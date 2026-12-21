@@ -630,6 +630,115 @@ function hurtCircle(run: Run, x: number, y: number, r: number, dmg: number, src:
   }
 }
 
+// ------------------------------------------------------------------ enemy attacks: where they land
+
+/** an aimed attack follows its target through the wind-up (B.atk.lock); novas, shockwaves and summons do not aim */
+export const aims = (a: Atk): boolean => a.k !== 'nova' && a.k !== 'wave' && a.k !== 'summon';
+/** seconds before it lands that its aim holds still (shots aim to the last moment: their flight is the warning) */
+export const lockOf = (a: Atk): number => (a.k === 'shot' ? 0 : B.atk.lock);
+const angDiff = (a: number, b: number): number => Math.abs(((((a - b) % 6.2832) + 9.4248) % 6.2832) - 3.1416);
+
+/** the directions of a line attack's lanes around `base`: a fan over `spread`, or evenly all the way round */
+export function laneAngles(a: Atk, base: number): number[] {
+  const n = a.n ?? 1;
+  const sp = a.spread ?? 0;
+  const out: number[] = [];
+  for (let i = 0; i < n; i++) out.push(sp >= 6.28 ? base + (i / n) * 6.2832 : base + (n > 1 ? (i / (n - 1) - 0.5) * sp : 0));
+  return out;
+}
+
+/** a melee pounce's bite (all round where it lands), or a sweep's reach (measured from the middle) */
+export function wedgeR(e: Enemy, a: Atk): number {
+  const def = ENEMY[e.k]!;
+  return a.k === 'melee' ? (a.r + B.atk.meleeReach) * (0.75 + 0.25 * def.size) : a.r;
+}
+/** where a melee pounce lands (on its aim, B.atk.lunge tiles at most), or where a sweep strikes from: the attacker
+ *  lunges toward its aim until it is `lungeKeep` inside its reach. Either way stepping back out of reach is no escape. */
+export function wedgeFrom(e: Enemy, a: Atk): [number, number] {
+  const d = dist(e.x, e.y, e.tx, e.ty);
+  const go = Math.max(0, Math.min(B.atk.lunge, d - (a.k === 'melee' ? 0 : Math.max(0.6, wedgeR(e, a) - B.atk.lungeKeep))));
+  if (go <= 0 || d < 0.01) return [e.x, e.y];
+  return [e.x + ((e.tx - e.x) / d) * go, e.y + ((e.ty - e.y) / d) * go];
+}
+/** a charge's lane: how far it runs and its half-width */
+export function chargeLane(e: Enemy, a: Atk): [number, number] {
+  const def = ENEMY[e.k]!;
+  return [(a.spd ?? 14) * B.atk.chargeTime, a.r * (0.75 + 0.25 * def.size) + (def.rad ?? 0) * 0.6];
+}
+
+/** does the attack `e` is winding up (aimed at e.tx, e.ty) cover the point x, y (give or take `pad` tiles)? The one
+ *  rule for hits, telegraphs and the bots' dodging. Shots, novas, rain and shockwaves hit as they travel instead. */
+export function atkCovers(e: Enemy, a: Atk, x: number, y: number, pad = 0): boolean {
+  const ang = Math.atan2(e.ty - e.y, e.tx - e.x);
+  switch (a.k) {
+    case 'slam':
+    case 'leap':
+      return dist(x, y, e.tx, e.ty) <= a.r + pad;
+    case 'melee': {
+      const [ox, oy] = wedgeFrom(e, a);
+      return dist(x, y, ox, oy) <= wedgeR(e, a) + pad;
+    }
+    case 'sweep': {
+      const [ox, oy] = wedgeFrom(e, a);
+      const d = dist(x, y, ox, oy);
+      if (d > wedgeR(e, a) + pad) return false;
+      const near = (ENEMY[e.k]!.rad ?? 0.3) + 0.4;
+      return d <= near || angDiff(Math.atan2(y - oy, x - ox), Math.atan2(e.ty - oy, e.tx - ox)) <= (a.arc ?? 2.4) / 2 + Math.asin(Math.min(1, pad / d));
+    }
+    case 'line':
+    case 'charge': {
+      const [len, half] = a.k === 'line' ? [a.r, (a.w ?? 1.6) / 2] : chargeLane(e, a);
+      for (const la of a.k === 'line' ? laneAngles(a, ang) : [ang]) {
+        const c = Math.cos(la);
+        const s = Math.sin(la);
+        const t = (x - e.x) * c + (y - e.y) * s;
+        if (t >= -pad && t <= len + pad && Math.abs(-(x - e.x) * s + (y - e.y) * c) <= half + pad) return true;
+      }
+      return false;
+    }
+    default:
+      return false;
+  }
+}
+
+/** where `e` aims attack `a` at player `p`: where they will be a moment from now, at the pace they are walking */
+function aimAt(e: Enemy, a: Atk, p: PlayerState): [number, number] {
+  const lead = a.k === 'shot' ? Math.min(B.atk.shotLead, dist(e.x, e.y, p.x, p.y) / (a.spd ?? 9)) : B.atk.lead;
+  return [p.x + (p.vx ?? 0) * lead, p.y + (p.vy ?? 0) * lead];
+}
+
+/** hurt everyone the attack covers; the long-reaching kinds (sweeps, lanes) stop at the walls of a closed room */
+function hurtCovered(run: Run, e: Enemy, a: Atk, dmg: number, fx: Fx[]): void {
+  const walls = a.k === 'sweep' || a.k === 'line';
+  for (const id in run.players) {
+    const p = run.players[id]!;
+    if (!p.on || p.dead > 0 || (walls && indoors(run.world, p.x, p.y))) continue;
+    if (atkCovers(e, a, p.x, p.y, B.player.radius)) damagePlayer(run, p, dmg, e, fx);
+  }
+}
+
+/** a smoothed walking velocity for every player (a jump of more than 3 tiles is a waystone or waking up; a roll is not
+ *  walking, so it keeps what they had) */
+function trackPace(run: Run, dt: number): void {
+  for (const id in run.players) {
+    const p = run.players[id]!;
+    const dx = p.x - (p.lx ?? p.x);
+    const dy = p.y - (p.ly ?? p.y);
+    p.lx = p.x;
+    p.ly = p.y;
+    if (dt <= 0 || p.roll > 0) continue;
+    if (dx * dx + dy * dy > 9 || p.dead > 0) {
+      p.vx = 0;
+      p.vy = 0;
+      continue;
+    }
+    const k = 1 - Math.exp(-dt / B.atk.pace);
+    const cap = B.player.speed * B.player.sprint * 1.2;
+    p.vx = Math.max(-cap, Math.min(cap, (p.vx ?? 0) + (dx / dt - (p.vx ?? 0)) * k));
+    p.vy = Math.max(-cap, Math.min(cap, (p.vy ?? 0) + (dy / dt - (p.vy ?? 0)) * k));
+  }
+}
+
 // ------------------------------------------------------------------ enemy minds
 
 function nearestPlayer(run: Run, x: number, y: number, max: number): PlayerState | null {
@@ -696,12 +805,47 @@ function moveEnemy(run: Run, e: Enemy, def: EnemyDef, dx: number, dy: number, sp
 function execute(run: Run, e: Enemy, def: EnemyDef, atk: Atk, fx: Fx[]): void {
   const dmg = enemyDmg(run, e, atk);
   const ang = Math.atan2(e.ty - e.y, e.tx - e.x);
-  const big = 0.75 + 0.25 * def.size;
   switch (atk.k) {
-    case 'melee': {
-      const reach = Math.min(dist(e.x, e.y, e.tx, e.ty), 0.9 * big + (def.rad ?? 0));
-      hurtCircle(run, e.x + Math.cos(ang) * reach, e.y + Math.sin(ang) * reach, atk.r * big, dmg, e, fx);
-      fx.push({ t: 'sfx', n: 'ehit', x: e.x, y: e.y });
+    case 'melee':
+    case 'sweep': {
+      // the lunge first (walls stop it short)
+      const [lx, ly] = wedgeFrom(e, atk);
+      if (lx !== e.x || ly !== e.y) [e.x, e.y] = slide(run.world, e.x, e.y, lx - e.x, ly - e.y, Math.min(0.45, 0.28 * def.size), run.t, true, !!def.fly);
+      // (a pounce that lands short of its mark bites where it lands)
+      if (atk.k === 'melee') [e.tx, e.ty] = [e.x, e.y];
+      hurtCovered(run, e, atk, dmg, fx);
+      if (atk.k === 'melee') fx.push({ t: 'wedge', x: e.x, y: e.y, a: 0, w: 6.3, r: wedgeR(e, atk), c: def.glow ?? '255,220,200' }, { t: 'sfx', n: 'ehit', x: e.x, y: e.y });
+      else fx.push({ t: 'wedge', x: e.x, y: e.y, a: Math.atan2(e.ty - e.y, e.tx - e.x), w: atk.arc ?? 2.4, r: wedgeR(e, atk), c: def.glow ?? '255,220,200' }, { t: 'sfx', n: 'slam', x: e.x, y: e.y });
+      break;
+    }
+    case 'line': {
+      hurtCovered(run, e, atk, dmg, fx);
+      for (const la of laneAngles(atk, ang)) fx.push({ t: 'lane', x: e.x, y: e.y, a: la, l: atk.r, w: atk.w ?? 1.6, c: def.glow ?? '255,200,150' });
+      fx.push({ t: 'sfx', n: 'charge', x: e.x, y: e.y });
+      break;
+    }
+    case 'rain': {
+      // the first falls where they are heading, the rest scattered round it (never inside a closed room)
+      const n = atk.n ?? 5;
+      const lv = enemyLevel(run, e);
+      const g = run.nextId;
+      const turn = R.next() * 6.283;
+      for (let i = 0; i < n; i++) {
+        const d = i === 0 ? 0 : (atk.spread ?? 3) * Math.sqrt(i / Math.max(1, n - 1));
+        const a = turn + i * 2.39996;
+        const x = e.tx + Math.cos(a) * d;
+        const y = e.ty + Math.sin(a) * d;
+        if (indoors(run.world, x, y)) continue;
+        const fuse = B.atk.fuse + i * B.atk.fuseGap;
+        run.shots.push({ id: run.nextId++, x, y, vx: 0, vy: 0, dmg, o: '', life: fuse, r: atk.r, k: 'mark', pierce: 0, crit: 0, h: [], lv, fuse, g });
+      }
+      fx.push({ t: 'sfx', n: 'eshot', x: e.x, y: e.y });
+      break;
+    }
+    case 'wave': {
+      const sp = atk.spd ?? 7;
+      run.shots.push({ id: run.nextId++, x: e.x, y: e.y, vx: sp, vy: 0, dmg, o: '', life: atk.r / sp, r: 0.4, k: 'wave', pierce: 0, crit: 0, h: [], lv: enemyLevel(run, e), fuse: atk.r, ph: [] });
+      fx.push({ t: 'sfx', n: 'slam', x: e.x, y: e.y });
       break;
     }
     case 'leap':
@@ -709,35 +853,41 @@ function execute(run: Run, e: Enemy, def: EnemyDef, atk: Atk, fx: Fx[]): void {
         e.x = e.tx;
         e.y = e.ty;
       }
-      hurtCircle(run, e.x, e.y, atk.r, dmg, e, fx);
+      e.tx = e.x;
+      e.ty = e.y;
+      hurtCovered(run, e, atk, dmg, fx);
       fx.push({ t: 'boom', x: e.x, y: e.y, r: atk.r, c: def.glow ?? '255,200,150' }, { t: 'sfx', n: 'slam', x: e.x, y: e.y });
       break;
     case 'slam':
-      hurtCircle(run, e.tx, e.ty, atk.r, dmg, e, fx);
+      hurtCovered(run, e, atk, dmg, fx);
       fx.push({ t: 'boom', x: e.tx, y: e.ty, r: atk.r, c: def.glow ?? '255,200,150' }, { t: 'sfx', n: 'slam', x: e.tx, y: e.ty });
       break;
     case 'shot': {
       const n = atk.n ?? 1;
+      const g = run.nextId;
       for (let i = 0; i < n; i++) {
         const a = ang + (n > 1 ? (i / (n - 1) - 0.5) * (atk.spread ?? 0) : 0);
-        run.shots.push({ id: run.nextId++, x: e.x, y: e.y - 0.2, vx: Math.cos(a) * (atk.spd ?? 9), vy: Math.sin(a) * (atk.spd ?? 9), dmg, o: '', life: 2.2, r: atk.r, k: def.glow ? 'orb' : 'spit', pierce: 0, crit: 0, h: [], lv: enemyLevel(run, e) });
+        run.shots.push({ id: run.nextId++, x: e.x, y: e.y - 0.2, vx: Math.cos(a) * (atk.spd ?? 9), vy: Math.sin(a) * (atk.spd ?? 9), dmg, o: '', life: 2.2, r: atk.r, k: def.glow ? 'orb' : 'spit', pierce: 0, crit: 0, h: [], lv: enemyLevel(run, e), g });
       }
       fx.push({ t: 'sfx', n: 'eshot', x: e.x, y: e.y });
       break;
     }
     case 'nova': {
       const n = atk.n ?? 8;
-      const off = R.next() * 6.283;
+      // the first ring at a random turn; each one after it in a combo turns half a gap, so the gaps close
+      e.pa = (e.n ?? 0) >= (atk.combo ?? 0) || e.pa === undefined ? R.next() * 6.283 : e.pa + Math.PI / n;
+      const off = e.pa;
+      const g = run.nextId;
       for (let i = 0; i < n; i++) {
         const a = off + (i / n) * 6.283;
-        run.shots.push({ id: run.nextId++, x: e.x, y: e.y, vx: Math.cos(a) * (atk.spd ?? 7), vy: Math.sin(a) * (atk.spd ?? 7), dmg, o: '', life: 2, r: atk.r, k: 'orb', pierce: 0, crit: 0, h: [], lv: enemyLevel(run, e) });
+        run.shots.push({ id: run.nextId++, x: e.x, y: e.y, vx: Math.cos(a) * (atk.spd ?? 7), vy: Math.sin(a) * (atk.spd ?? 7), dmg, o: '', life: 2, r: atk.r, k: 'orb', pierce: 0, crit: 0, h: [], lv: enemyLevel(run, e), g });
       }
       fx.push({ t: 'sfx', n: 'nova', x: e.x, y: e.y });
       break;
     }
     case 'charge':
       e.s = 4;
-      e.t = 0.6;
+      e.t = B.atk.chargeTime;
       e.tx = Math.cos(ang);
       e.ty = Math.sin(ang);
       e.w = 0;
@@ -842,13 +992,8 @@ function stepEnemy(run: Run, e: Enemy, dt: number, fx: Fx[]): void {
         e.a = i;
         e.t = a.wind;
         e.w = a.wind;
-        e.tx = target.x;
-        e.ty = target.y;
-        if (a.k === 'leap' || a.k === 'slam') {
-          // aim a little ahead of where they are heading
-          e.tx += (target.mv ? target.ax : 0) * 0.4;
-          e.ty += (target.mv ? target.ay : 0) * 0.4;
-        }
+        e.n = a.combo ?? 0;
+        [e.tx, e.ty] = aims(a) ? aimAt(e, a, target) : [target.x, target.y];
         break;
       }
       if (e.s !== 1 || sp <= 0) break;
@@ -860,11 +1005,14 @@ function stepEnemy(run: Run, e: Enemy, dt: number, fx: Fx[]): void {
       break;
     }
     case 2: {
+      const a = def.atks[e.a]!;
+      // the aim follows them until the last moment, then holds: that is when to roll
+      if (target && aims(a) && e.t > lockOf(a)) [e.tx, e.ty] = aimAt(e, a, target);
       e.t -= dt;
       if (e.t <= 0) {
-        const a = def.atks[e.a]!;
         e.c[e.a] = a.cd;
         execute(run, e, def, a, fx);
+        if ((e.s as number) === 3) again(e, a, target);
       }
       break;
     }
@@ -875,6 +1023,18 @@ function stepEnemy(run: Run, e: Enemy, dt: number, fx: Fx[]): void {
     case 4: {
       const a = def.atks[e.a]!;
       e.t -= dt;
+      // it bends toward its target as it runs (until it has gone past them): roll through it
+      if (target) {
+        const gx = target.x - e.x;
+        const gy = target.y - e.y;
+        if (gx * e.tx + gy * e.ty > 0) {
+          const cur = Math.atan2(e.ty, e.tx);
+          const want = Math.atan2(gy, gx);
+          const turn = Math.max(-B.atk.chargeTurn * dt, Math.min(B.atk.chargeTurn * dt, ((((want - cur) % 6.2832) + 9.4248) % 6.2832) - 3.1416));
+          e.tx = Math.cos(cur + turn);
+          e.ty = Math.sin(cur + turn);
+        }
+      }
       const sp2 = a.spd ?? 14;
       const [x, y, hit] = slide(run.world, e.x, e.y, e.tx * sp2 * dt, e.ty * sp2 * dt, 0.3, run.t, true, !!def.fly);
       e.x = x;
@@ -888,17 +1048,64 @@ function stepEnemy(run: Run, e: Enemy, dt: number, fx: Fx[]): void {
           }
         }
       }
-      if (e.t <= 0 || hit) {
+      // it stops once it has run well past its target
+      const past = !!target && (target.x - e.x) * e.tx + (target.y - e.y) * e.ty < -B.atk.chargePast;
+      if (e.t <= 0 || hit || past) {
         e.s = 3;
         e.t = a.rec;
+        again(e, a, target);
       }
       break;
     }
   }
 }
 
+/** a combo: straight into the next wind-up, aimed afresh */
+function again(e: Enemy, a: Atk, target: PlayerState | null): void {
+  if (!target || (e.n ?? 0) <= 0 || e.hp <= 0) return;
+  e.n = (e.n ?? 0) - 1;
+  e.s = 2;
+  e.t = e.w = a.again ?? a.wind;
+  [e.tx, e.ty] = aims(a) ? aimAt(e, a, target) : [target.x, target.y];
+}
+
+/** a blast on the ground goes off when its fuse runs out; a shockwave spreads and hits each player once as it passes
+ *  (a closed room keeps both out) */
+function stepGround(run: Run, s: Shot, dt: number, fx: Fx[]): void {
+  s.life -= dt;
+  if (s.k === 'mark') {
+    if (s.life > 0) return;
+    for (const id in run.players) {
+      const p = run.players[id]!;
+      if (p.on && p.dead <= 0 && !s.ph?.includes(id) && dist(p.x, p.y, s.x, s.y) <= s.r + B.player.radius && !indoors(run.world, p.x, p.y))
+        if (damagePlayer(run, p, s.dmg, null, fx, s.lv)) spent(run, s, id);
+    }
+    fx.push({ t: 'boom', x: s.x, y: s.y, r: s.r, c: '255,120,90' });
+    return;
+  }
+  s.r += s.vx * dt;
+  const ph = (s.ph ??= []);
+  for (const id in run.players) {
+    const p = run.players[id]!;
+    if (!p.on || p.dead > 0 || ph.includes(id)) continue;
+    if (Math.abs(dist(p.x, p.y, s.x, s.y) - s.r) > B.atk.waveW / 2 + B.player.radius) continue;
+    ph.push(id);
+    if (!indoors(run.world, p.x, p.y)) damagePlayer(run, p, s.dmg, null, fx, s.lv);
+  }
+}
+
+/** one volley (a fan of shots, a ring, a fall of blasts) hurts each player once: the rest of it passes them by */
+function spent(run: Run, s: Shot, id: string): void {
+  if (s.g === undefined) return;
+  for (const o of run.shots) if (o.g === s.g) (o.ph ??= []).push(id);
+}
+
 function stepShots(run: Run, dt: number, fx: Fx[]): void {
   for (const s of run.shots) {
+    if (s.k === 'mark' || s.k === 'wave') {
+      stepGround(run, s, dt, fx);
+      continue;
+    }
     s.life -= dt;
     s.x += s.vx * dt;
     s.y += s.vy * dt;
@@ -910,8 +1117,8 @@ function stepShots(run: Run, dt: number, fx: Fx[]): void {
     if (s.o === '') {
       for (const id in run.players) {
         const p = run.players[id]!;
-        if (p.on && p.dead <= 0 && dist(p.x, p.y - 0.3, s.x, s.y) <= s.r + 0.35) {
-          damagePlayer(run, p, s.dmg, null, fx, s.lv);
+        if (p.on && p.dead <= 0 && !s.ph?.includes(id) && dist(p.x, p.y - 0.3, s.x, s.y) <= s.r + 0.35) {
+          if (damagePlayer(run, p, s.dmg, null, fx, s.lv)) spent(run, s, id);
           s.life = 0;
           break;
         }
@@ -1484,6 +1691,7 @@ export function step(run: Run, inputs: Record<string, Input>, intents: [string, 
     if (p && p.on) applyIntent(run, p, it, fx);
   }
   for (const id in run.players) stepPlayer(run, run.players[id]!, inputs[id] ?? IDLE, dt, fx, m);
+  trackPace(run, dt);
   if (run.t >= (run.flags.dir ?? 0)) {
     run.flags.dir = run.t + 0.5;
     director(run, fx);

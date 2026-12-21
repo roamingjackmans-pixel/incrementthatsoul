@@ -224,7 +224,22 @@ level shows yellow when it is 3-4 above you, red at 5 or more.
 - **Elites** (7%): Hulking (health x3), Frenzied (x1.45 speed), Cursed (damage x1.7, Souls x6).
 - **Numbers:** per player, 5 nearby by day and 9 by night, raised by up to 50% as the hunt fills. Spawned 15-22 tiles
   away; despawned past 44.
-- **Attacks** are telegraphed: melee, slam, shot, nova, charge, summon, leap. Bosses add attacks at health thresholds.
+- **Attacks** are telegraphed, big, and made to be rolled through, not walked out of (`B.atk`, src/data/enemies.ts):
+  - **Aimed attacks follow you.** A red shape on the ground tracks where you are heading (0.25 s ahead, at your pace)
+    and only holds still for the last 0.42 s, when it turns solid with a white edge. Seeing that and reacting leaves
+    about 0.17 s: too little to walk or sprint out in any direction, enough to roll (0.42 s invulnerable).
+  - **Kinds:** pounce (a small creature leaps up to 3.5 tiles onto its aim and bites all round it), slam (a circle on
+    its aim), leap (jumps there and slams), sweep (a wide wedge, the attacker lunging toward its aim first), line (long
+    lanes: a fan, or a star all the way round), charge (a lane it runs down, turning after you as it goes and stopping
+    once past you: roll through it), rain (blasts falling one after another on and around where you are heading),
+    wave (a shockwave ring spreading out that you cannot outrun for long: roll through it), shot (aimed where you will
+    be by the time it arrives), nova (rings of shots; in a combo each ring turns half a gap, closing them), summon.
+  - **Combos:** many attacks go two or three times in a row, aiming afresh each time.
+  - **One volley hurts once:** a fan of shots, a ring, or a fall of blasts hits each player at most once.
+  - The big ones (pounce, slam, leap, sweep, line, charge, rain, wave) hit x1.35; shots and rings do not.
+  - Bosses add attacks at health thresholds. Every warning lasts at least 0.35 s (tests/unit/telegraph.test.ts), and
+    tests/unit/dodge.test.ts checks every aimed attack of every creature: it lands on someone standing still, nobody
+    can walk out of it once its aim holds, and a roll then always gets clear.
 - **A beaten boss** stays beaten for the universe: x1.5 Souls, its trophy, and a rolled piece of gear one tier up
   (at least Fine, +30 luck). It also unlocks recipes and pieces (smelting the next ore, relics, Soul Anvil, Rift Gate,
   Soul Cannon). Its core is what the next land's gear, tools and the Alchemy Pot need. A boss that loses you heals fully.
@@ -355,8 +370,8 @@ Damaged pieces are repaired with interact.
 
 ## Combat
 
-- **Player:** 100 health, 100 stamina (regains 24/s when not sprinting or rolling), speed 5.4 tiles/s.
-  Sprint x1.4 for 12 stamina/s. Dodge roll: 26 stamina, 0.3 s, invulnerable for 0.42 s.
+- **Player:** 100 health, 100 stamina (regains 30/s when not sprinting or rolling), speed 5.4 tiles/s.
+  Sprint x1.4 for 12 stamina/s. Dodge roll: 20 stamina, 0.3 s, invulnerable for 0.42 s.
 - **Damage taken** = hit x (1 - armour / (armour + 6 x hit)). Crit chance 5% + gear (cap 75%), crit damage +50% + gear.
   Life steal caps at 15% (and 4% of max health per hit). Gear move speed caps at +40%, cooldown cut at 60%.
 - **Healing:** out-of-combat regen starts 5 s after the last hit.
@@ -458,13 +473,15 @@ Each factor is 1 + k x (players in the room - 1) (`B.party`); one player is neve
   catch everyone standing together. Crowds keep their numbers and each creature carries the party's health.
 - Why these numbers: a team's damage grows about linearly with players, and so does enemy health. More creatures on
   top, or health growing faster, made four players on Normal lose the late lands in the check below.
-- Checked in the real rules by `npm run balance` (tests/sim/party.ts): bots that dodge telegraphs after 0.25 s, with
-  that land's gear (sword, spear, hammer, axe), summon a lair boss and fight it, its escort and the director's crowds;
-  like people, they come from the side toward home, spread to their own sides of what they fight and go for the boss
-  once it is in sight. In every land (two seeds each): one player on Normal wins in 12-57 s, four on Normal win (18-76 s,
-  once 567 s in Hushwold), four on Impossible lose every fight but one in the meadow (297 s, 5 falls; the others end
-  with the boss at 1-100% after 10 minutes), and one player still in the last land's gear (about ten levels under the
-  boss) never scratches it.
+- Checked in the real rules by `npm run balance` (tests/sim/party.ts): bots that roll a quarter-second after an
+  attack's aim holds, with that land's gear (sword, spear, hammer, axe), summon a lair boss and fight it, its escort and
+  the director's crowds; like people, they come from the side toward home, spread to their own sides of what they fight
+  and go for the boss once it is in sight. In every land (two seeds each): one player on Normal wins in 13-83 s without
+  falling, four on Normal win (20-77 s), four on Impossible lose every fight but one in the meadow (230 s, 4 falls; the
+  others end with the boss at 76-100% after 10 minutes), and one player still in the last land's gear (about ten levels
+  under the boss) never scratches it. One player who sidesteps instead of rolling (sprinting out of what it saw a
+  reaction time ago) takes 1.6-6.5 times the damage and loses the frost and Hushwold bosses; the check needs at least 1.5
+  times in every land.
 
 ## Saves
 
