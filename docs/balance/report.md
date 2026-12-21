@@ -127,4 +127,4 @@ Prices are the larger of the listed price × 2 and 1 / 4 / 20 / 60 minutes of in
   that moves the finish.
 - Achievements are the real ones, fed by the bot's economy plus a steady trickle of the counters a person piles up
   (kills, trees, steps...) that the bot does not simulate one by one.
-- Campaign time summed over all runs: 517 s.
+- Campaign time summed over all runs: 519 s.

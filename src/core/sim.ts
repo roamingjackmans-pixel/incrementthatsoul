@@ -10,7 +10,7 @@ import { PIECE } from '../data/pieces';
 import { enemyLevel, gapMul, levelGap, playerLevel } from './level';
 import { incomeRef, tickIncome } from './price';
 import { mergeCharts } from './chart';
-import { build, indoors, outsideSpot, pieceIndex, planterReady, removePiece, rooms, sealNodes } from './build';
+import { SEALED, build, indoors, outsideSpot, pieceIndex, planterReady, removePiece, rooms, sealNodes } from './build';
 import { craft, equip, fitLevel, reroll, rollItem, salvage, salvageAll, temper, unequip } from './craft';
 import { BAR, barPut, canCarry, canSpend, ensurePack, ensurePlayer, gain, giveTools, heldTool, heldWeapon, nagFull, packFree, roomFor, spend, storeIn, takeOut } from './pack';
 import { HOST, econOf, guildIntent, heldOf, kingMortal, lairKnown, learnLair, liveEcons, mayUse, pay, stoneList, stoneOf } from './camp';
@@ -1493,6 +1493,32 @@ function chartTable(run: Run, p: PlayerState, x: number, y: number, fog: string,
   fx.push({ t: 'sfx', n: 'note' });
 }
 
+/** a night slept through: `s` seconds pass for everything that waits, without a step of fighting. The clock and the
+ *  hunt move on (it can bring Mister Hush to the brink, never in: he comes once you are awake), auto-breakers free
+ *  their souls (and wear the stone), skill and potion cooldowns run down, harvested nodes regrow, planters grow and
+ *  mini-bosses come home to their dens. Food and buffs are not used up. */
+export function passTime(run: Run, s: number, fx: Fx[]): void {
+  if (!(s > 0)) return;
+  run.dayOff += s;
+  if (run.king === 0 && !run.won) {
+    const hrs = B.hunt.hours[Math.min(run.universe - 1, B.hunt.hours.length - 1)]!;
+    const to = run.hunt + (s * partyScale(run).hunt) / (hrs * 3600 * modsOf(run).hunt);
+    run.hunt = Math.max(run.hunt, Math.min(B.sleep.huntMax, to));
+  }
+  tickEconomy(run, s, fx);
+  for (const id in run.players) {
+    const q = run.players[id]!;
+    q.scd = Math.max(0, q.scd - s);
+    q.pcd = Math.max(0, q.pcd - s);
+  }
+  for (const k in run.world.gone) if (run.world.gone[k]! < SEALED) run.world.gone[k]! -= s;
+  for (const k in run.world.pieces) {
+    const pc = run.world.pieces[k]!;
+    if (pc.id === 'planter' && typeof pc.d === 'number') pc.d -= s;
+  }
+  for (const k in run.flags) if (k.startsWith('den_')) run.flags[k]! -= s;
+}
+
 /** a new look and name: a newcomer's first (who then steps into the world), or anyone's at a Mirror they may use */
 function setLook(run: Run, p: PlayerState, code: string, name: string, fx: Fx[]): void {
   if (!p.wait) {
@@ -1536,9 +1562,16 @@ function useTile(run: Run, p: PlayerState, x: number, y: number, fx: Fx[]): void
       }
       if (all && !run.enemies.some((e) => e.raid && e.hp > 0)) {
         const c = clock(run.t, run.dayOff);
-        run.dayOff += ((1.02 - c) % 1) * B.day.len;
+        const before = Object.fromEntries(Object.keys(run.players).map((id) => [id, econOf(run, id).souls]));
+        passTime(run, ((1.02 - c) % 1) * B.day.len, fx);
         bump(p.stats, 'sleeps');
         fx.push({ t: 'toast', msg: 'You sleep until morning.', big: 1 }, { t: 'sfx', n: 'sleep' });
+        // what each camp's auto-breakers freed in the night, in each sleeper's pickup list
+        for (const id in run.players) {
+          const q = run.players[id]!;
+          const n = econOf(run, id).souls - before[id]!;
+          if (q.on && n > 0) fx.push({ t: 'souls', x: q.x, y: q.y, n, feed: id });
+        }
       } else fx.push({ t: 'toast', msg: all ? 'You cannot sleep while hunters are near.' : 'Everyone must be by a bed to sleep.', p: p.id });
     } else fx.push({ t: 'toast', msg: 'This is where you will wake up.', p: p.id });
   } else if (pc.id === 'planter') {

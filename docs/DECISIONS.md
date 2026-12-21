@@ -115,3 +115,5 @@ Each one is what was chosen and why. Newest at the bottom.
 **D56. Indoors, every roof comes off.** Before, only the roof of the room you stood in lifted, so the next room of the same house stayed covered. Now standing in any roofed room lifts every roof in view. Owner: "if you enter one room of a house, you can see in the entire house".
 
 **D57. A Door costs 12 wood** (was 4). Owner: "make doors cost 12 wood".
+
+**D58. A night's sleep is time that passes.** Sleeping used to move only the clock. Now the skipped seconds count for everything that waits: auto-breaker souls (shown in the pickup list), skill and potion cooldowns, regrowth, planters and dens. The hunt moves on too: otherwise sleeping every night would be free extra income, about two-thirds more souls per real minute, which the balance campaigns would never see. With the hunt moving, sleep is a fast-forward of the idle part of the night: you trade the night's strikes and kills for real time. It never brings Mister Hush while you sleep (the hunt stops at 99.5%). Owner: "sleeping should decrease the amount of time on cooldowns and increase your souls by the time passed that way".

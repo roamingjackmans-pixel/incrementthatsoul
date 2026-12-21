@@ -387,7 +387,11 @@ held: sweep across tiles and each one you pass over gets one (tiles where it can
   grows in a room, no enemy is ever born or lands in one (spawns, raids, helpers and Mister Hush's blink go to the nearest
   spot outside), and an enemy that ends up inside (walls built around it) is put outside at once.
 - **Beds:** using one makes it your respawn point. At night, if every online player is by a bed and no raiders are
-  alive, everyone sleeps to morning.
+  alive, everyone sleeps to morning. The night slept through passes for everything that waits (`passTime`): each
+  camp's auto-breakers free that many seconds of souls (wearing the stone; shown in each sleeper's pickup list), skill
+  and potion cooldowns run down, harvested trees and rocks regrow, planters grow, mini-bosses come home to their dens,
+  and the hunt moves on, though never past 99.5% (Mister Hush comes after you wake, not in your sleep). Food and buffs
+  are not used up.
 - **Campfires** triple out-of-combat healing within 4.5 tiles.
 - **Waystones:** stand by one and pick another on the map to travel there.
 - **Map Table:** "Share maps" adds everything you have uncovered to the table's chart and copies the table's chart onto

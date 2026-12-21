@@ -24,6 +24,8 @@ export const B = {
     sight: 22,
   },
   day: { len: 720, nightFrom: 0.62, nightTo: 0.96 },
+  /** sleeping through the night (src/core/sim.ts passTime): the furthest it takes the hunt */
+  sleep: { huntMax: 0.995 },
   player: {
     hp: 100,
     st: 100,
