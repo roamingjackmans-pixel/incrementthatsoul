@@ -744,6 +744,24 @@ const PIECE_DRAW: Record<string, { w: number; h: number; ax: number; ay: number;
     p.tri(7, 13, 5, 18, 9, 18, '#a24cf0');
     p.px(7, 15, '#fbe3ff');
   } },
+  maptable: { w: 18, h: 16, ax: 9, ay: 15, o: WOOD.o, d: (p) => {
+    // a table with a chart spread on it, a candle and an inkpot
+    p.rect(1, 7, 16, 3, '#b8854f');
+    p.rect(1, 7, 16, 1, '#d9a865');
+    p.rect(2, 10, 2, 5, '#6b4226');
+    p.rect(14, 10, 2, 5, '#6b4226');
+    p.rect(4, 12, 10, 1, '#6b4226');
+    p.rect(3, 3, 11, 5, '#efdcae');
+    p.rect(3, 3, 11, 1, '#fff1cc');
+    p.rect(4, 5, 3, 2, '#7fbf6a');
+    p.rect(8, 4, 2, 3, '#6aa0d8');
+    p.rect(11, 5, 2, 1, '#7fbf6a');
+    p.line(5, 4, 12, 6, '#a2462e');
+    p.px(12, 6, '#d23a2a');
+    p.rect(15, 4, 1, 3, '#f4e6c8');
+    p.px(15, 3, '#ffd84a');
+    p.rect(1, 5, 2, 2, '#2c2440');
+  } },
   mirror: { w: 14, h: 24, ax: 7, ay: 23, o: WOOD.o, d: (p) => {
     p.rect(2, 20, 10, 3, WOOD.a);
     p.rect(2, 20, 10, 1, WOOD.l);

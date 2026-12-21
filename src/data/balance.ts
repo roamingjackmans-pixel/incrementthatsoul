@@ -246,6 +246,8 @@ export const B = {
     red: 5,
   },
   /** mini-bosses: a few dens in each land; their trophies summon the land's boss at its lair */
+  /** a Map Table (src/core/sim.ts chartTable): how near you must stand, and the longest chart it takes */
+  chart: { reach: 3.5, maxLen: 200_000 },
   /** souls from a kill (src/core/sim.ts killReward): seconds of what the killer earns at the stone, not counting Pacts
    *  that speed up or slow down auto-breakers or strikes (their own income a second, plus `cps` slow strikes) */
   kill: {

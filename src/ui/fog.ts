@@ -4,49 +4,14 @@
 import { B } from '../data/balance';
 import { stones } from '../core/economy';
 import type { Profile, Run } from '../core/types';
-import { W, fixedPois } from '../core/world';
+import { FOG_N, FOG_STEP as STEP, decodeFog, encodeFog } from '../core/chart';
+import { fixedPois } from '../core/world';
 import { makeCanvas } from '../render/pixel';
 
-/** cells a side (one for every pixel of the big map) */
-export const FOG_N = 256;
-const STEP = W / FOG_N;
+export { FOG_N, decodeFog, encodeFog };
 /** worlds whose fog a save keeps (the oldest is dropped) */
 const KEEP = 6;
 const HIDDEN = [16, 11, 26];
-
-/** runs of hidden and seen cells, alternating and starting with hidden, in base 36 */
-export function encodeFog(seen: Uint8Array): string {
-  const out: string[] = [];
-  let cur = 0;
-  let n = 0;
-  for (let i = 0; i < seen.length; i++) {
-    const v = seen[i] ? 1 : 0;
-    if (v === cur) n++;
-    else {
-      out.push(n.toString(36));
-      cur = v;
-      n = 1;
-    }
-  }
-  out.push(n.toString(36));
-  return out.join(',');
-}
-
-export function decodeFog(s: string | undefined, size = FOG_N * FOG_N): Uint8Array {
-  const seen = new Uint8Array(size);
-  if (!s) return seen;
-  let i = 0;
-  let v = 0;
-  for (const part of s.split(',')) {
-    const n = parseInt(part, 36);
-    if (!(n >= 0)) break;
-    if (v) seen.fill(1, i, Math.min(size, i + n));
-    i += n;
-    v ^= 1;
-    if (i >= size) break;
-  }
-  return seen;
-}
 
 /** mark every cell within `r` tiles of (x, y) seen (telling `onNew` each new one); true when any was new */
 export function revealCells(seen: Uint8Array, x: number, y: number, r: number, onNew?: (i: number) => void): boolean {
@@ -120,6 +85,25 @@ export function revealFog(profile: Profile, run: Run, me: string, x: number, y: 
     const keys = Object.keys(all);
     for (let i = 0; i < keys.length - KEEP; i++) delete all[keys[i]!];
   }
+}
+
+/** at a Map Table: copy its chart onto your map (returns how many cells were new to you) and hand back your whole
+ *  chart, for the table */
+export function shareFog(profile: Profile, run: Run, me: string, table: string | undefined): { fresh: number; mine: string } {
+  const f = fogFor(profile, run, me);
+  const t = decodeFog(table);
+  let fresh = 0;
+  for (let i = 0; i < t.length; i++)
+    if (t[i] && !f.seen[i]) {
+      f.seen[i] = 1;
+      f.paint.push(i);
+      fresh++;
+    }
+  if (fresh) {
+    f.dirty = true;
+    f.saved = 0;
+  }
+  return { fresh, mine: encodeFog(f.seen) };
 }
 
 /** the fog as a FOG_N-pixel canvas (hidden cells dark, seen ones clear), or null before this world's fog is loaded */

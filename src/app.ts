@@ -14,6 +14,7 @@ import type { Fx, Intent, Item, Look, PlayerState, Profile, Run } from './core/t
 import { lookCode } from './data/looks';
 import { dropDraft } from './ui/maker';
 import { C, biomeAt, isNight, key } from './core/world';
+import { shareFog } from './ui/fog';
 import { Session } from './game/session';
 import { Controls, type Press } from './game/input';
 import { Api, getToken, type User } from './net/api';
@@ -54,6 +55,8 @@ export class App {
   private hiddenAt = 0;
   private gainSfx = 0;
   private ghost: BuildGhost | null = null;
+  /** the tile last placed on while the place button is held (walls and floors sweep) */
+  private swept = '';
   private vig: HTMLElement;
   private guestLook = new Map<string, [string, Look | number]>();
   /** hosting when we left a universe: friends come along into the next */
@@ -578,8 +581,15 @@ export class App {
     let atk = c.attack();
     const clicks = this.ui.panel ? (c.takeClick(), 0) : c.takeClick();
     if (this.build && p) {
+      // walls and floors: hold the button and sweep to keep placing, one on each tile you pass over
+      const def = this.build.id && !this.build.remove ? PIECE[this.build.id] : undefined;
+      const sweep = !!def && (!!def.wall || def.layer === 'floor');
+      const g = this.ghost;
+      const at = g ? `${g.x},${g.y}` : '';
+      if (clicks && g && at !== this.swept) this.place();
+      else if (sweep && atk && g?.ok && at !== this.swept) this.place();
+      this.swept = atk && g ? at : '';
       atk = false;
-      if (clicks && this.ghost) this.place();
     } else if (p && clicks && c.device === 'kbm') {
       const [wx, wy] = this.renderer.toWorld(c.mouseX, c.mouseY);
       const at = stoneOf(this.run!, p.id);
@@ -648,7 +658,11 @@ export class App {
           if (this.build) this.toggleRemove();
           break;
         case 'place':
-          if (this.build) this.place();
+          if (this.build) {
+            this.place();
+            // holding the trigger on goes on sweeping from here (not placing here twice)
+            if (this.ghost) this.swept = `${this.ghost.x},${this.ghost.y}`;
+          }
           break;
         case 'next':
         case 'prev':
@@ -719,6 +733,14 @@ export class App {
     else if (t.key === 'mirror') {
       dropDraft(this.ui, 'mirror');
       this.ui.open('maker', { mode: 'mirror' });
+    } else if (t.key === 'chart') {
+      // the table's chart onto your map here, and your whole chart onto the table on the host
+      const pc = run.world.pieces[key(t.x, t.y)];
+      if (!pc) return;
+      const { fresh, mine } = shareFog(this.profile, run, me.id, pc.m);
+      this.intent({ t: 'chart', x: t.x, y: t.y, fog: mine });
+      this.save();
+      this.ui.toast(fresh ? 'You copy the table’s map onto yours, and add what you have seen to it. New ground shows on your map.' : 'You add what you have seen to the table. It shows nothing you have not seen.');
     }
     else if (t.key === 'rift') {
       if (this.session?.mode === 'guest') this.ui.toast('Only the host can open the Rift Gate.');

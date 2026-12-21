@@ -18,6 +18,8 @@ export interface PieceDef {
   station?: 'bench' | 'forge' | 'pot' | 'anvil';
   /** stand by it to change how you look */
   mirror?: 1;
+  /** a Map Table: what you and others who may use it have uncovered of the map, shared */
+  chart?: 1;
   door?: 1;
   wall?: 1;
   /** a boss that must have fallen in this universe */
@@ -38,12 +40,13 @@ export const PIECES: PieceDef[] = [
   P({ id: 'wallStone', name: 'Stone Wall', cat: 'Walls', layer: 'obj', solid: true, wall: 1, hp: 900, cost: { stone: 4 }, desc: 'Sturdy.' }),
   P({ id: 'wallIron', name: 'Iron Wall', cat: 'Walls', layer: 'obj', solid: true, wall: 1, hp: 4000, cost: { bar1: 2 }, desc: 'For when they start bringing friends.' }),
   P({ id: 'wallVoid', name: 'Voidsteel Wall', cat: 'Walls', layer: 'obj', solid: true, wall: 1, hp: 60000, cost: { bar5: 2 }, desc: 'Even he has to knock.' }),
-  P({ id: 'doorWood', name: 'Door', cat: 'Walls', layer: 'obj', solid: false, door: 1, wall: 1, hp: 200, cost: { wood0: 4 }, desc: 'You walk through; they do not.' }),
+  P({ id: 'doorWood', name: 'Door', cat: 'Walls', layer: 'obj', solid: false, door: 1, wall: 1, hp: 200, cost: { wood0: 12 }, desc: 'You walk through; they do not.' }),
   P({ id: 'gate', name: 'Iron Gate', cat: 'Walls', layer: 'obj', solid: false, door: 1, wall: 1, hp: 3000, cost: { bar1: 3 }, desc: 'A door that takes a beating.' }),
   P({ id: 'fence', name: 'Fence', cat: 'Walls', layer: 'obj', solid: true, hp: 80, cost: { wood0: 1 }, desc: 'Tidy. Not very strong.' }),
   P({ id: 'bench', name: 'Workbench', cat: 'Stations', layer: 'obj', solid: true, hp: 300, cost: { wood0: 10 }, desc: 'Makes every weapon, armour, trinket and tool. Metal ones need bars from the Forge.', station: 'bench', comfort: 1 }),
   P({ id: 'forge', name: 'Forge', cat: 'Stations', layer: 'obj', solid: true, hp: 600, cost: { stone: 20, wood0: 10, ore0: 6, sigil0: 1 }, desc: 'Smelts ore into bars. Needs a Briar Heart from the Briar Sow that guards a den in the meadow.', station: 'forge', light: [4, '255,150,60'], comfort: 1 }),
   P({ id: 'pot', name: 'Alchemy Pot', cat: 'Stations', layer: 'obj', solid: true, hp: 300, cost: { stone: 10, bar0: 4, herb0: 10, dropB0: 10, core0: 1 }, desc: 'Brews draughts, stews and elixirs. Needs Bramble Heartwood from Old Bramblehide.', station: 'pot', light: [3, '150,255,170'], comfort: 1 }),
+  P({ id: 'maptable', name: 'Map Table', cat: 'Stations', layer: 'obj', solid: true, hp: 300, cost: { wood1: 12, dropA1: 4, stone: 8 }, desc: 'Use it to add what you have uncovered of the map to it, and to copy onto your map what everyone else who used it has. Shared with your guild.', chart: 1, comfort: 1 }),
   P({ id: 'anvil', name: 'Soul Anvil', cat: 'Stations', layer: 'obj', solid: true, hp: 900, cost: { bar1: 12, stone: 20, shard: 5 }, desc: 'Temper gear, reroll it, and make relics.', station: 'anvil', light: [4, '190,90,255'], boss: 'bramblehide', comfort: 1 }),
   P({ id: 'campfire', name: 'Campfire', cat: 'Useful', layer: 'obj', solid: false, hp: 100, cost: { wood0: 5, stone: 4 }, desc: 'Light, warmth, and faster healing nearby.', light: [7, '255,150,60'], comfort: 1 }),
   P({ id: 'torch', name: 'Torch', cat: 'Useful', layer: 'obj', solid: false, hp: 40, cost: { wood0: 1, dropA0: 1 }, desc: 'A little light.', light: [5, '255,170,80'] }),

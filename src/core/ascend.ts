@@ -12,7 +12,7 @@ import { SLOTS, type Item, type Look, type PlayerState, type Profile, type Run, 
 import { newWorld } from './world';
 
 export const PROFILE_VERSION = 4;
-export const RUN_VERSION = 2;
+export const RUN_VERSION = 3;
 
 export const DEFAULT_SETTINGS: Settings = { music: 0.5, sfx: 0.7, shake: true, motion: true, numbers: true, zoom: 0, light: true, assist: true, hints: true };
 

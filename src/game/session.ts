@@ -56,7 +56,7 @@ interface Crossing {
 type GuestMsg = { t: 'hello'; name: string; look: string | number } | { t: 'scene'; on: 0 | 1 } | { t: 'in'; i: [number, number, number, number, number, number, number, number] } | { t: 'it'; it: Intent };
 
 /** intent fields that must be text; every other field must be a finite number */
-const TEXT = new Set(['t', 'id', 'key', 'slot', 'k', 'op', 'code', 'name']);
+const TEXT = new Set(['t', 'id', 'key', 'slot', 'k', 'op', 'code', 'name', 'fog']);
 function sane(it: Record<string, unknown>): boolean {
   for (const k in it) if (TEXT.has(k) ? typeof it[k] !== 'string' : !Number.isFinite(it[k])) return false;
   return true;

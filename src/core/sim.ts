@@ -9,6 +9,7 @@ import { BASES } from '../data/items';
 import { PIECE } from '../data/pieces';
 import { enemyLevel, gapMul, levelGap, playerLevel } from './level';
 import { incomeRef, tickIncome } from './price';
+import { mergeCharts } from './chart';
 import { build, indoors, outsideSpot, pieceIndex, planterReady, removePiece, rooms, sealNodes } from './build';
 import { craft, equip, fitLevel, reroll, rollItem, salvage, salvageAll, temper, unequip } from './craft';
 import { BAR, barPut, canCarry, canSpend, ensurePack, ensurePlayer, gain, giveTools, heldTool, heldWeapon, nagFull, packFree, roomFor, spend, storeIn, takeOut } from './pack';
@@ -1479,6 +1480,19 @@ function usePoi(run: Run, p: PlayerState, full: string, fx: Fx[]): void {
   }
 }
 
+/** at a Map Table you may use (you, your guild; everyone in a shared camp): your chart joins the table's */
+function chartTable(run: Run, p: PlayerState, x: number, y: number, fog: string, fx: Fx[]): void {
+  const pc = run.world.pieces[key(x, y)];
+  if (!pc || !PIECE[pc.id]?.chart || !mayUse(run, p.id, pc)) return;
+  if (Math.hypot(p.x - x - 0.5, p.y - y - 0.5) > B.chart.reach || typeof fog !== 'string' || fog.length > B.chart.maxLen) return;
+  const next = mergeCharts(pc.m, fog);
+  if (next !== pc.m) {
+    pc.m = next;
+    run.world.rev++;
+  }
+  fx.push({ t: 'sfx', n: 'note' });
+}
+
 /** a new look and name: a newcomer's first (who then steps into the world), or anyone's at a Mirror they may use */
 function setLook(run: Run, p: PlayerState, code: string, name: string, fx: Fx[]): void {
   if (!p.wait) {
@@ -1623,6 +1637,7 @@ function applyIntent(run: Run, p: PlayerState, it: Intent, fx: Fx[]): void {
     case 'remove': removePiece(run, p, it.x, it.y, fx); break;
     case 'use': useTile(run, p, it.x, it.y, fx); break;
     case 'look': setLook(run, p, it.code, it.name, fx); break;
+    case 'chart': chartTable(run, p, it.x, it.y, it.fog, fx); break;
     case 'poi': usePoi(run, p, it.key, fx); break;
     case 'tp': {
       const tx = Math.floor(it.x);
@@ -1844,6 +1859,9 @@ export function interactTarget(run: Run, p: PlayerState): Target | null {
         else if (pc.id === 'cannon') offer({ kind: 'cannon', label: 'Feed the Soul Cannon', x, y });
         else if (pc.id === 'rift') offer({ kind: 'tile', label: 'Rift Gate', x, y, key: 'rift' });
         else if (def?.mirror) offer({ kind: 'tile', label: 'Change your look', x, y, key: 'mirror' });
+        else if (def?.chart) {
+          if (mayUse(run, p.id, pc)) offer({ kind: 'tile', label: 'Share maps', x, y, key: 'chart' });
+        }
         else if (def?.store !== undefined) {
           if (mayUse(run, p.id, pc)) offer({ kind: 'tile', label: 'Open chest', x, y, key: 'store' });
         } else if (def?.station) offer({ kind: 'tile', label: def.name, x, y, key: 'station' });

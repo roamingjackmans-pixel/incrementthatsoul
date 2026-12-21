@@ -200,6 +200,8 @@ export interface Piece {
   d?: number | string;
   /** who built it (player id); pieces from before this was kept count as the host's ('me') */
   o?: string;
+  /** a Map Table's chart: every cell anyone who used it had seen (src/core/chart.ts) */
+  m?: string;
 }
 
 export interface WorldState {
@@ -404,6 +406,8 @@ export type Intent =
   | { t: 'use'; x: number; y: number }
   /** a new look (lookCode) and name: a newcomer's first, or at a Mirror */
   | { t: 'look'; code: string; name: string }
+  /** at a Map Table: add your chart to it (you copy its chart onto yours on your own side) */
+  | { t: 'chart'; x: number; y: number; fog: string }
   | { t: 'poi'; key: string }
   | { t: 'tp'; x: number; y: number }
   | { t: 'cannon'; x: number; y: number }

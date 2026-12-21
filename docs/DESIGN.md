@@ -366,26 +366,34 @@ listed price, never the minutes. Taking a piece down gives back its materials an
 
 Place within 9 tiles of yourself, not within 3.2 tiles of the stone. One floor and one object per tile; objects on
 water need a floor first. Removing a piece puts its materials in your backpack and gives back its listed Souls.
-Damaged pieces are repaired with interact.
+Damaged pieces are repaired with interact. Walls and floors (not other pieces) keep going down while the place button is
+held: sweep across tiles and each one you pass over gets one (tiles where it can't go are skipped quietly). A Door costs
+12 wood.
 
 | Category | Pieces |
 |---|---|
 | Floors | Plank Floor, Flagstones, Gravel Path, Moonsilver Tiles |
 | Walls | Timber (250), Stone (900), Iron (4,000), Voidsteel (60,000) walls; Door, Iron Gate (enemies can't pass); Fence |
-| Stations | Workbench, Forge, Alchemy Pot, Soul Anvil (needs Old Bramblehide) |
+| Stations | Workbench, Forge, Alchemy Pot, Map Table (Whisperwood wood and creature drops), Soul Anvil (needs Old Bramblehide) |
 | Useful | Campfire, Torch, Soul Lamp, Bed, six storage chests, Waystone, Ward Totem, Planter, Rift Gate, Soul Cannon |
 | Cosy | Table, Chair, Hide Rug, Banner, Bookshelf, Flower Pot, Well, Soul Statue, Toy Box, Trophy Stand, Scarecrow, Mirror, Quiet Bell |
 
 - **Floors** make you walk 12% faster.
 - **Comfort:** each *different* cosy piece (stations, campfire, lamp, bed, chest, Moonsilver Tiles and all Cosy pieces)
   within 14 tiles of the stone is 1 point, up to 24. Each point is +2% Souls.
-- **Rooms and roofs:** floor (not Gravel Path) fully ringed by walls and doors becomes a room with a roof. Nothing
+- **Rooms and roofs:** floor (not Gravel Path) fully ringed by walls and doors becomes a room with a roof. While you
+  stand in any roofed room, every roof comes off (all of the house you are in, and every other building), so you see
+  into every room. Nothing
   grows in a room, no enemy is ever born or lands in one (spawns, raids, helpers and Mister Hush's blink go to the nearest
   spot outside), and an enemy that ends up inside (walls built around it) is put outside at once.
 - **Beds:** using one makes it your respawn point. At night, if every online player is by a bed and no raiders are
   alive, everyone sleeps to morning.
 - **Campfires** triple out-of-combat healing within 4.5 tiles.
 - **Waystones:** stand by one and pick another on the map to travel there.
+- **Map Table:** "Share maps" adds everything you have uncovered to the table's chart and copies the table's chart onto
+  your map, so whoever uses it after you sees what you have seen, and you see what they had. Only those who may use the
+  table do (its builder and their guild in an own-camps world; everyone in a shared camp). Each table keeps its own
+  chart; taking it down loses it. Costs 12 Whisperwood timber, 4 of the land's first creature drop and 8 stone.
 - **Ward Totem:** no wild spawns within 18 tiles.
 - **Mirror:** stand by one (within 3 tiles) to open the character maker and change how you look.
 

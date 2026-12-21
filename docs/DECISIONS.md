@@ -107,3 +107,11 @@ Each one is what was chosen and why. Newest at the bottom.
 **D52. Smaller HUD fixes.** The hint box started visible and empty when there was no hint (or hints were off), a stray oval above the hand bar; it now starts hidden. The skill, potion and roll boxes are one size (76 x 84 px) whatever their text. Owner: "what is that random oval in the lower part of the screen?" and "make cleave roll and potions all the same size box".
 
 **D53. Four mini-boss dens in every land.** Each land had three dens, and a fourth in half of the worlds; now every land has four. Worlds already being played gain their fourth den where it would have been. Owner: "every zone should have at 4 mini boss spawns".
+
+**D54. The Map Table shares the map.** A station from the second land (it shows once you have held Whisperwood timber and its creature drop). Using it merges your uncovered map into the table and the table's into yours, both ways at once, so a guild's maps meet wherever its members stop by. Your own fog stays in your save; the table's chart lives on the table in the world (the union of every chart brought to it), and goes to guests with the world when it changes. Only the table's builder and their guild may use it in an own-camps world, as with every station. Owner: "add a new station that you can make in the second zone that shares the uncovered map with your guild".
+
+**D55. Sweep to build walls and floors.** Holding the place button (mouse or the controller's trigger) while a wall or floor is picked keeps placing one on each new tile the cursor passes over until you let go; tiles where it can't go are skipped without a warning. Other pieces still go down one per click. Owner: "if you are placing walls or floors and you hold down the place button, it should keep places them as you swipe around".
+
+**D56. Indoors, every roof comes off.** Before, only the roof of the room you stood in lifted, so the next room of the same house stayed covered. Now standing in any roofed room lifts every roof in view. Owner: "if you enter one room of a house, you can see in the entire house".
+
+**D57. A Door costs 12 wood** (was 4). Owner: "make doors cost 12 wood".
