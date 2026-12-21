@@ -416,7 +416,7 @@ const ascend: PanelFn = (ui, app, arg) => {
           app.save();
           ui.refresh();
         }
-      } }, h('b', { text: e.name }), h('span', { class: 'dim', text: `${lvl}/${e.max}` }), maxed ? h('span', { class: 'good', text: 'Complete' }) : h('span', { class: p.echoes >= cost ? 'gold' : 'dim', text: `${fmt(cost)} Echoes` }));
+      } }, h('b', { text: e.name }), h('span', { class: 'dim', text: `${lvl}/${e.max}` }), maxed ? h('span', { class: 'good', text: 'Complete' }) : h('span', { class: p.echoes >= cost ? 'gold' : 'dim', text: `${fmt(p.echoes)}/${fmt(cost)} Echoes` }));
     (cells[e.at[1]] ??= [])[e.at[0]] = b;
   }
   for (const row of cells) for (let c = 0; c < 5; c++) grid.appendChild(row?.[c] ?? h('span'));
