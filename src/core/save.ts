@@ -65,6 +65,8 @@ export function migrate(raw: Partial<Profile>): Profile {
   p.wins ??= {};
   p.seen ??= {};
   p.heir ??= [];
+  // version 4: the map's fog (a world played before it starts seen around what was already found)
+  p.fog ??= {};
   p.split = p.split ? 1 : 0;
   // version 3: a look is a whole character (older saves had one of eight preset numbers)
   p.look = asLook(p.look);

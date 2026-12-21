@@ -6,6 +6,7 @@ import { PIECE } from '../data/pieces';
 import { RECIPE, type Recipe, type Station } from '../data/recipes';
 import { econOf, knowsRecipe, mayUse, pay } from './camp';
 import { BAR, canSpend, ensurePlayer, gain, giveTool, matSlots, packAfter, packCap, packFree, packUsed, spend } from './pack';
+import { itemLevel } from './level';
 import { modsOf, playerStats } from './mods';
 import { priceFloor } from './price';
 import { withRng } from './rng';
@@ -116,6 +117,16 @@ export function rollQuality(run: Run, luck: number, roll: number, who?: string |
     q = i;
   }
   return Math.min(cap, q);
+}
+
+/** lower a dropped item's quality (losing the affixes that quality gave) until it is at most level `max` */
+export function fitLevel(it: Item, max: number): Item {
+  const over = itemLevel(it) - max;
+  if (over > 0) {
+    it.q = Math.max(0, it.q - over);
+    it.a = it.a.slice(0, QUALITY[it.q]!.aff);
+  }
+  return it;
 }
 
 export function rollItem(run: Run, baseId: string, luck: number, minQ = 0, who?: string | null): Item {

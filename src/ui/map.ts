@@ -9,6 +9,7 @@ import { ENEMY } from '../data/enemies';
 import { miniOf } from '../core/sim';
 import { C, CH, O, W, blightEdge, chunkAt, fixedPois, key, mapAt } from '../core/world';
 import { makeCanvas } from '../render/pixel';
+import { drawFog } from './fog';
 
 const N = 256;
 const STEP = W / N;
@@ -102,6 +103,8 @@ export function drawMap(cv: HTMLCanvasElement, run: Run, me: string, time: numbe
   c.fillStyle = '#0b0712';
   c.fillRect(0, 0, size, size);
   c.drawImage(baseMap(run.world.seed), x0 / STEP, y0 / STEP, span / STEP, span / STEP, 0, 0, size, size);
+  // where you have never been
+  drawFog(c, run.world.seed, x0, y0, span, size);
   const k = size / span;
   // the Hush creeping in
   const edge = blightEdge(run.hunt);
@@ -222,6 +225,7 @@ export function drawMini(cv: HTMLCanvasElement, run: Run, me: string, time: numb
   };
   for (const kk in run.world.floors) mark(kk);
   for (const kk in run.world.pieces) mark(kk);
+  drawFog(c, seed, x0, y0, span, size);
   const edge = blightEdge(run.hunt);
   if (Math.hypot(cx - C, cy - C) + span > edge) {
     c.strokeStyle = 'rgba(160,40,220,0.85)';

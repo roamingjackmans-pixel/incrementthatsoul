@@ -11,14 +11,14 @@ import { newPlayer } from './sim';
 import { SLOTS, type Item, type Look, type PlayerState, type Profile, type Run, type Settings } from './types';
 import { newWorld } from './world';
 
-export const PROFILE_VERSION = 3;
+export const PROFILE_VERSION = 4;
 export const RUN_VERSION = 2;
 
 export const DEFAULT_SETTINGS: Settings = { music: 0.5, sfx: 0.7, shake: true, motion: true, numbers: true, zoom: 0, light: true, assist: true, hints: true };
 
 export function newProfile(): Profile {
   return {
-    v: PROFILE_VERSION, updated: 0, salt: 0, name: 'Wanderer', look: { ...PRESETS[0]! }, run: null, echoes: 0, echoTotal: 0, echo: {}, universes: 0, wins: {}, shattered: 0, ach: {}, life: {}, heir: [], seen: {},
+    v: PROFILE_VERSION, updated: 0, salt: 0, name: 'Wanderer', look: { ...PRESETS[0]! }, run: null, echoes: 0, echoTotal: 0, echo: {}, universes: 0, wins: {}, shattered: 0, ach: {}, life: {}, heir: [], seen: {}, fog: {},
     settings: { ...DEFAULT_SETTINGS }, diff: 4, split: 0, totals: { runs: 0, sec: 0 },
   };
 }

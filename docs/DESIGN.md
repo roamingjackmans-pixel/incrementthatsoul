@@ -18,7 +18,7 @@ The world is 2048 x 2048 tiles. Day and night run on a 12-minute cycle; night is
 ## The Soulstone
 
 - **Health:** 4e33 Souls, the same in every universe (each new universe has a fresh stone). Strikes and auto-breaker
-  Souls wear it down; Souls from kills and chests do not. The crack meter is logarithmic: each crack is ten times harder.
+  Souls wear it down; Souls from kills (except under Blood Tithe) and chests do not. The crack meter is logarithmic: each crack is ten times harder.
   It is tuned to fall around the 6th universe.
 - **Striking:** stand within 3.4 tiles. At most 30 strikes a second count. Swinging a weapon at the stone also strikes it.
 - **Strike power** = (1 + weapon damage x 0.35) x strike multipliers x (1 + gear "Soulstone strike" %) x all-Souls
@@ -58,7 +58,7 @@ Other all-Souls multipliers: x1.5 per boss beaten this universe, x1.25 per lit s
 | Strikes | 8 | Each strike also gives 1% of auto-breaker Souls/s | Souls earned |
 | Memory | 9 | Achievement bonus +50% | 10 to 480 achievements |
 | Chorus | 10 | Paired kinds boost each other (+2% / +0.5% per unit of the other) | Own 15 of the second kind |
-| Body | 5 | Kill Souls x2 | Ranked |
+| Body | 5 | Kill Souls +10% | Ranked |
 | Body | 4 | Gathering x1.5 | Ranked |
 | Body | 4 | Health x1.25 | Ranked |
 | Body | 3 | Healing draughts x1.5 and ready sooner | Ranked |
@@ -70,7 +70,7 @@ is a real choice.
 
 | Path | Each rank | Extra |
 |---|---|---|
-| Might | Damage x1.32, health x1.18, kill Souls x1.7 | |
+| Might | Damage x1.32, health x1.18, kill Souls x1.05 | |
 | Legion | Auto-breakers x1.65 | Ranks 3, 6, 9, 12: +1 free strike a second while you stand at the stone |
 | Craft | +7 crafting luck, gear Souls cost x0.94, gathering x1.12 | Ranks 3, 6, 9: gear can be one quality finer |
 
@@ -78,9 +78,9 @@ is a real choice.
 
 | Pact | Options |
 |---|---|
-| First (1e5) | Blood Tithe (kills x3, auto x0.75) / Idle Hands (auto x2, strikes x0.5) / Hungry Forge (+15 luck, gear cost x1.5) |
+| First (1e5) | Blood Tithe (kills x3, and their Souls crack the stone; auto x0.75) / Idle Hands (auto x2, every strike x0.5) / Hungry Forge (+15 luck, gear cost x1.5) |
 | Second (1e8) | Berserker's Oath (damage x1.6, health x0.8) / Soul Engine (auto x2, hunt 15% faster) / Patient Hands (gather x2, +10 luck, damage x0.85) |
-| Third (1e12) | The Reaper (kills x4, strikes x3, auto x0.6) / Foundry of Echoes (auto x3, damage x0.7) / Master's Mark (+30 luck, all Souls x0.8) |
+| Third (1e12) | The Reaper (kills x2, strikes x3, auto x0.6) / Foundry of Echoes (auto x3, damage x0.7) / Master's Mark (+30 luck, all Souls x0.8) |
 | Last (1e16) | Godslayer (damage x2, Souls x0.7) / Tide of Souls (Souls x2.5, health x0.6) / Perfect Craft (+1 quality cap, gear cost x2) |
 
 ## The hunt and Mister Hush
@@ -125,7 +125,7 @@ Some nodes need universes behind you.
 | Deep Pockets | Start with 500 Souls, x60 per level | 12 | They Remember You |
 | Waiting Crew | Start with +5 of each of the first 4 auto-breakers | 10 | They Remember You |
 | Second Self | +2 free strikes a second at the stone | 10 | Scarred Knuckles |
-| Long Harvest | Kill Souls x2.5 | 20 | Old Strength |
+| Long Harvest | Kill Souls +5% | 20 | Old Strength |
 | Swift Hands | Gathering +60% | 8 | Old Strength |
 | Tool Memory | Start with axe and pickaxe one tier better | 5 | Swift Hands |
 | Fortune's Favourite | +10 crafting luck | 10 | Long Harvest |
@@ -180,6 +180,15 @@ Six rings around the stone, outer edges at 150, 320, 500, 680, 850 and 1000 tile
 the stone. Each land has a boss lair, a shrine and villages; random camps (chest), ruins (chest, note), graves (a spirit
 to guide home, ghosts at night), groves (herbs) and ore veins fill the rest.
 
+**Trees:** 70% of the spots the forests would fill grow a tree (the rest are open ground), except within 60 tiles of
+a boss lair, whose woods are as thick as ever (the lair fights are tuned around them).
+
+**The map (M) and the corner map** are dark wherever you have never been, and clear in a circle of 22 tiles around you
+as you walk. Each player has their own fog for each world, kept in their save (and their account): a friend joining
+your world starts with theirs. A world played before the fog starts clear around its Soulstones, the places already
+found and your bed. Markers for things you know (found places, lairs an Omen Stone showed, Waystones, friends, Mister
+Hush) show through it.
+
 **Omen Stones:** two in every land, on dry open ground away from its lair. Touching one marks that land's boss lair on
 your map (M). In a shared-camp world it is marked for everyone; in an own-camps world for you and your guild.
 
@@ -197,6 +206,12 @@ your map (M). In a shared-camp world it is marked for everyone; in an own-camps 
   factor and the difficulty. Bosses: health x22, damage x1.6, Souls x600. Mini-bosses: health x14, damage x1.5,
   Souls x12. A lit shrine makes its land's creatures 20% weaker. (A land's creatures are fought with that land's gear,
   the gear made with the last boss's core.)
+- **Souls from a kill** (`killReward`, B.kill): about 5 seconds of what the killer earns at the stone, that is (their
+  auto-breakers' Souls a second + 2 strikes a second) x 5, not counting Pacts that speed up or slow down auto-breakers
+  or strikes. Times the kind's worth (its Souls factor, 1-2.5; a mini-boss 12, a boss 60), an elite's Souls factor,
+  x1.06 for each level it stands above you (x0.94 below; between x0.05 and x1.5), and kill bonuses. At 100 a second a
+  Dew Slime gives about 500, at 1000 about 5000. Never less than the flat Souls above (the first minutes, before any
+  income).
 
 **Mini-bosses and summoning.** Each land has a mini-boss kind (Briar Sow, Gloom Stag, Mire Hag, Rimehorn, Slag Wyrm,
 Shroud Knight) living at three or four dens (`O.den`, placed by seed on dry ground away from the lair, the camps and
@@ -241,7 +256,8 @@ level shows yellow when it is 3-4 above you, red at 5 or more.
     tests/unit/dodge.test.ts checks every aimed attack of every creature: it lands on someone standing still, nobody
     can walk out of it once its aim holds, and a roll then always gets clear.
 - **A beaten boss** stays beaten for the universe: x1.5 Souls, its trophy, and a rolled piece of gear one tier up
-  (at least Fine, +30 luck). It also unlocks recipes and pieces (smelting the next ore, relics, Soul Anvil, Rift Gate,
+  (at least Fine, +30 luck), but never more than 2 levels above the player who killed it (a lower tier first, then a
+  lower quality). It also unlocks recipes and pieces (smelting the next ore, relics, Soul Anvil, Rift Gate,
   Soul Cannon). Its core is what the next land's gear, tools and the Alchemy Pot need. A boss that loses you heals fully.
 
 ## Gathering and tools

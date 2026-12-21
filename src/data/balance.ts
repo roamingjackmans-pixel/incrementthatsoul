@@ -16,6 +16,12 @@ export const B = {
     cell: 56,
     /** harvested trees and rocks come back after this many seconds */
     regrow: 600,
+    /** the share of tree spots that grow a tree (the rest are clear ground; rocks, ore and bushes are not moved), except
+     *  within `lairTrees` tiles of a boss lair, where every one does (the lair fights are tuned around those woods) */
+    trees: 0.7,
+    lairTrees: 60,
+    /** the map's fog clears this many tiles around you */
+    sight: 22,
   },
   day: { len: 720, nightFrom: 0.62, nightTo: 0.96 },
   player: {
@@ -166,7 +172,7 @@ export const B = {
     cost0: 400,
     grow: 10,
     /** what one rank of each Path gives */
-    might: { dmg: 1.3, hp: 1.18, kill: 1.6, strike: 1.4 },
+    might: { dmg: 1.3, hp: 1.18, kill: 1.05, strike: 1.4 },
     legion: { gen: 1.5 },
     craft: { luck: 7, cost: 0.94, gather: 1.12, souls: 1.25 },
   },
@@ -220,6 +226,8 @@ export const B = {
     perLand: 10,
     /** a piece of gear: perLand x tier + base + its quality step (Crude 0 .. Ascendant 7) + temper x this */
     item: { base: 3, temper: 0.5 },
+    /** gear an enemy drops is never more than this many levels above the player who killed it */
+    dropOver: 2,
     /** a tool of tier k is the gear of land k-1 at Common */
     tool: 4,
     /** enemies of a land: perLand x land + 1 to 5 by how tough the kind is, elites + 2, the land's mini-boss + 6, its
@@ -238,6 +246,22 @@ export const B = {
     red: 5,
   },
   /** mini-bosses: a few dens in each land; their trophies summon the land's boss at its lair */
+  /** souls from a kill (src/core/sim.ts killReward): seconds of what the killer earns at the stone, not counting Pacts
+   *  that speed up or slow down auto-breakers or strikes (their own income a second, plus `cps` slow strikes) */
+  kill: {
+    secs: 5,
+    cps: 2,
+    /** a mini-boss and a boss are worth this many ordinary creatures (an ordinary one is its listed worth, 1-2.5) */
+    mini: 12,
+    boss: 60,
+    /** each level the creature stands above you is worth this much more, below you this much less, within these */
+    gap: 1.06,
+    gapMin: 0.05,
+    gapMax: 1.5,
+    /** kill bonuses: each Reaper upgrade (5), each level of the Long Harvest Echo (20) */
+    reap: 1.1,
+    echo: 1.05,
+  },
   mini: {
     /** health and damage against a land's ordinary creature, Souls */
     hp: 14,

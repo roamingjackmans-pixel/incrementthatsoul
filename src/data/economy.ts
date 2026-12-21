@@ -72,7 +72,7 @@ CHORUS.forEach(([a, b, name]) => {
 });
 const ranks = (id: string, names: string[], desc: string, cost0: number, grow: number, group: Upgrade['group'], eff: Eff[]): void =>
   names.forEach((name, i) => UPGRADES.push({ id: `${id}_${i}`, name, desc, cost: cost0 * Math.pow(grow, i), group, req: i ? { up: `${id}_${i - 1}` } : { earned: cost0 / 4 }, eff }));
-ranks('reap', ['Soul Magnet', 'Reaper’s Eye', 'Harvest Moon', 'Bountiful Dead', 'Open Grave'], 'Enemies give twice as many souls.', 800, 400, 'Body', [{ k: 'killSouls', v: 2 }]);
+ranks('reap', ['Soul Magnet', 'Reaper’s Eye', 'Harvest Moon', 'Bountiful Dead', 'Open Grave'], `Enemies give ${Math.round((B.kill.reap - 1) * 100)}% more souls.`, 800, 400, 'Body', [{ k: 'killSouls', v: B.kill.reap }]);
 ranks('back', ['Strong Back', 'Lumberjack Arms', 'Miner’s Lungs', 'Tireless Forager'], 'Gather half again as much from every tree, rock and bush.', 500, 300, 'Body', [{ k: 'gather', v: 1.5 }]);
 ranks('hide', ['Thick Skin', 'Scar Tissue', 'Iron Hide', 'Unbroken'], 'A quarter more health.', 2000, 500, 'Body', [{ k: 'hp', v: 1.25 }]);
 ranks('quiet', ['Quiet Candle', 'Covered Windows', 'False Trail', 'Borrowed Name'], `Mister Hush takes ${Math.round((B.hunt.quiet - 1) * 100)}% longer to find you.`, 5e4, 2000, 'Hunt', [{ k: 'hunt', v: B.hunt.quiet }]);
@@ -112,8 +112,8 @@ export interface PactDef {
 /** At each step you swear one of three. They cannot be changed until the next universe. */
 export const PACTS: { at: number; title: string; options: PactDef[] }[] = [
   { at: 1e5, title: 'The First Pact', options: [
-    { id: 'tithe', name: 'Blood Tithe', desc: 'Enemies give 3× souls. Auto-breakers work 25% slower.', eff: [{ k: 'killSouls', v: 3 }, { k: 'genAll', v: 0.75 }] },
-    { id: 'idle', name: 'Idle Hands', desc: 'Auto-breakers work 2× as fast. Your own strikes free half as much.', eff: [{ k: 'genAll', v: 2 }, { k: 'clickMul', v: 0.5 }] },
+    { id: 'tithe', name: 'Blood Tithe', desc: 'Enemies give 3× souls, and their blood cracks the Soulstone as if you had struck it. Auto-breakers work 25% slower.', eff: [{ k: 'killSouls', v: 3 }, { k: 'killStone', v: 1 }, { k: 'genAll', v: 0.75 }] },
+    { id: 'idle', name: 'Idle Hands', desc: 'Auto-breakers work 2× as fast. Your own strikes free half as much.', eff: [{ k: 'genAll', v: 2 }, { k: 'strikeAll', v: 0.5 }] },
     { id: 'hungry', name: 'Hungry Forge', desc: '+15 crafting luck. Gear costs 50% more souls.', eff: [{ k: 'luck', v: 15 }, { k: 'craftCost', v: 1.5 }] },
   ] },
   { at: 1e8, title: 'The Second Pact', options: [
@@ -122,7 +122,7 @@ export const PACTS: { at: number; title: string; options: PactDef[] }[] = [
     { id: 'patient', name: 'Patient Hands', desc: 'Gather 2× as much, +10 luck. 15% less damage.', eff: [{ k: 'gather', v: 2 }, { k: 'luck', v: 10 }, { k: 'dmg', v: 0.85 }] },
   ] },
   { at: 1e12, title: 'The Third Pact', options: [
-    { id: 'reaper', name: 'The Reaper', desc: 'Kills give 4× souls and strikes free 3× as much. Auto-breakers 40% slower.', eff: [{ k: 'killSouls', v: 4 }, { k: 'clickMul', v: 3 }, { k: 'genAll', v: 0.6 }] },
+    { id: 'reaper', name: 'The Reaper', desc: 'Kills give 2× souls and strikes free 3× as much. Auto-breakers 40% slower.', eff: [{ k: 'killSouls', v: 2 }, { k: 'clickMul', v: 3 }, { k: 'genAll', v: 0.6 }] },
     { id: 'foundry', name: 'Foundry of Echoes', desc: 'Auto-breakers 3× as fast. 30% less damage.', eff: [{ k: 'genAll', v: 3 }, { k: 'dmg', v: 0.7 }] },
     { id: 'mark', name: 'Master’s Mark', desc: '+30 crafting luck. All souls −20%.', eff: [{ k: 'luck', v: 30 }, { k: 'soulAll', v: 0.8 }] },
   ] },
@@ -160,7 +160,7 @@ export const ECHOES: EchoDef[] = [
   { id: 'pockets', name: 'Deep Pockets', desc: `Start each universe with souls: 500, then ×${B.tree.pockets.v} per level.`, ...lvls(B.tree.pockets), eff: [{ k: 'startSouls', v: 1 }], req: 'legion', at: [0, 2] },
   { id: 'crew', name: 'Waiting Crew', desc: 'Start with 5 more of each of your first auto-breakers per level.', max: 10, cost: 4, grow: 2.4, eff: [{ k: 'startGen', v: 5 }], req: 'legion', at: [1, 2] },
   { id: 'second', name: 'Second Self', desc: 'While you stand by the Soulstone it is struck 2 more times a second for you, per level.', max: 10, cost: 5, grow: 2.5, eff: [{ k: 'autoStrike', v: 2 }], req: 'knuckles', at: [2, 2] },
-  { id: 'reaping', name: 'Long Harvest', desc: 'Enemies give ×2.5 souls per level.', max: 20, cost: 3, grow: 2.3, eff: [{ k: 'killSouls', v: 2.5 }], req: 'strength', at: [3, 2] },
+  { id: 'reaping', name: 'Long Harvest', desc: `Enemies give ${Math.round((B.kill.echo - 1) * 100)}% more souls per level.`, max: 20, cost: 3, grow: 2.3, eff: [{ k: 'killSouls', v: B.kill.echo }], req: 'strength', at: [3, 2] },
   { id: 'hands', name: 'Swift Hands', desc: 'Gather +60% per level.', max: 8, cost: 3, grow: 2.2, eff: [{ k: 'gather', v: 1.6 }], req: 'strength', at: [4, 2] },
   { id: 'tools', name: 'Tool Memory', desc: 'Start with your axe and pickaxe one tier better per level.', max: 5, cost: 6, grow: 3, eff: [{ k: 'startTool', v: 1 }], req: 'hands', at: [4, 3] },
   { id: 'fortune', name: 'Fortune’s Favourite', desc: '+10 crafting luck per level.', max: 10, cost: 4, grow: 2.3, eff: [{ k: 'luck', v: 10 }], req: 'reaping', at: [3, 3] },

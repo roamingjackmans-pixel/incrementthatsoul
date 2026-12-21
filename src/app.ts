@@ -319,7 +319,7 @@ export class App {
   }
 
   async signedIn(user: User): Promise<void> {
-    this.sync.user = user;
+    this.sync.setUser(user);
     if (this.profile.name === 'Wanderer' && user.name) this.profile.name = user.name.slice(0, 16);
     await this.sync.start();
     void this.link.open().catch(() => {});

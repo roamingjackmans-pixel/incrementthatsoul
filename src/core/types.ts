@@ -371,6 +371,8 @@ export interface Profile {
   /** heirlooms carried to the next universe */
   heir: Item[];
   seen: Record<string, 1>;
+  /** the map's fog per world you have walked in (src/ui/fog.ts): 'w' + its seed → runs of hidden and seen cells */
+  fog: Record<string, string>;
   settings: Settings;
   diff: number;
   /** how the next world is shared with friends: 0 = one camp for everyone, 1 = everyone keeps their own camp (chosen

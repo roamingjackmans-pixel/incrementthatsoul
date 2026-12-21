@@ -117,6 +117,12 @@ export class CloudSync {
     this.host.notify(this.status);
   }
 
+  /** signed in (from the account panel): remembered on this device straight away, before any sync */
+  setUser(user: User): void {
+    this.user = user;
+    this.remember();
+  }
+
   get signedIn(): boolean {
     return !!getToken();
   }
@@ -180,6 +186,8 @@ export class CloudSync {
         }
         this.user = me.user;
         this.rev = me.rev;
+        // the sign-in is kept even if this sync goes no further
+        this.remember();
         const first = this.lastSent === 0;
         if (me.profile && first && localSec > 0 && me.profile.runs > 0 && me.profile.updated !== local.updated) {
           // this device and the account both have progress: the player decides, and the other copy is kept as a backup

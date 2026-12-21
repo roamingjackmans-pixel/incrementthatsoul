@@ -14,7 +14,7 @@ import { craft, qualityCap, recipeCost, recipeSouls, reroll, rerollCost, temper,
 import { buyGen, buyPath, buyUpgrade, choosePact, genCost, pactReady, pathCost, sps, strikePower, upCost, upgradeUnlocked, addSouls } from '../../src/core/economy';
 import { itemPower, modsOf, pathRank, playerStats, teamGear } from '../../src/core/mods';
 import { heldWeapon } from '../../src/core/pack';
-import { cannonNeed, enemyDmg, enemyHp, enemySouls, miniOf } from '../../src/core/sim';
+import { cannonNeed, enemyDmg, enemyHp, killReward, miniOf } from '../../src/core/sim';
 import { enemyLevel, gapMul, playerLevel } from '../../src/core/level';
 import type { Enemy, Item, PlayerState, Profile, Run, Slot } from '../../src/core/types';
 import { C, key } from '../../src/core/world';
@@ -170,7 +170,8 @@ function landFight(run: Run, p: PlayerState, b: number): { ttk: number; hit: num
   const e = fakeEnemy(L.id, lvl);
   const g = gap(run, p, e);
   const raw = enemyDmg(run, e, { k: 'melee', cd: 1, range: 1, wind: 0.5, rec: 0.3, r: 1, dm: 1 }) * (L.dmg / def.dmg) * g.take;
-  const souls = enemySouls(run, e) * (L.souls / def.souls);
+  // (an ordinary creature's kill is worth its listed souls: the land's average one instead of the one drawn)
+  const souls = killReward(run, e, p) * (L.souls / def.souls);
   const st = playerStats(run, p);
   return { ttk: hp / (dpsOf(run, p) * g.deal), hit: taken(run, p, raw) / st.maxHp, souls };
 }
@@ -198,7 +199,7 @@ function bossFight(run: Run, p: PlayerState, b: number): { ttk: number; hit: num
   const g = gap(run, p, e);
   const raw = enemyDmg(run, e, { k: 'slam', cd: 1, range: 1, wind: 1, rec: 0.6, r: 2, dm: 1.4 }) * g.take;
   const st = playerStats(run, p);
-  return { ttk: hp / (dpsOf(run, p) * g.deal), hit: taken(run, p, raw) / st.maxHp, souls: enemySouls(run, e) };
+  return { ttk: hp / (dpsOf(run, p) * g.deal), hit: taken(run, p, raw) / st.maxHp, souls: killReward(run, e, p) };
 }
 
 /** Mister Hush once he can be hurt: seconds to slay him and the share of health one of his slams takes */
@@ -244,8 +245,9 @@ function income(c: Ctx): Income {
   const land = farmLand(run, p);
   const f = landFight(run, p, land);
   const st = playerStats(run, p);
-  const perKill = f.souls * m.killSouls * m.soulAll * (1 + st.find / 100);
-  const kill = ((1 - s.stone) * perKill) / (f.ttk + 4);
+  const perKill = f.souls;
+  // a kill every few seconds of fighting, plus walking to the next creature and rolling out of its attacks
+  const kill = ((1 - s.stone) * perKill) / (f.ttk + 8);
   return { gen, strike, strikeFlat, kill, total: gen + strike + kill, land };
 }
 
@@ -473,6 +475,7 @@ function bestPact(c: Ctx, i: number): (typeof PACTS)[number]['options'][number] 
       if (e.k === 'genAll') g *= e.v;
       else if (e.k === 'clickMul') s *= e.v;
       else if (e.k === 'killSouls') k *= e.v;
+      else if (e.k === 'strikeAll') s *= e.v;
       else if (e.k === 'soulAll') (g *= e.v), (k *= e.v);
     }
     // a strike is mostly a share of the auto-breakers' second, so it moves with them
@@ -535,7 +538,7 @@ function universe(c: Ctx, caps: { maxH: number }, res: CampaignResult, startH: n
     const inc = income(c);
     addSouls(run, inc.gen * DT, true, fx as never);
     if (atStone) addSouls(run, (s.cps + m.autoStrike) * strikePower(run, p) * DT, true, fx as never);
-    else addSouls(run, (inc.kill / (1 - s.stone)) * DT, false);
+    else addSouls(run, (inc.kill / (1 - s.stone)) * DT, m.killStone > 0, fx as never);
     profile.life.strikes = (profile.life.strikes ?? 0) + (atStone ? s.cps * DT : 0);
     while (run.stone >= Math.pow(10, nextX)) {
       cross[nextX.toFixed(2)] = run.t / 3600;
@@ -557,6 +560,7 @@ function universe(c: Ctx, caps: { maxH: number }, res: CampaignResult, startH: n
         if (mf.ttk <= 60 && mf.hit <= 0.35 && run.t - lastMini >= MINI_EVERY) {
           lastMini = run.t;
           sigils[b] = (sigils[b] ?? 0) + 1;
+          addSouls(run, killReward(run, fakeEnemy(miniOf(b)!, lvlOf(run, b)), p), m.killStone > 0, fx as never);
           profile.life.miniKills = (profile.life.miniKills ?? 0) + 1;
         }
         break;
@@ -565,7 +569,7 @@ function universe(c: Ctx, caps: { maxH: number }, res: CampaignResult, startH: n
       if (f.ttk <= 90 && f.hit <= 0.35 && run.t > 1800 * (b + 1)) {
         sigils[b] = 0;
         run.bosses[id] = 1;
-        addSouls(run, f.souls * m.killSouls * m.soulAll, false);
+        addSouls(run, f.souls, m.killStone > 0, fx as never);
         profile.life.bossKills = (profile.life.bossKills ?? 0) + 1;
         if (id === 'weaver') rift = true;
         if (b < 5) price[b + 1] = priceNow(run);

@@ -20,6 +20,8 @@ export interface Mods {
   strikeAll: number;
   soulAll: number;
   killSouls: number;
+  /** above 0: souls from kills also crack the Soulstone, as if freed from it (Blood Tithe) */
+  killStone: number;
   dmg: number;
   hp: number;
   luck: number;
@@ -46,11 +48,11 @@ export interface Mods {
 }
 
 /** modifiers that add; every other one multiplies */
-const ADD = new Set(['clickSps', 'luck', 'qcap', 'achMul', 'autoStrike', 'startSouls', 'startGen', 'startTool', 'heir', 'comfortMul']);
+const ADD = new Set(['killStone', 'clickSps', 'luck', 'qcap', 'achMul', 'autoStrike', 'startSouls', 'startGen', 'startTool', 'heir', 'comfortMul']);
 
 function blank(): Mods {
   return {
-    genMul: {}, syn: [], genAll: 1, clickMul: 1, clickSps: 0, strikeAll: 1, soulAll: 1, killSouls: 1, dmg: 1, hp: 1, luck: 0, qcap: 0, craftCost: 1, gather: 1, hunt: 1, potion: 1,
+    genMul: {}, syn: [], genAll: 1, clickMul: 1, clickSps: 0, strikeAll: 1, soulAll: 1, killSouls: 1, killStone: 0, dmg: 1, hp: 1, luck: 0, qcap: 0, craftCost: 1, gather: 1, hunt: 1, potion: 1,
     achMul: 1, autoStrike: 0, startSouls: 0, startGen: 0, startTool: 0, heir: 0, echo: 1, shop: 1, comfortMul: 1, speed: 1, stam: 1, pathCost: 1, cleanMul: 1, comfort: 0, key: '',
   };
 }

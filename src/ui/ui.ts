@@ -22,6 +22,7 @@ import { iconUrl } from '../render/actors';
 import { fmt } from '../render/text';
 import { bar, clear, focusFirst, h, hideTip, img, navigate, pressFocused, resetLive, runLive, setLive } from './dom';
 import { drawMini } from './map';
+import { revealFog } from './fog';
 import { PANELS, buildBar, chestInReach, stationAt } from './panels';
 import { MENUS } from './menus';
 
@@ -603,6 +604,7 @@ export class UI {
     this.mapAcc += dt;
     if (playing && this.mapAcc > 0.25 && app.run && app.me) {
       this.mapAcc = 0;
+      revealFog(app.profile, app.run, app.meId, app.me.x, app.me.y, performance.now());
       drawMini(this.mini, app.run, app.meId, time, app.me.x, app.me.y);
     }
   }

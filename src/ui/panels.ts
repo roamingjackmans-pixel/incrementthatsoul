@@ -62,6 +62,7 @@ function effText(e: Eff): string {
     case 'dmg': return `Damage ${pct(e.v)}`;
     case 'hp': return `Health ${pct(e.v)}`;
     case 'killSouls': return `Souls from kills ${pct(e.v)}`;
+    case 'killStone': return 'Souls from kills also crack the Soulstone';
     case 'luck': return `Crafting luck +${e.v}`;
     case 'craftCost': return `Crafting souls ${pct(e.v)}`;
     case 'gather': return `Gathering ${pct(e.v)}`;

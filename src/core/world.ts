@@ -297,6 +297,8 @@ function makeChunk(seed: number, cx: number, cy: number): Chunk {
   const ch: Chunk = { ground: new Uint8Array(CH * CH), biome: new Uint8Array(CH * CH), obj: new Uint8Array(CH * CH), vr: new Uint8Array(CH * CH) };
   const X0 = cx * CH;
   const Y0 = cy * CH;
+  const LR = B.world.lairTrees;
+  const lairs = fixed.filter((p) => p.t === 'lair' && Math.abs(p.x - X0 - CH / 2) < CH / 2 + LR && Math.abs(p.y - Y0 - CH / 2) < CH / 2 + LR);
   for (let ly = 0; ly < CH; ly++)
     for (let lx = 0; lx < CH; lx++) {
       const x = X0 + lx;
@@ -322,8 +324,9 @@ function makeChunk(seed: number, cx: number, cy: number): Chunk {
       const forest = vnoise(seed + 5, x / 20, y / 20);
       const oreN = vnoise(seed + 6, x / 8, y / 8);
       const tree = bd.trees * (0.15 + 2.2 * forest * forest) * open;
-      if (h < tree) ch.obj[i] = O.tree;
-      else if (h < tree + bd.rocks) ch.obj[i] = O.rock;
+      if (h < tree) {
+        if (h < tree * B.world.trees || lairs.some((p) => Math.hypot(x - p.x, y - p.y) < LR)) ch.obj[i] = O.tree;
+      } else if (h < tree + bd.rocks) ch.obj[i] = O.rock;
       else if (h < tree + bd.rocks + bd.ore * (oreN > 0.68 ? 9 : 0.25)) ch.obj[i] = O.ore;
       else if (h < tree + bd.rocks + bd.ore * 9 + bd.bush) ch.obj[i] = hash2(seed + 9, x, y) < 0.6 ? O.bush : O.none;
     }

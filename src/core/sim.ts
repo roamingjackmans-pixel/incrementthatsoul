@@ -2,15 +2,15 @@
 // streams; nothing here touches the screen, the clock or the network.
 import { B, tierSouls } from '../data/balance';
 import { BIOMES, matName } from '../data/biomes';
-import { DIFFS } from '../data/economy';
+import { DIFFS, PACT } from '../data/economy';
 import { asLook } from '../data/looks';
 import { ELITE, ELITES, ENEMIES, ENEMY, type Atk, type EnemyDef } from '../data/enemies';
 import { BASES } from '../data/items';
 import { PIECE } from '../data/pieces';
 import { enemyLevel, gapMul, levelGap, playerLevel } from './level';
-import { tickIncome } from './price';
+import { incomeRef, tickIncome } from './price';
 import { build, indoors, outsideSpot, pieceIndex, planterReady, removePiece, rooms, sealNodes } from './build';
-import { craft, equip, reroll, rollItem, salvage, salvageAll, temper, unequip } from './craft';
+import { craft, equip, fitLevel, reroll, rollItem, salvage, salvageAll, temper, unequip } from './craft';
 import { BAR, barPut, canCarry, canSpend, ensurePack, ensurePlayer, gain, giveTools, heldTool, heldWeapon, nagFull, packFree, roomFor, spend, storeIn, takeOut } from './pack';
 import { HOST, econOf, guildIntent, heldOf, kingMortal, lairKnown, learnLair, liveEcons, mayUse, pay, stoneList, stoneOf } from './camp';
 import { addSouls, buyGen, buyPath, buyUpgrade, choosePact, sps, strike, strikePower, tickEconomy } from './economy';
@@ -123,6 +123,32 @@ export function enemyDmg(run: Run, e: Enemy, atk: Atk): number {
 export function enemySouls(run: Run, e: Enemy): number {
   const def = ENEMY[e.k]!;
   return B.enemy.souls0 * Math.pow(B.enemy.soulsGrow, e.lvl) * def.souls * (ELITE[e.el]?.souls ?? 1) * (def.boss ? B.enemy.bossSouls : def.mini ? B.mini.souls : 1);
+}
+
+/** souls a kill frees for `p` (or the camp, when no one in particular made it): about B.kill.secs seconds of what
+ *  they earn at the stone, times the creature's worth (its listed souls; a mini-boss or boss far more), an elite's
+ *  bonus, and how far above or below their level it stands. Pacts that speed up or slow down auto-breakers or
+ *  strikes do not move it; kill bonuses (Blood Tithe, the Reaper, Path of Might...) multiply it. Never less than the
+ *  creature's own listed worth (enemySouls), which is what a kill gives before there is any income. */
+export function killReward(run: Run, e: Enemy, p: PlayerState | null | undefined): number {
+  const def = ENEMY[e.k];
+  if (!def) return 0;
+  const ec = econOf(run, p?.id);
+  const m = modsOf(run, ec);
+  let pg = 1;
+  let pc = 1;
+  for (const id of ec.pacts) for (const ef of PACT[id]?.eff ?? []) {
+    if (ef.k === 'genAll') pg *= ef.v;
+    else if (ef.k === 'clickMul') pc *= ef.v;
+  }
+  const K = B.kill;
+  const rate = incomeRef(run, ec) / pg + (p ? (K.cps * strikePower(run, p)) / pc : 0);
+  const worth = def.boss ? K.boss : def.mini ? K.mini : def.souls;
+  const lv = p ? Math.min(K.gapMax, Math.max(K.gapMin, Math.pow(K.gap, enemyLevel(run, e) - playerLevel(run, p)))) : 1;
+  const earned = rate * K.secs * worth * (ELITE[e.el]?.souls ?? 1) * lv;
+  const listed = enemySouls(run, e) * m.soulAll;
+  const st = p ? playerStats(run, p) : null;
+  return Math.max(earned, listed) * m.killSouls * (1 + (st?.find ?? 0) / 100);
 }
 
 /** each land's mini-boss kind */
@@ -429,10 +455,10 @@ function kill(run: Run, e: Enemy, p: PlayerState | null, fx: Fx[]): void {
     fx.push({ t: 'text', x: e.x, y: e.y - 1, s: 'Freed!', c: '#bff3ff' }, { t: 'sfx', n: 'freed', x: e.x, y: e.y });
   }
   const st = p ? playerStats(run, p) : null;
-  const souls = enemySouls(run, e) * m.killSouls * m.soulAll * (1 + (st?.find ?? 0) / 100);
+  const souls = killReward(run, e, p);
   if (souls > 0) {
     // the killer's (shared out between the players here when nothing in particular did it)
-    addSouls(run, souls, false, undefined, p?.id);
+    addSouls(run, souls, m.killStone > 0, fx, p?.id);
     fx.push({ t: 'souls', x: e.x, y: e.y, n: souls, feed: p?.id ?? '*' });
   }
   for (const [mat, chance, most] of def.drops) {
@@ -495,9 +521,13 @@ function kill(run: Run, e: Enemy, p: PlayerState | null, fx: Fx[]): void {
       minS(p.stats, `ba_${def.id}`, run.t);
       if (p.ht < e.b0) bump(p.stats, 'noHitBoss');
       if (!heldWeapon(p)) bump(p.stats, 'fistBoss');
-      const pool = BASES.filter((b) => b.tier === Math.min(7, def.tier + 1));
+      // the next land's gear, but never more than B.level.dropOver levels above the killer (a lower tier, then a lower quality)
+      const cap = playerLevel(run, p) + B.level.dropOver;
+      let tier = Math.min(7, def.tier + 1);
+      while (tier > 0 && B.level.perLand * tier + B.level.item.base > cap) tier--;
+      const pool = BASES.filter((b) => b.tier === tier);
       if (packFree(run, p) >= 1 && pool.length) {
-        const it = rollItem(run, pool[R.int(pool.length)]!.id, st!.luck + 30, 2, p.id);
+        const it = fitLevel(rollItem(run, pool[R.int(pool.length)]!.id, st!.luck + 30, 2, p.id), cap);
         p.bag.push(it);
         fx.push({ t: 'item', p: p.id, uid: it.uid });
       }
