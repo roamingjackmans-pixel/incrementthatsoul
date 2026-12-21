@@ -15,7 +15,6 @@ import { HOST, econOf, guildIntent, heldOf, kingMortal, lairKnown, learnLair, li
 import { addSouls, buyGen, buyPath, buyUpgrade, choosePact, sps, strike, strikePower, tickEconomy } from './economy';
 import { modsOf, playerStats, shrineWeak, type Mods, type PStats } from './mods';
 import { Rng, hash32, hashStr } from './rng';
-import { fmt } from '../render/text';
 import type { Enemy, Fx, Input, Intent, PlayerState, Run, Shot } from './types';
 import { C, NODE, O, biomeAt, blocked, clock, genAt, isBlighted, isNight, key, objAt, poiByKey, poisNear, slide } from './world';
 
@@ -1423,7 +1422,7 @@ function usePoi(run: Run, p: PlayerState, full: string, fx: Fx[]): void {
     if (run.world.used[used]) return;
     const cost = Math.round(tierSouls(b) * 0.25 * B.cost.souls);
     if (!pay(ec, cost)) {
-      fx.push({ t: 'toast', msg: `It takes ${fmt(cost)} souls to light the way home. You have ${fmt(ec.souls)}.`, p: p.id });
+      fx.push({ t: 'toast', msg: `It takes ${cost} souls to light the way home.`, p: p.id });
       return;
     }
     run.world.used[used] = 1;

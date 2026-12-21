@@ -130,7 +130,7 @@ const shop: PanelFn = (ui, app) => {
         const n = amt < 0 ? Math.max(1, genMax(run, g.id, p.id)) : amt;
         const cost = genCost(run, g.id, n, p.id);
         own.textContent = String(ec.gens[g.id] ?? 0);
-        costEl.textContent = `${amt < 0 ? `×${n} ` : ''}${have(ec.souls, cost)}`;
+        costEl.textContent = `${amt < 0 ? `×${n} ` : ''}${fmt(cost)}`;
         btn.disabled = cost > ec.souls;
         let mul = m.genMul[g.id] ?? 1;
         for (const s of modsOf(run, ec).syn) if (s.a === g.id) mul *= 1 + s.v * (ec.gens[s.b] ?? 0);
@@ -143,14 +143,11 @@ const shop: PanelFn = (ui, app) => {
     const open = UPGRADES.filter((u) => !ec.ups.includes(u.id) && upgradeUnlocked(run, u, p.id)).sort((a, b) => a.cost - b.cost);
     const grid = h('div', { class: 'grid ups', style: 'margin-top:8px' });
     for (const u of open.slice(0, 60)) {
-      const price = h('span');
       const b = h('button', { class: 'card', 'data-k': `up-${u.id}`, click: () => app.intent({ t: 'up', id: u.id }) },
         h('div', { class: 'grow' }, h('b', { text: u.name }), h('span', { class: 'dim', style: 'font-size:.82rem', text: u.desc })),
-        h('span', { class: 'cost' }, img(iconUrl('souls'), 16), price));
+        h('span', { class: 'cost' }, img(iconUrl('souls'), 16), fmt(upCost(run, u, p.id))));
       live(() => {
-        const c = upCost(run, u, p.id);
-        const can = c <= ec.souls;
-        price.textContent = have(ec.souls, c);
+        const can = upCost(run, u, p.id) <= ec.souls;
         b.disabled = !can;
         b.classList.toggle('afford', can);
       });
@@ -168,7 +165,7 @@ const shop: PanelFn = (ui, app) => {
       const btn = h('button', { class: 'go', 'data-k': `path-${path.id}`, click: () => app.intent({ t: 'up', id: '@' + path.id }) });
       if (next) live(() => {
         const c = pathCost(run, path.id, p.id);
-        btn.textContent = `Take rank ${rank + 1} · ${have(ec.souls, c)} souls`;
+        btn.textContent = `Take rank ${rank + 1} · ${fmt(c)} souls`;
         btn.disabled = c > ec.souls;
       });
       grid.appendChild(h('div', { class: 'card col' },
@@ -189,7 +186,7 @@ const shop: PanelFn = (ui, app) => {
       } }, h('b', { class: 'gold', text: o.name }), h('span', { text: o.desc })))));
     } else {
       const nextStep = PACTS[ec.pacts.length];
-      body.push(h('p', { class: 'dim', style: 'margin-top:10px', text: nextStep ? `The next Pact opens when you have freed ${fmt(nextStep.at)} souls in this universe (${fmt(ec.earned)} so far).` : 'Every Pact is sworn.' }));
+      body.push(h('p', { class: 'dim', style: 'margin-top:10px', text: nextStep ? `The next Pact opens when you have freed ${fmt(nextStep.at)} souls in this universe.` : 'Every Pact is sworn.' }));
     }
     if (ec.pacts.length) body.push(h('div', { class: 'col' }, ec.pacts.map((id) => {
       const o = PACTS.flatMap((s) => s.options).find((x) => x.id === id);
@@ -308,8 +305,8 @@ const gear: PanelFn = (ui, app) => {
           pick(null);
         } }) : null),
       h('div', { class: 'row wrap' },
-        h('button', { 'data-k': 'a-temper', disabled: !anvil || sel.l >= 10 || ec.souls < tc.souls || shards < tc.shards, tip: anvil ? 'Make every stat on it 6% stronger. Up to +10.' : 'Stand by a Soul Anvil.', click: () => app.intent({ t: 'temper', uid: sel.uid }) }, `Temper · ${have(ec.souls, tc.souls)} souls, ${have(shards, tc.shards)} shards`),
-        h('button', { 'data-k': 'a-reroll', disabled: !anvil || ec.souls < rc.souls || shards < rc.shards, tip: anvil ? 'Roll every stat again. The quality stays.' : 'Stand by a Soul Anvil.', click: () => app.intent({ t: 'reroll', uid: sel.uid }) }, `Re-roll · ${have(ec.souls, rc.souls)} souls, ${have(shards, rc.shards)} shards`)));
+        h('button', { 'data-k': 'a-temper', disabled: !anvil || sel.l >= 10 || ec.souls < tc.souls || shards < tc.shards, tip: anvil ? 'Make every stat on it 6% stronger. Up to +10.' : 'Stand by a Soul Anvil.', click: () => app.intent({ t: 'temper', uid: sel.uid }) }, `Temper · ${fmt(tc.souls)} souls, ${tc.shards} shards`),
+        h('button', { 'data-k': 'a-reroll', disabled: !anvil || ec.souls < rc.souls || shards < rc.shards, tip: anvil ? 'Roll every stat again. The quality stays.' : 'Stand by a Soul Anvil.', click: () => app.intent({ t: 'reroll', uid: sel.uid }) }, `Re-roll · ${fmt(rc.souls)} souls, ${rc.shards} shards`)));
   } else actions.appendChild(h('p', { class: 'dim', text: 'Pick a piece to see what it rolled. Double-click a weapon to take it in hand, or armour to put it on.' }));
   // what you carry
   const pm = p.mats ?? {};
