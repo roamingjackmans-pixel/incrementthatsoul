@@ -234,6 +234,32 @@ describe('storage chests', () => {
     return [x, y];
   };
 
+  it('Stack puts in only what the chest already holds', () => {
+    const run = world();
+    const p = run.players.me!;
+    const [x, y] = chestBy(run, 'me');
+    p.mats = { stone: 10 };
+    act(run, ['me', { t: 'store', x, y, m: 'stone', n: 1 }]);
+    const ring = rollItem(run, 'ring0', 0);
+    run.world.store![key(x, y)]!.items.push(ring);
+    const ring2 = rollItem(run, 'ring0', 0);
+    const helm = rollItem(run, 'helm0', 0);
+    p.mats = { stone: 9, wood0: 30 };
+    p.bag.push(ring2, helm);
+    const fx = act(run, ['me', { t: 'store', x, y, stack: 1 }]);
+    const s = run.world.store![key(x, y)]!;
+    expect(s.mats.stone).toBe(10);
+    expect(s.mats.wood0).toBeUndefined();
+    expect(p.mats.wood0).toBe(30);
+    expect(p.bag).toEqual([helm]);
+    expect(s.items.map((it) => it.uid)).toContain(ring2.uid);
+    expect(fx.some((f) => f.t === 'sfx')).toBe(true);
+    // nothing that matches: says so, moves nothing
+    const fx2 = act(run, ['me', { t: 'store', x, y, stack: 1 }]);
+    expect(fx2.some((f) => f.t === 'toast' && /already holds/.test(f.msg))).toBe(true);
+    expect(p.mats.wood0).toBe(30);
+  });
+
   it('store and take: materials by stack, gear by the piece, up to the chest size', () => {
     const run = world();
     const p = run.players.me!;

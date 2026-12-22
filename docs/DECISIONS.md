@@ -133,3 +133,9 @@ Each one is what was chosen and why. Newest at the bottom.
 **D65. A stale tab offers a reload.** Every 5 minutes, and whenever the tab comes back into view, the game checks the live page; if the game's script has changed, a "A new version is ready · Reload" button appears at the top. The owner was playing a tab from before the map zoom shipped and saw no zoom.
 
 **D66. Walls join up.** Every wall used to be the same block, so a north-south run read as a stack of separate caps. Now each wall is drawn for the walls, doors and gates beside it: an east-west run shows its face, a north-south run its top as a narrow continuous strip, and corners, T joins and crossings each get their own post. A door or gate in a north-south wall is drawn side-on. Owner: "make it so corners and vertical walls look continuous. there should also be specific assets for corners, T shapes and plus shapes".
+
+**D67. Each land's prices jump with your income.** A fixed cap per land (×34 a land) let the second land's armour cost 588K Souls when the owner arrived making 60K a second: ten seconds a piece. Each land's cap is now 10 minutes of the income it opened at (or the old fixed figure, whichever is larger), so it scales with how rich you were when you got there, in every universe. Owner: "make the jump in souls needed for each zone bigger ... it only take 10s per piece right away. this is too little".
+
+**D68. Smelting costs real souls.** A bar cost 0.01 of the gear minutes and levelled off at 200 Souls. Now it is 0.05 of the minutes and levels off at 10 × that cap (Copper toward 200,000 a bar). Owner: "smelting copper also only costs 200 and should be way more like 100k or more".
+
+**D69. A Stack button on chests.** It puts in only what the chest already holds: materials it has a stack of, and unlocked gear of a kind already in it. Owner: "it adds only items that are already in the chest".

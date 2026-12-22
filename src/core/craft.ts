@@ -39,7 +39,8 @@ export const recipeLand = (r: Recipe): number => (r.group === 'Tools' ? r.tier -
 /** what a recipe really costs in souls: its listed price times B.cost.souls (less your crafting discount), or some
  *  minutes of your income if that is more (src/core/price.ts) */
 export function recipeSouls(run: Run, r: Recipe, who?: string | null): number {
-  const floor = r.souls > 0 || r.group !== 'Food' ? priceFloor(run, who, recipeLand(r), B.cost.group[r.group] ?? 1) : 0;
+  const w = B.cost.group[r.group] ?? 1;
+  const floor = r.souls > 0 || r.group !== 'Food' ? priceFloor(run, who, recipeLand(r), w, B.cost.capGroup[r.group] ?? w) : 0;
   // your crafting discount (Path of Craft, the Echo tree) is off the listed price; the minutes of income stand whatever
   // the build
   return Math.round(Math.max(r.souls * B.cost.souls * modsOf(run, econOf(run, who)).craftCost, floor) * shareOf(run, r));

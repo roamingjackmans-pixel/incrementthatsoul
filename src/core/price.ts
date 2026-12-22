@@ -30,6 +30,12 @@ export function tickIncome(run: Run, dt: number): void {
     const now = sps(run, ownerOf(run, ec));
     const v = run.flags[k];
     run.flags[k] = v === undefined || !Number.isFinite(v) ? now : v + (now - v) * a;
+    // the income each land opened at: its prices level off at minutes of that (priceCap)
+    const open = landsOpen(run);
+    for (let l = 0; l < open; l++) {
+      const ok = `open_${ownerOf(run, ec)}_${l}`;
+      if (run.flags[ok] === undefined) run.flags[ok] = run.flags[k]!;
+    }
   }
 }
 
@@ -44,17 +50,23 @@ export function minutesFor(land: number, open: number): number {
 
 /** the least a thing of land `land` costs, at `weight` times the gear price (B.cost.group / B.cost.piece). Things of
  *  lands ahead cost their minutes of income. Things of your own land and older ones start at their minutes of income
- *  but level off toward a cap for their land (B.cost.cap0 × B.gear.soulsGrow^land × weight) and never pass it: early
- *  on a Workbench is a minute or two of souls, later it settles just under 10,000 souls. */
-export function priceFloor(run: Run, who: string | null | undefined, land: number, weight: number): number {
+ *  but level off toward a cap for their land and never pass it: B.cost.capMin minutes of the income the land opened
+ *  at (at least B.cost.cap0 × B.gear.soulsGrow^land), × weight. A Workbench settles just under 10,000 souls; a land
+ *  reached at 60K souls a second prices its armour toward 10 minutes of that. */
+export function priceFloor(run: Run, who: string | null | undefined, land: number, weight: number, capWeight = weight): number {
   if (!(weight > 0)) return 0;
   const ec = econOf(run, who);
   const open = landsOpen(run);
   const f = incomeRef(run, ec) * 60 * minutesFor(land, open) * weight;
   if (land > open - 1) return f;
-  return ease(f, priceCap(land, weight));
+  return ease(f, priceCap(run, who, land, capWeight));
 }
 /** the most a thing of an open land ever costs */
-export const priceCap = (land: number, weight: number): number => B.cost.cap0 * Math.pow(B.gear.soulsGrow, Math.max(0, land)) * weight;
+export function priceCap(run: Run, who: string | null | undefined, land: number, weight: number): number {
+  const ec = econOf(run, who);
+  // a land opening this very step (or in a save from before this was kept) opens at the income now
+  const at = run.flags[`open_${ownerOf(run, ec)}_${Math.max(0, land)}`] ?? incomeRef(run, ec);
+  return Math.max(B.cost.cap0 * Math.pow(B.gear.soulsGrow, Math.max(0, land)), B.cost.capMin * 60 * at) * weight;
+}
 /** rises like `f` at first, then bends over toward `cap` without reaching it */
 export const ease = (f: number, cap: number): number => (cap > 0 ? cap * (1 - Math.exp(-f / cap)) : f);

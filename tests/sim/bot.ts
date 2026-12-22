@@ -340,7 +340,8 @@ function takeNew(p: PlayerState, uid0: number): Item | null {
 function priceNow(run: Run): number[] {
   const L = landsOpen(run) - 1;
   const inc = Math.max(1e-9, sps(run)) * 60;
-  return [0, 1, 2].map((d) => recipeSouls(run, RECIPE[`sword${Math.min(7, L + d)}`]!) / inc);
+  // minutes of income for that land's sword / the next / two ahead, then the income itself (souls a second)
+  return [...[0, 1, 2].map((d) => recipeSouls(run, RECIPE[`sword${Math.min(7, L + d)}`]!) / inc), inc / 60];
 }
 
 /** materials for crafting are assumed gathered: they are put straight into the backpack */

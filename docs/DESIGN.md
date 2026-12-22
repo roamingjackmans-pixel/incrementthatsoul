@@ -341,15 +341,18 @@ auto-breakers' Souls a second, smoothed over about a minute so shown prices drif
 | Each land further | x3 |
 
 A tool's land is the one its materials come from (an Iron axe: Whisperwood's). Shares of the gear minutes: armour and
-trinkets 0.7, tools 0.8, relics 1, smelting 0.01, draughts 0.03, food 0.01. Building: stations, the Waystone and the
+trinkets 0.7, tools 0.8, relics 1, smelting 0.05, draughts 0.03, food 0.01. Building: stations, the Waystone and the
 Ward Totem 0.5, storage chests 0.4, the Rift Gate and Soul Cannon 1, other useful pieces 0.05, cosy pieces 0.02, walls,
 doors and floors nothing (only their listed price). A crafting discount (Path of Craft, the Echo tree) comes off the
 listed price, never the minutes. Taking a piece down gives back its materials and its listed Souls only.
 
 **Levelling off.** Everything of your own land and older ones (gear, tools, buildings, the anvil) starts at those
-minutes of income but bends over toward a cap and never passes it: cap = 20,000 Souls × 34^land × their share (a Workbench, Stations 0.5: 10,000). Price
-= cap × (1 − e^(−minutes-price / cap)), so early on a Workbench costs most of its minutes, then climbs toward 10,000 Souls
-and stays just under it. Only things of lands ahead keep their full minutes.
+minutes of income but bends over toward a cap and never passes it: cap = the larger of 20,000 Souls × 34^land and 10
+minutes of the income the land opened at, × their share (a Workbench, Stations 0.5: 10,000; a land reached at 60K a
+second prices its armour, 0.7, toward 25M). Each land's opening income is kept per camp (run.flags `open_<owner>_<land>`).
+Price = cap × (1 − e^(−minutes-price / cap)): it climbs fast, then creeps toward the cap without passing it. Only things
+of lands ahead keep their full minutes. Smelting levels off at 10 × that cap instead of its 0.05 share (Copper bars
+toward 200,000 Souls each).
 
 **Co-op share.** In a shared camp (one purse) gear and tools cost the purse ½, ⅓ or ¼ of their Souls with 2, 3 or 4
 players online (`B.cost.share`): each player needs their own. Materials are not shared out. Own-camps worlds pay full
@@ -367,7 +370,8 @@ price from each camp's own purse.
 - **Pickup list** (top left): each pickup shows as "+n Name" and adds up while it keeps coming; Souls from kills show
   there too, for the killer (or everyone, when nobody in particular made the kill).
 - **Storage chests:** six, one per land (Oak, Whisperwood, Mire, Frost, Ember, Hushwold), holding 40, 60, 90, 130, 180 and
-  250 slots. Put in and take out by the stack or the piece. Crafting and building draw on the backpack first, then on
+  250 slots. Put in and take out by the stack or the piece. **Stack** puts in only what the chest already holds
+  (materials it has a stack of, unlocked gear of a kind already in it). Crafting and building draw on the backpack first, then on
   every chest you may use within 6 tiles. A chest with things in it can't be taken down, and enemies batter it but
   never break it open. In an own-camps world a chest is its builder's and their guild's.
 - **Treasure chests** in the lands: the first you open in each land always makes your backpack 4 slots bigger; later

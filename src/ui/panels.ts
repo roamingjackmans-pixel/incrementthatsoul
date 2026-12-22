@@ -374,6 +374,7 @@ const chest: PanelFn = (ui, app) => {
         used ? inside : h('p', { class: 'dim', text: 'Empty.' })),
       h('div', { class: 'col' },
         h('div', { class: 'row' }, h('h3', { class: `grow ${packUsed(run, p) >= packCap(run, p) ? 'bad' : ''}`, style: 'margin:0', text: `Backpack ${packUsed(run, p)}/${packCap(run, p)}` }),
+          h('button', { class: 'small', 'data-k': 'put-stack', text: 'Stack', tip: 'Put in only what this chest already holds: your stone goes in if it has stone, the rest stays with you.', click: () => app.intent({ t: 'store', x, y, stack: 1 }) }),
           h('button', { class: 'small go', 'data-k': 'put-all', 'data-first': '1', text: 'Put everything in', click: () => app.intent({ t: 'store', x, y, all: 1 }) })),
         h('div', { class: 'dim', style: 'font-size:.8rem', text: 'Your hand bar and what you wear stay with you. Crafting and building near here can use what is in this chest.' }),
         carried)),

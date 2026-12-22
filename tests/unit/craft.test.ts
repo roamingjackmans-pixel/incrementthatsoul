@@ -200,14 +200,15 @@ describe('prices measured against income', () => {
     expect(landsOpen(run)).toBe(2);
     const min = (id: string): number => recipeSouls(run, RECIPE[id]!) / 6e5 / 60;
     // your own land's gear levels off toward its cap
-    expect(recipeSouls(run, RECIPE.sword1!)).toBeLessThanOrEqual(Math.max(Math.round(RECIPE.sword1!.souls * B.cost.souls), Math.round(priceCap(1, 1))));
-    expect(recipeSouls(run, RECIPE.sword1!)).toBeGreaterThan(priceCap(1, 1) * 0.95);
+    expect(recipeSouls(run, RECIPE.sword1!)).toBeLessThanOrEqual(Math.max(Math.round(RECIPE.sword1!.souls * B.cost.souls), Math.round(priceCap(run, 'me', 1, 1))));
+    // (the land opens at this income: 4 minutes of it, bent toward a cap of 10 minutes)
+    expect(recipeSouls(run, RECIPE.sword1!) / priceCap(run, 'me', 1, 1)).toBeCloseTo(1 - Math.exp(-B.cost.min[1]! / B.cost.capMin), 2);
     expect(min('sword2')).toBeCloseTo(B.cost.min[2]!, 5);
     expect(recipeSouls(run, RECIPE.sword2!)).toBeGreaterThanOrEqual(3.6e8);
     expect(min('sword3')).toBeCloseTo(B.cost.min[3]!, 5);
     expect(min('sword4')).toBeCloseTo(B.cost.min[3]! * B.cost.beyond, 5);
     // an older land's gear levels off toward its cap instead of its minutes of income
-    expect(recipeSouls(run, RECIPE.sword0!)).toBeLessThanOrEqual(Math.max(Math.round(RECIPE.sword0!.souls * B.cost.souls), Math.round(priceCap(0, 1))));
+    expect(recipeSouls(run, RECIPE.sword0!)).toBeLessThanOrEqual(Math.max(Math.round(RECIPE.sword0!.souls * B.cost.souls), Math.round(priceCap(run, 'me', 0, 1))));
     // the anvil and building scale the same way; walls and floors never do
     expect(temperCost(run, rollItem(run, 'sword2', 0)).souls).toBeGreaterThan(1e8);
     expect(pieceCost(run, 'chest2').souls).toBe(Math.round(6e5 * 60 * B.cost.min[2]! * B.cost.piece.store!));
@@ -219,6 +220,8 @@ describe('prices measured against income', () => {
 
   it('a Workbench costs about its minutes of income at first, then levels off toward 10,000 souls and never passes it', () => {
     const run = fresh();
+    // the first land opens at the start, with no income yet
+    run.flags.open_me_0 = 0;
     const at = (inc: number): number => {
       run.flags.inc_me = inc;
       return pieceCost(run, 'bench').souls;
@@ -235,8 +238,24 @@ describe('prices measured against income', () => {
     expect(at(1e9)).toBeGreaterThan(9_900);
     // gear of the land you are in levels off the same way; the next land's costs its full minutes
     run.flags.inc_me = 6e5;
-    expect(recipeSouls(run, RECIPE.sword0!)).toBeLessThanOrEqual(Math.max(Math.round(RECIPE.sword0!.souls * B.cost.souls), Math.round(priceCap(0, 1))));
+    expect(recipeSouls(run, RECIPE.sword0!)).toBeLessThanOrEqual(Math.max(Math.round(RECIPE.sword0!.souls * B.cost.souls), Math.round(priceCap(run, 'me', 0, 1))));
     expect(recipeSouls(run, RECIPE.sword1!) / 6e5 / 60).toBeCloseTo(B.cost.min[2]!, 5);
+  });
+
+  it("a land's prices level off at minutes of the income it opened at: the second land opened at 60K/s prices its armour in the millions", () => {
+    const run = fresh();
+    run.flags.inc_me = 60_000;
+    run.bosses[BIOMES[0]!.boss] = 1;
+    step(run, {}, [], 1 / 60);
+    expect(run.flags.open_me_1).toBeGreaterThan(50_000);
+    const helm = recipeSouls(run, RECIPE.helm1!);
+    expect(helm).toBeGreaterThan(60_000 * 60);
+    // however rich you get, it stays under its cap
+    run.flags.inc_me = 1e12;
+    expect(recipeSouls(run, RECIPE.helm1!)).toBeLessThanOrEqual(priceCap(run, 'me', 1, B.cost.group.Armour!) + 1);
+    // a smelt of an older land: well over 100,000 at that income
+    run.flags.inc_me = 60_000;
+    expect(recipeSouls(run, RECIPE.bar0!)).toBeGreaterThan(100_000);
   });
 
   it('the income behind prices drifts toward the real one instead of jumping', () => {

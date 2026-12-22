@@ -162,7 +162,8 @@ function report(rows: Row[], wall: number): string {
   out('## What gear costs, in minutes of income');
   out();
   out('A sword of each land at the moment that land first opens (its boss before it beaten; the first land two minutes in),');
-  out('in minutes of the auto-breakers\' income right then: that land / the next / two ahead. Median over every main campaign.');
+  out('in minutes of the auto-breakers\' income right then: that land / the next / two ahead, then that income in souls a');
+  out('second. Median over every main campaign.');
   out(`Prices are the larger of the listed price × ${B.cost.souls} and ${B.cost.min.join(' / ')} minutes of income (older land / own / next / two ahead, then ×${B.cost.beyond} a land).`);
   out();
   out('| universe | land 1 | land 2 | land 3 | land 4 | land 5 | land 6 |');
@@ -179,7 +180,8 @@ function report(rows: Row[], wall: number): string {
         const v = median(vals.map((x) => x[i]!));
         return v >= 600 ? `${(v / 60).toFixed(0)} h` : v >= 10 ? v.toFixed(0) : v.toFixed(1);
       };
-      cells.push(`${m(0)} / ${m(1)} / ${m(2)}`);
+      const inc = median(vals.map((x) => x[3] ?? 0));
+      cells.push(`${m(0)} / ${m(1)} / ${m(2)} · ${inc >= 1000 ? inc.toExponential(1) : inc.toFixed(0)}/s`);
     }
     out(`| U${u + 1} | ${cells.join(' | ')} |`);
   }

@@ -218,10 +218,15 @@ export const B = {
     /** things of your own land and older ones level off toward this many souls × weight (× B.gear.soulsGrow a land):
      *  a Workbench (Stations 0.5) toward 10,000 */
     cap0: 20_000,
+    /** ...or this many minutes of the income the land opened at (each land's prices jump with your income) */
+    capMin: 10,
+    /** a group whose cap is not its share of the minutes: a smelt costs a few seconds of income early on, but keeps
+     *  climbing with your income toward 200,000 souls a bar (Copper) instead of stopping at 200 */
+    capGroup: { Smelting: 10 } as Record<string, number>,
     /** seconds the income behind prices takes to catch up (so shown prices drift instead of jumping) */
     smooth: 60,
     /** share of those minutes, by recipe group (gear of your own land: 4 minutes x 1) */
-    group: { Weapons: 1, Armour: 0.7, Trinkets: 0.7, Tools: 0.8, Relics: 1, Smelting: 0.01, Potions: 0.03, Food: 0.01 } as Record<string, number>,
+    group: { Weapons: 1, Armour: 0.7, Trinkets: 0.7, Tools: 0.8, Relics: 1, Smelting: 0.05, Potions: 0.03, Food: 0.01 } as Record<string, number>,
     /** the same for building pieces, by id first, then by category: walls and floors only ever cost their listed price */
     piece: { Floors: 0, Walls: 0, Cosy: 0.02, Stations: 0.5, Useful: 0.05, tele: 0.5, ward: 0.5, rift: 1, cannon: 1, store: 0.4 } as Record<string, number>,
     /** tempering (times 1.7 a level) and re-rolling a piece, as a share of crafting it */

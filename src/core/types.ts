@@ -420,7 +420,7 @@ export type Intent =
   /** put a backpack weapon or tool (uid) into hand-bar slot i; without one, empty slot i into the backpack */
   | { t: 'bar'; i: number; uid?: number }
   /** put into the storage chest at x, y: n of material m (all of it without n), one item, or everything that fits */
-  | { t: 'store'; x: number; y: number; m?: string; n?: number; uid?: number; all?: 1 }
+  | { t: 'store'; x: number; y: number; m?: string; n?: number; uid?: number; all?: 1; stack?: 1 }
   /** take from the storage chest at x, y: n of material m (all that fits without n), one item, or everything that fits */
   | { t: 'take'; x: number; y: number; m?: string; n?: number; uid?: number }
   | { t: 'debug'; k: string; n?: number };

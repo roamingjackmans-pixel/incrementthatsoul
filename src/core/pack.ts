@@ -248,7 +248,7 @@ const reachChest = (run: Run, p: PlayerState, x: number, y: number): string | nu
 };
 
 /** the store intent: put n of a material (all of it without n), one item, or everything that fits */
-export function storeIn(run: Run, p: PlayerState, x: number, y: number, o: { m?: string; n?: number; uid?: number; all?: 1 }, fx: Fx[]): boolean {
+export function storeIn(run: Run, p: PlayerState, x: number, y: number, o: { m?: string; n?: number; uid?: number; all?: 1; stack?: 1 }, fx: Fx[]): boolean {
   ensurePlayer(run, p);
   const k = reachChest(run, p, x, y);
   if (!k) return false;
@@ -270,7 +270,16 @@ export function storeIn(run: Run, p: PlayerState, x: number, y: number, o: { m?:
     return true;
   };
   let moved = 0;
-  if (o.all) {
+  if (o.stack) {
+    // only what the chest already holds: materials it has a stack of, gear of a kind already in it (never locked)
+    for (const m of Object.keys(p.mats)) if ((s.mats[m] ?? 0) > 0) moved += putMat(m, Infinity);
+    const kinds = new Set(s.items.map((it) => it.b));
+    for (const it of [...p.bag]) if (!it.k && kinds.has(it.b) && putItem(it.uid)) moved++;
+    if (!moved) {
+      fx.push({ t: 'toast', msg: storeUsed(run, k) >= cap ? 'That chest is full.' : 'You carry nothing this chest already holds.', p: p.id });
+      return false;
+    }
+  } else if (o.all) {
     for (const m of Object.keys(p.mats)) moved += putMat(m, Infinity);
     for (const it of [...p.bag]) if (putItem(it.uid)) moved++;
   } else if (typeof o.m === 'string') moved = putMat(o.m, o.n !== undefined && o.n > 0 ? Math.floor(o.n) : Infinity);
