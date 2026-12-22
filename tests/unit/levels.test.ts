@@ -1,7 +1,7 @@
 // Levels, the level gap, mini-boss dens, summoning bosses at their altars, boss cores and one job per station.
 import { describe, expect, it } from 'vitest';
 import { addPlayer, newRun } from '../../src/core/ascend';
-import { craftBlock, rollItem } from '../../src/core/craft';
+import { craftBlock, recipeCost, rollItem } from '../../src/core/craft';
 import { enemyLevel, gapMul, itemLevel, levelColor, levelGap, playerLevel, toolLevel } from '../../src/core/level';
 import { hitEnemy, interactTarget, miniOf, spawnEnemy, step } from '../../src/core/sim';
 import { playerStats } from '../../src/core/mods';
@@ -198,9 +198,25 @@ describe('summoning a boss', () => {
       expect(p.mats.core0).toBeGreaterThanOrEqual(B.mini.cores[0]!);
       expect(p.mats.core0).toBeLessThanOrEqual(B.mini.cores[1]!);
     }
-    // and it can be woken again, for more
+    // it can be woken again, free, but only once a day has passed since it fell (like a den's mini-boss)
+    me.mats.sigil0 = 0;
+    const fx3 = act(run, ['me', { t: 'poi', key: 'lair0#altar' }]);
+    expect(run.enemies.some((x) => x.k === boss && x.hp > 0)).toBe(false);
+    expect(fx3.some((f) => f.t === 'toast' && /gathering itself/.test(f.msg))).toBe(true);
+    expect(interactTarget(run, me)!.label).toMatch(/returns in \d+ min/);
+    run.t += B.mini.respawn;
+    expect(interactTarget(run, me)!.label).toMatch(/\(free\)/);
     act(run, ['me', { t: 'poi', key: 'lair0#altar' }]);
     expect(run.enemies.some((x) => x.k === boss && x.hp > 0)).toBe(true);
+    expect(me.mats.sigil0 ?? 0).toBe(0);
+  });
+
+  it('armour past the first land takes just one boss core', () => {
+    for (const r of RECIPES) {
+      if (r.group !== 'Armour' || r.tier < 1) continue;
+      const cores = Object.entries(recipeCost(world(), r)).filter(([m]) => m.startsWith('core'));
+      expect(cores, r.id).toEqual([[`core${Math.min(5, r.tier - 1)}`, 1]]);
+    }
   });
 });
 

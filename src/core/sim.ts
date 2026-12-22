@@ -481,6 +481,8 @@ function kill(run: Run, e: Enemy, p: PlayerState | null, fx: Fx[]): void {
       heldOf(econOf(run, q.id))[mat] = 1;
       fx.push({ t: 'gain', x: e.x, y: e.y, m: mat, n, p: q.id });
     }
+    // a boss that falls can be woken again, free, a day later (like a den's mini-boss coming home)
+    if (def.boss && def.tier >= 0) run.flags[`boss_${land}`] = run.t;
     if (def.mini) {
       const den = poisNear(run.world.seed, e.hx, e.hy, 2).find((d) => d.t === 'den');
       if (den) run.flags[`den_${den.key}`] = run.t;
@@ -1421,12 +1423,22 @@ function usePoi(run: Run, p: PlayerState, full: string, fx: Fx[]): void {
       fx.push({ t: 'toast', msg: `${def.name} is already awake.`, p: p.id });
       return;
     }
-    const cost = { [`sigil${b}`]: B.mini.summon };
-    if (!canSpend(run, p, cost)) {
-      fx.push({ t: 'toast', msg: `It takes ${B.mini.summon} ${matName(`sigil${b}`)} to wake ${def.name}. Its kind guard dens in this land.`, p: p.id });
+    // the first time takes its land's sigils; after that it is free, once a day has passed since it last fell
+    const woke = bossWoken(run, b);
+    const wait = bossWait(run, b);
+    if (woke && wait > 0) {
+      fx.push({ t: 'toast', msg: `${def.name} is still gathering itself. It can be woken again in ${Math.ceil(wait / 60)} minute${wait > 60 ? 's' : ''}.`, p: p.id });
       return;
     }
-    spend(run, p, cost);
+    const cost = { [`sigil${b}`]: B.mini.summon };
+    if (!woke) {
+      if (!canSpend(run, p, cost)) {
+        fx.push({ t: 'toast', msg: `It takes ${B.mini.summon} ${matName(`sigil${b}`)} to wake ${def.name} the first time. Its kind guard dens in this land.`, p: p.id });
+        return;
+      }
+      spend(run, p, cost);
+      run.flags[`woke_${b}`] = 1;
+    }
     const e = spawnEnemy(run, def.id, poi.x + 0.5, poi.y + 0.5, b + uniBonus(run));
     if (e) {
       e.s = 1;
@@ -1911,7 +1923,7 @@ export function interactTarget(run: Run, p: PlayerState): Target | null {
       if (what === 'shrine' && run.shrines[BIOMES[Math.min(5, poi.b)]!.id]) continue;
       if (what === 'omen' && lairKnown(run, p.id, Math.min(5, poi.b))) continue;
       if (what === 'altar' && (poi.t !== 'lair' || run.enemies.some((e) => e.k === BIOMES[Math.min(5, poi.b)]!.boss && e.hp > 0))) continue;
-      offer({ kind: 'poi', label: what === 'chest' ? 'Open chest' : what === 'note' ? 'Read' : what === 'spirit' ? 'Light the way home' : what === 'omen' ? 'Touch the Omen Stone' : what === 'altar' ? `Summon ${ENEMY[BIOMES[Math.min(5, poi.b)]!.boss]!.name} (${B.mini.summon} ${matName(`sigil${Math.min(5, poi.b)}`)})` : 'Offer a relic', x, y, key: k });
+      offer({ kind: 'poi', label: what === 'chest' ? 'Open chest' : what === 'note' ? 'Read' : what === 'spirit' ? 'Light the way home' : what === 'omen' ? 'Touch the Omen Stone' : what === 'altar' ? altarLabel(run, Math.min(5, poi.b)) : 'Offer a relic', x, y, key: k });
     }
   for (const e of run.enemies) {
     if (e.k !== 'villager') continue;
@@ -1937,4 +1949,21 @@ export function idleStep(run: Run, dt: number): void {
   tickEconomy(run, dt, []);
   if (run.t <= 600) run.stats.earned10 = run.earned;
   if (run.t <= 3600) run.stats.earned60 = run.earned;
+}
+
+/** has this land's boss been woken before (or beaten, in a save from before this was kept)? */
+const bossWoken = (run: Run, b: number): boolean => run.flags[`woke_${b}`] === 1 || !!run.bosses[BIOMES[b]!.boss];
+
+/** seconds until a land's boss can be woken again (0: now) */
+export function bossWait(run: Run, b: number): number {
+  const last = run.flags[`boss_${b}`];
+  return last === undefined ? 0 : Math.max(0, B.mini.respawn - (run.t - last));
+}
+
+/** what the altar offers: the first waking takes sigils, later ones are free once the boss has had a day */
+function altarLabel(run: Run, b: number): string {
+  const name = ENEMY[BIOMES[b]!.boss]!.name;
+  if (!bossWoken(run, b)) return `Summon ${name} (${B.mini.summon} ${matName(`sigil${b}`)})`;
+  const wait = bossWait(run, b);
+  return wait > 0 ? `${name} returns in ${Math.ceil(wait / 60)} min` : `Summon ${name} (free)`;
 }

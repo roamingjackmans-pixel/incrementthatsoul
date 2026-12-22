@@ -1,5 +1,5 @@
 // What can be crafted, where, and from what. Gear recipes are built from the tier tables so a new tier is one row.
-import { GEAR_TIERS, tierSouls } from './balance';
+import { B, GEAR_TIERS, tierSouls } from './balance';
 import { BASES, TOOL_NAMES as TOOL, type BaseDef } from './items';
 import { BIOMES } from './biomes';
 
@@ -12,6 +12,8 @@ export interface Recipe {
   group: 'Weapons' | 'Armour' | 'Trinkets' | 'Tools' | 'Smelting' | 'Potions' | 'Food' | 'Relics';
   tier: number;
   cost: Record<string, number>;
+  /** materials taken exactly as listed here, not times B.cost.mats (an armour piece's one boss core) */
+  exact?: Record<string, number>;
   souls: number;
   /** a boss that must have fallen in this universe */
   boss?: string;
@@ -52,9 +54,21 @@ function gearCostRaw(b: BaseDef): Record<string, number> {
 }
 const SOUL_MUL: Record<string, number> = { chest: 1.2, helm: 0.7, legs: 0.7, shield: 0.7, lantern: 0.8, ring: 0.9, charm: 0.9 };
 
+/** what a recipe really takes: its listed materials times B.cost.mats, and its exact ones as they are */
+export function recipeMats(r: Recipe): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const m in r.cost) out[m] = Math.ceil(r.cost[m]! * B.cost.mats);
+  return { ...out, ...(r.exact ?? {}) };
+}
+
+/** each piece of armour of a land past the first takes just one core of the boss before it */
+const ARMOUR_CORE = 1;
+
 export const RECIPES: Recipe[] = [];
 for (const b of BASES) {
+  const armour = b.slot !== 'weapon' && b.slot !== 'trinket' && b.slot !== 'charm';
   RECIPES.push({
+    ...(armour && b.tier >= 1 ? { exact: { [`core${Math.min(5, b.tier - 1)}`]: ARMOUR_CORE } } : {}),
     // every piece of gear is made at the Workbench; from the second tier on it needs what the last land's boss left
     id: b.id, name: b.name, station: 'bench', tier: b.tier,
     group: b.slot === 'weapon' ? 'Weapons' : b.slot === 'trinket' || b.slot === 'charm' ? 'Trinkets' : 'Armour',

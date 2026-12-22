@@ -220,7 +220,9 @@ Shroud Knight) living at four dens (`O.den`, placed by seed on dry ground away f
 other places). It is home when you come near, and comes back one day (12 minutes) after it falls. Each one that falls
 gives every player within 24 tiles its land's sigil (Briar Heart, Gloom Antler, Hag's Lantern, Rime Horn, Slag Fang,
 Shroud Seal), never lost to a full backpack. A land's boss sleeps until 3 sigils are offered at its lair's altar
-("Summon <boss> (3 <sigil>)"); it can be woken again after it falls. Each time it falls, every player within 24 tiles
+("Summon <boss> (3 <sigil>)") the first time. After that the altar wakes it free, once a day (720 s, a den's
+mini-boss's wait) has passed since it last fell ("<boss> returns in N min", then "Summon <boss> (free)"). A boss
+beaten in a save from before this counts as woken. Each time it falls, every player within 24 tiles
 gets 3-5 of its core (Bramble Heartwood, Queen Silk, Bell Bronze, Hoarfrost Core, Matron Cinder, Cradle Ash).
 
 **Levels** (`B.level`, src/core/level.ts). About ten a land:
@@ -290,7 +292,9 @@ anyone has made (achievements, hints). Planters grow their land's herb: one per 
 Stations must be within 5 tiles, and each does one job: the Workbench makes every weapon, armour, trinket and tool;
 the Forge only smelts (3 ore into a bar); the Alchemy Pot only brews (draughts, stews, elixirs); the Soul Anvil
 tempers, re-rolls and makes relics and Soul Ingots. Smelting a land's ore needs the previous land's boss beaten. Gear
-of tier t (from Copper on) also needs 1-2 cores of the boss of land t-1, so a land's gear waits on the boss before it.
+of tier t (from Copper on) also needs cores of the boss of land t-1, so a land's gear waits on the boss before it:
+weapons and the cuirass 6, other trinkets 3, and each armour piece (shield, lantern, helm, cuirass, greaves) just 1
+(`Recipe.exact`: taken as listed, not times the material multiplier).
 
 **The opening** (V Rising style): the Workbench is 10 wood; the Forge needs ore (a pickaxe) and a Briar Heart from the
 meadow's mini-boss; the Alchemy Pot needs Copper bars, herbs, hides and Bramble Heartwood (the meadow's boss).

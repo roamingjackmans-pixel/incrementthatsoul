@@ -4,7 +4,7 @@ import type { App } from '../app';
 import { BIOMES, matName, type MatDef } from '../data/biomes';
 import { ENEMIES, ENEMY } from '../data/enemies';
 import type { BaseDef } from '../data/items';
-import { RECIPES, type Station } from '../data/recipes';
+import { RECIPES, recipeMats, type Station } from '../data/recipes';
 
 /** how near a creature must come to count as seen, tiles */
 const SIGHT = 12;
@@ -46,7 +46,7 @@ export function matSources(m: MatDef): string[] {
   if (by.length) out.push(`Dropped by ${list(by.map((e) => e.name))}.`);
   for (const r of RECIPES) {
     if (r.out.mat !== m.id) continue;
-    out.push(`Made ${STATION[r.station]} from ${list(Object.entries(r.cost).map(([id, n]) => `${n} ${matName(id)}`))}.`);
+    out.push(`Made ${STATION[r.station]} from ${list(Object.entries(recipeMats(r)).map(([id, n]) => `${n} ${matName(id)}`))}.`);
   }
   if (m.desc) out.push(m.desc);
   return out;

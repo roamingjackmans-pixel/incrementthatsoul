@@ -3,7 +3,7 @@
 import { B, tierSouls } from '../data/balance';
 import { AFFIXES, BASE, LUCK_STEP, QUALITY, QUALITY_W } from '../data/items';
 import { PIECE } from '../data/pieces';
-import { RECIPE, type Recipe, type Station } from '../data/recipes';
+import { RECIPE, recipeMats, type Recipe, type Station } from '../data/recipes';
 import { econOf, isSplit, knowsRecipe, mayUse, pay } from './camp';
 import { BAR, canSpend, ensurePlayer, gain, matSlots, packAfter, packCap, packFree, packUsed, spend, toolItem } from './pack';
 import { itemLevel } from './level';
@@ -62,7 +62,7 @@ function anvilSouls(run: Run, it: Item, who: string | null | undefined, share: n
 
 /** the materials a recipe really takes (its listed cost times B.cost.mats) */
 export function recipeCost(_run: Run, r: Recipe, _who?: string | null): Record<string, number> {
-  return scaleMats(r.cost);
+  return recipeMats(r);
 }
 export function scaleMats(cost: Record<string, number> | undefined): Record<string, number> {
   const out: Record<string, number> = {};
