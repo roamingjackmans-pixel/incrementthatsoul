@@ -648,6 +648,7 @@ export class App {
         case 'gear':
         case 'map':
         case 'feats':
+        case 'beasts':
           if (this.build) this.stopBuild();
           this.ui.open(p);
           break;
@@ -967,7 +968,7 @@ export function setApp(a: App): void {
 }
 
 /** windows that pause a solo world while open */
-const PAUSES = new Set<string>(['menu', 'settings', 'account', 'coop', 'note', 'rift', 'ascend', 'win', 'title', 'newgame', 'saves', 'invite', 'feats', 'map']);
+const PAUSES = new Set<string>(['menu', 'settings', 'account', 'coop', 'note', 'rift', 'ascend', 'win', 'title', 'newgame', 'saves', 'invite', 'feats', 'map', 'beasts']);
 
 /** give a save its own world key the first time it is used (random, so no two saves share worlds) */
 function salted(p: Profile): Profile {

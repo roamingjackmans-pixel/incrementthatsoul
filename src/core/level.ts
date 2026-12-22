@@ -46,6 +46,13 @@ export function enemyLevel(run: Run, e: Enemy): number {
   return base + own + (e.el ? L.elite : 0);
 }
 
+/** a kind's level in a land (no elite, no universe): what the Bestiary shows */
+export function kindLevel(def: EnemyDef, land: number): number {
+  const L = B.level.enemy;
+  if (def.id === 'king') return L.king;
+  return Math.round(B.level.perLand * Math.max(0, land)) + (def.boss ? L.boss : def.mini ? L.mini : L.min + toughness(def));
+}
+
 /** levels the enemy stands above the player (negative: the player is above) */
 export const levelGap = (run: Run, p: PlayerState, e: Enemy): number => enemyLevel(run, e) - playerLevel(run, p);
 

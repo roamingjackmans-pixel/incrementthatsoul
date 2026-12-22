@@ -139,3 +139,5 @@ Each one is what was chosen and why. Newest at the bottom.
 **D68. Smelting costs real souls.** A bar cost 0.01 of the gear minutes and levelled off at 200 Souls. Now it is 0.05 of the minutes and levels off at 10 × that cap (Copper toward 200,000 a bar). Owner: "smelting copper also only costs 200 and should be way more like 100k or more".
 
 **D69. A Stack button on chests.** It puts in only what the chest already holds: materials it has a stack of, and unlocked gear of a kind already in it. Owner: "it adds only items that are already in the chest".
+
+**D70. A Bestiary.** A window (K) with a Creatures tab and an Items tab. It shows only what you have seen (a creature within 12 tiles) or carried, kept per save across worlds, so it fills in as you explore. Where an item comes from is written from the data itself (gathering by kind, creatures' drop lists, recipes), so new content shows up without anyone writing it in. Owner: "add a bestiary and a second tab in there for all of the items and where you can get them ... only show beasts you have seen and same for items you have found".

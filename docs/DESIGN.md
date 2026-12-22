@@ -466,6 +466,15 @@ Bosses are never knocked back and are only briefly stunned.
 - **Death:** you lose the difficulty's share of carried Souls, then after 5 s wake at your bed (or by the stone) with
   full health and 3 s of protection.
 
+## The Bestiary
+
+The Bestiary (K, or its button by Feats) has two tabs. **Creatures** lists every creature you have seen (one that came
+within 12 tiles), grouped by land: its look, what it is (a land's creature, mini-boss or master), its level there, what
+it drops and how often, and how many you have beaten in this world. **Items** lists every material, tool and piece of
+gear you have carried, with where it comes from: what gathers it and where, which creatures drop it, what makes it and
+from what. Nothing you have not met is shown, only a count of how many there are. What you have seen is kept per save
+(profile.seen `b_<creature>` / `i_<item>`) across worlds and universes (src/ui/lore.ts, src/ui/bestiary.ts).
+
 ## Achievements
 
 665 in all, 40 hidden until earned.

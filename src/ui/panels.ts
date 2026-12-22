@@ -23,6 +23,7 @@ import { fmt } from '../render/text';
 import { h, img, live, liveText } from './dom';
 import { drawMap, mapPoint, markAt, type MapMark } from './map';
 import { win, type PanelFn, type UI } from './ui';
+import { beasts } from './bestiary';
 
 const matName = (id: string): string => MAT[id]?.name ?? id;
 /** "1.2K/5K": what you hold of what a price asks. */
@@ -692,4 +693,4 @@ const feats: PanelFn = (ui, app) => {
   ]);
 };
 
-export const PANELS = { shop, gear, craft, map, feats, chest };
+export const PANELS = { shop, gear, craft, map, feats, chest, beasts };

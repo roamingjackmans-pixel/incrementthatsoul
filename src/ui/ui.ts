@@ -23,6 +23,7 @@ import { fmt } from '../render/text';
 import { bar, clear, focusFirst, h, hideTip, img, navigate, pressFocused, resetLive, runLive, setLive } from './dom';
 import { drawMini } from './map';
 import { revealFog } from './fog';
+import { noteSeen } from './lore';
 import { PANELS, buildBar, chestInReach, stationAt } from './panels';
 import { MENUS } from './menus';
 
@@ -163,6 +164,7 @@ export class UI {
         return `${this.app.lastItem?.uid}|${ec.axe}|${ec.pick}|${Object.keys(run.bosses).length}|${run.world.rev}|${Object.keys(heldOf(ec)).length}|${stationAt(run, p, (this.arg as { at?: [number, number] } | null)?.at)}`;
       }
       case 'feats': return String(Object.keys(this.app.profile.ach).length);
+      case 'beasts': return String(Object.keys(this.app.profile.seen).length);
       case 'chest': {
         const at = (this.arg as { at?: [number, number] } | null)?.at;
         const st = at ? run.world.store?.[key(at[0], at[1])] : undefined;
@@ -190,7 +192,7 @@ export class UI {
       else this.scrim.querySelector<HTMLElement>('[data-back]')?.click();
     } else if (p === this.panel) this.back();
     else if ((p === 'zoomIn' || p === 'zoomOut') && this.panel === 'map') (this.state.mapZoom as ((f: number) => void) | undefined)?.(p === 'zoomIn' ? 1 / 1.6 : 1.6);
-    else if (p === 'shop' || p === 'craft' || p === 'gear' || p === 'map' || p === 'feats') {
+    else if (p === 'shop' || p === 'craft' || p === 'gear' || p === 'map' || p === 'feats' || p === 'beasts') {
       if (!MENUS_MODAL.has(this.panel) && this.app.run) this.open(p);
     }
     return true;
@@ -370,7 +372,7 @@ export class UI {
     const gearB = btn('gear', 'Gear', 'gear');
     const buildB = h('button', { click: () => app.toggleBuild(), 'aria-label': 'Build' }, 'Build', h('span', { class: 'k', text: 'B' }));
     this.hud.appendChild(h('div', { id: 'h-right' }, this.mini,
-      h('div', { id: 'h-btns' }, shopB, btn('craft', 'Craft', 'craft'), buildB, gearB, btn('feats', 'Feats', 'feats'), btn('menu', 'Menu', 'menu'))));
+      h('div', { id: 'h-btns' }, shopB, btn('craft', 'Craft', 'craft'), buildB, gearB, btn('feats', 'Feats', 'feats'), btn('beasts', 'Bestiary', 'beasts'), btn('menu', 'Menu', 'menu'))));
     L(() => {
       const r = run();
       const me = app.me;
@@ -610,6 +612,7 @@ export class UI {
     if (playing && this.mapAcc > 0.25 && app.run && app.me) {
       this.mapAcc = 0;
       revealFog(app.profile, app.run, app.meId, app.me.x, app.me.y, performance.now());
+      noteSeen(app);
       drawMini(this.mini, app.run, app.meId, time, app.me.x, app.me.y);
     }
   }

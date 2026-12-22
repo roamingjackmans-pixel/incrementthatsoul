@@ -1,12 +1,12 @@
 // Keyboard + mouse and gamepad. Each frame the game asks for the held state (move, aim, attack, sprint) and the
 // list of things pressed since last frame. Menus get the same presses as 'ui:*' so a controller can drive them.
 export type Press =
-  | 'dodge' | 'skill' | 'potion' | 'interact' | 'shop' | 'craft' | 'build' | 'gear' | 'map' | 'feats' | 'menu' | 'back'
+  | 'dodge' | 'skill' | 'potion' | 'interact' | 'shop' | 'craft' | 'build' | 'gear' | 'map' | 'feats' | 'beasts' | 'menu' | 'back'
   | 'remove' | 'next' | 'prev' | 'place' | 'ui:up' | 'ui:down' | 'ui:left' | 'ui:right' | 'ui:ok' | 'ui:tabL' | 'ui:tabR' | 'zoomIn' | 'zoomOut'
   | 'h1' | 'h2' | 'h3' | 'h4' | 'h5' | 'h6' | 'h7' | 'h8' | 'handNext' | 'handPrev';
 
 const KEYS: Record<string, Press> = {
-  Space: 'dodge', KeyF: 'skill', KeyQ: 'potion', KeyE: 'interact', KeyU: 'shop', Tab: 'shop', KeyC: 'craft', KeyB: 'build', KeyI: 'gear', KeyM: 'map', KeyJ: 'feats', Escape: 'menu',
+  Space: 'dodge', KeyF: 'skill', KeyQ: 'potion', KeyE: 'interact', KeyU: 'shop', Tab: 'shop', KeyC: 'craft', KeyB: 'build', KeyI: 'gear', KeyM: 'map', KeyJ: 'feats', KeyK: 'beasts', Escape: 'menu',
   // the hand bar
   Digit1: 'h1', Digit2: 'h2', Digit3: 'h3', Digit4: 'h4', Digit5: 'h5', Digit6: 'h6', Digit7: 'h7', Digit8: 'h8',
   Numpad1: 'h1', Numpad2: 'h2', Numpad3: 'h3', Numpad4: 'h4', Numpad5: 'h5', Numpad6: 'h6', Numpad7: 'h7', Numpad8: 'h8',
@@ -179,7 +179,7 @@ export class Controls {
   /** the word for a button, for on-screen hints */
   label(p: Press): string {
     const pad: Partial<Record<Press, string>> = { dodge: 'A', skill: 'B', interact: 'X', potion: 'Y', build: 'LB', craft: 'RB', shop: 'D-pad ↑', gear: 'D-pad ↓', map: 'Back', menu: 'Start', handNext: 'D-pad →', handPrev: 'D-pad ←', place: 'RT', remove: 'R3', back: 'B' };
-    const kb: Partial<Record<Press, string>> = { dodge: 'Space', skill: 'F', interact: 'E', potion: 'Q', build: 'B', craft: 'C', shop: 'U', gear: 'I', feats: 'J', map: 'M', menu: 'Esc', place: 'Click', remove: 'R', back: 'Esc' };
+    const kb: Partial<Record<Press, string>> = { dodge: 'Space', skill: 'F', interact: 'E', potion: 'Q', build: 'B', craft: 'C', shop: 'U', gear: 'I', feats: 'J', beasts: 'K', map: 'M', menu: 'Esc', place: 'Click', remove: 'R', back: 'Esc' };
     return (this.device === 'pad' ? pad[p] : kb[p]) ?? '';
   }
 }
